@@ -1,0 +1,347 @@
+package plugins
+
+import (
+	"context"
+	"encoding/json"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"imuslab.com/zoraxy/mod/plugins/zoraxy_plugin"
+)
+
+// sniffServer is a fake plugin on 127.0.0.1 with a sniff and an ingress
+// endpoint. It counts TCP connections and the sniff calls that arrived.
+type sniffServer struct {
+	conns, sniffs atomic.Int64
+	started       chan struct{} // one entry per sniff call that arrived
+}
+
+func startCountingSniffer(t testing.TB, sniff, ingress http.HandlerFunc) (*Plugin, *sniffServer, func()) {
+	t.Helper()
+	s := &sniffServer{started: make(chan struct{}, 1)}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/sniff/", func(w http.ResponseWriter, r *http.Request) {
+		s.sniffs.Add(1)
+		select {
+		case s.started <- struct{}{}:
+		default:
+		}
+		sniff(w, r)
+	})
+	if ingress != nil {
+		mux.HandleFunc("/ingress/", ingress)
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := &http.Server{Handler: mux, ConnState: func(_ net.Conn, st http.ConnState) {
+		if st == http.StateNew {
+			s.conns.Add(1)
+		}
+	}}
+	go srv.Serve(ln)
+	p := &Plugin{Enabled: true, AssignedPort: ln.Addr().(*net.TCPAddr).Port, Spec: &zoraxy_plugin.IntroSpect{
+		ID: "org.example.sniffer", DynamicCaptureSniff: "/sniff", DynamicCaptureIngress: "/ingress",
+	}}
+	if err := p.StartDynamicForwardRouter(); err != nil {
+		t.Fatal(err)
+	}
+	return p, s, func() { srv.Close() }
+}
+
+// skip answers 501 with a short body, the way a sniffer passes a request on.
+func skip(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+	w.Write([]byte("skip"))
+}
+
+// hang does not answer until the call is given up.
+func hang(w http.ResponseWriter, r *http.Request) {
+	<-r.Context().Done()
+}
+
+func (s *sniffServer) waitStarted(t *testing.T) {
+	t.Helper()
+	select {
+	case <-s.started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the sniff call never reached the plugin")
+	}
+}
+
+// sniffedURI is the request URI the sniff call carries.
+func sniffedURI(t *testing.T, r *http.Request) string {
+	t.Helper()
+	var p zoraxy_plugin.DynamicSniffForwardRequest
+	if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+		t.Error(err)
+	}
+	return p.RequestURI
+}
+
+// withSniffTimeout changes the package-wide sniff timeout for one test, so
+// tests that use it must not run in parallel.
+func withSniffTimeout(t *testing.T, d time.Duration) {
+	t.Helper()
+	old := sniffTimeout
+	sniffTimeout = d
+	t.Cleanup(func() { sniffTimeout = old })
+}
+
+// sniffParallel sends n requests through the sniffer, c at a time.
+func sniffParallel(p *Plugin, n, c int) {
+	var wg sync.WaitGroup
+	jobs := make(chan int)
+	for i := 0; i < c; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := range jobs {
+				req := httptest.NewRequest("GET", "http://example.com/a?b="+strconv.Itoa(j), nil)
+				p.HandleDynamicRoute(httptest.NewRecorder(), req, "203.0.113.5")
+			}
+		}()
+	}
+	for i := 0; i < n; i++ {
+		jobs <- i
+	}
+	close(jobs)
+	wg.Wait()
+}
+
+// BenchmarkSniffParallel: 32 requests in flight, the way a busy route sends them.
+func BenchmarkSniffParallel(b *testing.B) {
+	p, s, stop := startCountingSniffer(b, skip, nil)
+	defer stop()
+	b.ResetTimer()
+	sniffParallel(p, b.N, 32)
+	b.StopTimer()
+	b.ReportMetric(float64(s.conns.Load()), "tcp-conns")
+	b.ReportMetric(float64(s.conns.Load())/float64(b.N), "conns/op")
+}
+
+// Sequential sniff calls reuse one connection; parallel calls keep a bounded
+// pool instead of opening a new connection for most requests.
+func TestSniffReusesConnections(t *testing.T) {
+	p, s, stop := startCountingSniffer(t, skip, nil)
+	defer stop()
+	sniffParallel(p, 200, 1)
+	if got := s.sniffs.Load(); got != 200 {
+		t.Fatalf("want 200 sniff calls at the plugin, got %d", got)
+	}
+	if n := s.conns.Load(); n != 1 {
+		t.Fatalf("200 sequential sniff calls opened %d connections, want 1", n)
+	}
+	sniffParallel(p, 2000, 32)
+	if got := s.sniffs.Load(); got != 2200 {
+		t.Fatalf("want 2200 sniff calls at the plugin, got %d", got)
+	}
+	if n := s.conns.Load(); n > 1+64 {
+		t.Fatalf("2000 sniff calls, 32 at a time, opened %d connections, want at most 65", n)
+	}
+}
+
+// A plugin that does not answer is skipped after the timeout, like a plugin
+// that is not running, instead of holding the request forever.
+func TestSniffTimeoutSkipsAHangingPlugin(t *testing.T) {
+	withSniffTimeout(t, 300*time.Millisecond)
+	p, s, stop := startCountingSniffer(t, hang, nil)
+	defer stop()
+	type result struct {
+		handled bool
+		denial  *Denial
+		took    time.Duration
+	}
+	done := make(chan result, 1)
+	go func() {
+		start := time.Now()
+		h, d := p.HandleDynamicRoute(httptest.NewRecorder(), httptest.NewRequest("GET", "http://example.com/", nil), "203.0.113.5")
+		done <- result{h, d, time.Since(start)}
+	}()
+	s.waitStarted(t)
+	select {
+	case r := <-done:
+		if r.handled || r.denial != nil {
+			t.Fatalf("a timed-out plugin must be skipped, got handled=%v denial=%v", r.handled, r.denial)
+		}
+		if r.took < 250*time.Millisecond || r.took > 3*time.Second {
+			t.Fatalf("skipped after %s, want about the 300 ms timeout", r.took)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the request still waits for a plugin that does not answer")
+	}
+}
+
+// When the request is abandoned while the plugin decides, the sniff call
+// stops and nothing is forwarded.
+func TestSniffStopsWhenTheClientLeaves(t *testing.T) {
+	p, s, stop := startCountingSniffer(t, hang, nil)
+	defer stop()
+	ctx, cancel := context.WithCancel(context.Background())
+	req := httptest.NewRequest("GET", "http://example.com/", nil).WithContext(ctx)
+	done := make(chan bool, 1)
+	go func() {
+		h, _ := p.HandleDynamicRoute(httptest.NewRecorder(), req, "203.0.113.5")
+		done <- h
+	}()
+	s.waitStarted(t)
+	select {
+	case <-done:
+		t.Fatal("returned before the client left")
+	case <-time.After(100 * time.Millisecond):
+	}
+	cancel()
+	select {
+	case handled := <-done:
+		if !handled {
+			t.Fatal("an abandoned request must not be forwarded")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the sniff call does not stop when the client leaves")
+	}
+}
+
+// A request the plugin takes over (200) goes on to the ingress only after the
+// sniff call has finished: the ingress response may outlive the sniff
+// timeout, and the sniff connection serves the next request meanwhile.
+func TestSniffConnectionIsFreeDuringALongIngress(t *testing.T) {
+	withSniffTimeout(t, 200*time.Millisecond)
+	release := make(chan struct{})
+	inIngress := make(chan struct{}, 1)
+	p, s, stop := startCountingSniffer(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(sniffedURI(t, r), "/take") {
+			w.WriteHeader(http.StatusOK)
+			w.Write([]byte("taken, with a short answer body"))
+			return
+		}
+		skip(w, r)
+	}, func(w http.ResponseWriter, r *http.Request) {
+		inIngress <- struct{}{}
+		<-release
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("ingress done"))
+	})
+	defer stop()
+	rec := httptest.NewRecorder()
+	first := make(chan bool, 1)
+	go func() {
+		h, _ := p.HandleDynamicRoute(rec, httptest.NewRequest("GET", "http://example.com/take", nil), "203.0.113.5")
+		first <- h
+	}()
+	select {
+	case <-inIngress:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the taken request never reached the ingress")
+	}
+	before := s.conns.Load() // the sniff connection and the ingress connection
+	p.HandleDynamicRoute(httptest.NewRecorder(), httptest.NewRequest("GET", "http://example.com/other", nil), "203.0.113.5")
+	if n := s.conns.Load(); n != before {
+		t.Fatalf("the sniff connection was still busy during the ingress: %d -> %d connections", before, n)
+	}
+	time.Sleep(400 * time.Millisecond) // past the sniff timeout
+	close(release)
+	select {
+	case handled := <-first:
+		if !handled {
+			t.Fatal("the taken request must be handled")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the taken request never finished")
+	}
+	if rec.Code != http.StatusOK || rec.Body.String() != "ingress done" {
+		t.Fatalf("the ingress response must outlive the sniff timeout, got %d %q", rec.Code, rec.Body.String())
+	}
+	if got := s.sniffs.Load(); got != 2 {
+		t.Fatalf("want 2 sniff calls, got %d", got)
+	}
+}
+
+// A plugin that sends its answer but keeps the body open must not delay the
+// request until the sniff timeout: only a short answer of known length is read.
+func TestSniffDoesNotWaitForAnOpenAnswerBody(t *testing.T) {
+	withSniffTimeout(t, 10*time.Second)
+	p, _, stop := startCountingSniffer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.(http.Flusher).Flush() // answer sent, body left open
+		<-r.Context().Done()
+	}, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("ingress done"))
+	})
+	defer stop()
+	rec := httptest.NewRecorder()
+	type result struct {
+		handled bool
+		took    time.Duration
+	}
+	done := make(chan result, 1)
+	go func() {
+		start := time.Now()
+		h, _ := p.HandleDynamicRoute(rec, httptest.NewRequest("GET", "http://example.com/", nil), "203.0.113.5")
+		done <- result{h, time.Since(start)}
+	}()
+	select {
+	case r := <-done:
+		if !r.handled || rec.Code != http.StatusOK || rec.Body.String() != "ingress done" {
+			t.Fatalf("the taken request must reach the ingress, got handled=%v %d %q", r.handled, rec.Code, rec.Body.String())
+		}
+		if r.took > 5*time.Second {
+			t.Fatalf("the request waited %s for the open answer body (timeout 10 s)", r.took)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("the taken request never finished")
+	}
+}
+
+// A plugin that is not running is skipped at once.
+func TestSniffSkipsAPluginThatIsNotRunning(t *testing.T) {
+	p, _, stop := startCountingSniffer(t, skip, nil)
+	stop()
+	start := time.Now()
+	handled, denial := p.HandleDynamicRoute(httptest.NewRecorder(), httptest.NewRequest("GET", "http://example.com/", nil), "203.0.113.5")
+	if handled || denial != nil {
+		t.Fatalf("a plugin that is not running must be skipped, got handled=%v denial=%v", handled, denial)
+	}
+	if took := time.Since(start); took > time.Second {
+		t.Fatalf("skipping a plugin that is not running took %s", took)
+	}
+}
+
+// A short answer that announces its length but does not arrive is a failed
+// call: the plugin is skipped after the timeout and nothing is forwarded.
+func TestSniffSkipsAShortAnswerThatDoesNotArrive(t *testing.T) {
+	withSniffTimeout(t, 300*time.Millisecond)
+	inIngress := make(chan struct{}, 1)
+	p, _, stop := startCountingSniffer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "100")
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("only a part"))
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}, func(w http.ResponseWriter, r *http.Request) {
+		inIngress <- struct{}{}
+		w.WriteHeader(http.StatusOK)
+	})
+	defer stop()
+	done := make(chan bool, 1)
+	go func() {
+		h, _ := p.HandleDynamicRoute(httptest.NewRecorder(), httptest.NewRequest("GET", "http://example.com/", nil), "203.0.113.5")
+		done <- h
+	}()
+	select {
+	case handled := <-done:
+		if handled || len(inIngress) != 0 {
+			t.Fatalf("an answer that does not arrive must be skipped, got handled=%v, ingress reached=%v", handled, len(inIngress) != 0)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the request still waits for the rest of the answer")
+	}
+}

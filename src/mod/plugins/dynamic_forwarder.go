@@ -2,12 +2,15 @@ package plugins
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"imuslab.com/zoraxy/mod/dynamicproxy/dpcore"
@@ -109,21 +112,16 @@ func (p *Plugin) HandleDynamicRoute(w http.ResponseWriter, r *http.Request, clie
 	//Generate a unique request ID
 	uniqueRequestID := uuid.New().String()
 
-	req, err := http.NewRequest("POST", sniffURL.String(), bytes.NewBuffer(jsonData))
+	resp, err := sniff(r, sniffURL.String(), jsonData, uniqueRequestID)
 	if err != nil {
-		// Error when creating the request, let the next plugin handle the request
+		if r.Context().Err() != nil {
+			// The request was abandoned (the client left, or the server is
+			// shutting down) while the plugin was deciding: nothing to forward.
+			return true, nil
+		}
+		// Plugin not reachable or too slow, let the next plugin handle the request
 		return false, nil
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Zoraxy-RequestID", uniqueRequestID)
-
-	client := &http.Client{}
-	resp, err := client.Do(req)
-	if err != nil {
-		// Error when sending the request, let the next plugin handle the request
-		return false, nil
-	}
-	defer resp.Body.Close()
 
 	if resp.StatusCode == int(zoraxy_plugin.ControlStatusCode_DENY) {
 		// Plugin asked Zoraxy to reject this request. Answer the client directly
@@ -157,6 +155,64 @@ func (p *Plugin) HandleDynamicRoute(w http.ResponseWriter, r *http.Request, clie
 	})
 	return true, nil
 }
+
+// sniffTimeout bounds one sniff call, the same limit Zoraxy gives a plugin
+// to stop. A plugin that does not answer in time is skipped like a plugin
+// that is not running, so a hung plugin cannot hold every request on its routes.
+var sniffTimeout = 3 * time.Second
+
+// sniffClient is shared by all sniff calls. It is http.DefaultTransport with
+// a larger idle pool: the default keeps two idle connections per plugin, so a
+// busy route opened a new connection for about every second request.
+var sniffClient = &http.Client{Transport: sniffTransport()}
+
+func sniffTransport() *http.Transport {
+	base, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		// http.DefaultTransport was replaced, e.g. by a wrapper: start from a
+		// plain transport, the sniff call is bounded by sniffTimeout anyway.
+		base = &http.Transport{Proxy: http.ProxyFromEnvironment, IdleConnTimeout: 90 * time.Second}
+	}
+	t := base.Clone()
+	t.MaxIdleConnsPerHost = 64
+	t.MaxIdleConns = 0 // no total limit: each plugin's pool is bounded above
+	return t
+}
+
+// sniff sends one sniff call and finishes it before the request goes on: a
+// short answer of known length is read so the connection goes back to the
+// pool, any other answer is closed. A long ingress response or an upgraded
+// connection then never holds the sniff connection. The returned response
+// carries status and headers; its body is closed.
+func sniff(r *http.Request, sniffURL string, payload []byte, requestID string) (*http.Response, error) {
+	ctx, cancel := context.WithTimeout(r.Context(), sniffTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, "POST", sniffURL, bytes.NewReader(payload))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Zoraxy-RequestID", requestID)
+	resp, err := sniffClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	// Read the rest of a short answer of known length so the connection can
+	// be reused; an answer that does not arrive in time is a failed call.
+	// Any other body is closed unread (the connection is dropped), so an
+	// answer body without a length cannot delay the request.
+	if resp.ContentLength >= 0 && resp.ContentLength <= sniffDrainMax {
+		if _, err := io.Copy(io.Discard, resp.Body); err != nil {
+			resp.Body.Close()
+			return nil, err
+		}
+	}
+	resp.Body.Close()
+	return resp, nil
+}
+
+// sniffDrainMax is the largest sniff answer body read to keep the connection.
+const sniffDrainMax = 4 << 10
 
 // capturePath gives a capture path with a leading and without a trailing
 // slash. It does not write back to p.Spec: requests are handled in parallel.
