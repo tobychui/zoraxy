@@ -86,17 +86,11 @@ func (p *Plugin) HandleDynamicRoute(w http.ResponseWriter, r *http.Request, clie
 	}
 
 	//Make sure the paths start with / and do not end with /
-	if !strings.HasPrefix(p.Spec.DynamicCaptureSniff, "/") {
-		p.Spec.DynamicCaptureSniff = "/" + p.Spec.DynamicCaptureSniff
-	}
-	p.Spec.DynamicCaptureSniff = strings.TrimSuffix(p.Spec.DynamicCaptureSniff, "/")
-	if !strings.HasPrefix(p.Spec.DynamicCaptureIngress, "/") {
-		p.Spec.DynamicCaptureIngress = "/" + p.Spec.DynamicCaptureIngress
-	}
-	p.Spec.DynamicCaptureIngress = strings.TrimSuffix(p.Spec.DynamicCaptureIngress, "/")
+	sniffPath := capturePath(p.Spec.DynamicCaptureSniff)
+	ingressPath := capturePath(p.Spec.DynamicCaptureIngress)
 
 	//Send the request to the sniff endpoint
-	sniffURL, err := url.Parse("http://127.0.0.1:" + strconv.Itoa(p.AssignedPort) + p.Spec.DynamicCaptureSniff + "/")
+	sniffURL, err := url.Parse("http://127.0.0.1:" + strconv.Itoa(p.AssignedPort) + sniffPath + "/")
 	if err != nil {
 		//Error when parsing the sniff URL, let the next plugin handle the request
 		return false, nil
@@ -155,11 +149,20 @@ func (p *Plugin) HandleDynamicRoute(w http.ResponseWriter, r *http.Request, clie
 		OriginalHost: r.Host,
 		ProxyDomain:  "127.0.0.1:" + strconv.Itoa(p.AssignedPort),
 		NoCache:      true,
-		PathPrefix:   p.Spec.DynamicCaptureIngress,
+		PathPrefix:   ingressPath,
 		AllowUpgrade: true,
 		UpstreamHeaders: [][]string{
 			{"X-Zoraxy-RequestID", uniqueRequestID},
 		},
 	})
 	return true, nil
+}
+
+// capturePath gives a capture path with a leading and without a trailing
+// slash. It does not write back to p.Spec: requests are handled in parallel.
+func capturePath(path string) string {
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+	return strings.TrimSuffix(path, "/")
 }
