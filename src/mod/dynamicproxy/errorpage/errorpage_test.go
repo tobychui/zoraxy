@@ -2,9 +2,11 @@ package errorpage
 
 import (
 	"bytes"
+	"fmt"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -223,5 +225,62 @@ func TestServeErrorPage(t *testing.T) {
 	nilManager.ServeErrorPage(rec, ActionRateLimit, 0)
 	if rec.Code != 429 || !bytes.Contains(rec.Body.Bytes(), []byte("429")) {
 		t.Errorf("unexpected nil manager response %d", rec.Code)
+	}
+}
+
+// The upstream connection failures have their own actions with the standard
+// gateway status codes, the legacy proxy error action keeps its page and 521
+func TestUpstreamErrorActions(t *testing.T) {
+	templateDir := t.TempDir()
+	m := NewManager(&Options{TemplateDir: templateDir})
+
+	tests := map[Action]struct {
+		statusCode int
+		statusText string
+	}{
+		ActionUpstreamUnreachable: {502, "Bad Gateway"},
+		ActionUpstreamTimeout:     {504, "Gateway Timeout"},
+	}
+	for action, tt := range tests {
+		info := GetActionInfo(action)
+		if info == nil {
+			t.Fatalf("action %s is not registered", action)
+		}
+		if info.StatusCode != tt.statusCode {
+			t.Errorf("action %s: default status %d, want %d", action, info.StatusCode, tt.statusCode)
+		}
+
+		//Built-in generic page with the status of the response
+		rec := httptest.NewRecorder()
+		m.ServeErrorPage(rec, action, 0)
+		if rec.Code != tt.statusCode {
+			t.Errorf("action %s: served status %d, want %d", action, rec.Code, tt.statusCode)
+		}
+		body := rec.Body.String()
+		if !strings.Contains(body, fmt.Sprintf("<title>%d - %s</title>", tt.statusCode, tt.statusText)) {
+			t.Errorf("action %s: page does not show %d - %s", action, tt.statusCode, tt.statusText)
+		}
+		if strings.Contains(body, "{{") {
+			t.Errorf("action %s: unresolved placeholder left in the page", action)
+		}
+
+		//Status code template is picked up when nothing is assigned
+		name := fmt.Sprintf("%d.html", tt.statusCode)
+		if err := os.WriteFile(filepath.Join(templateDir, name), []byte("custom {{status_code}}"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		m.invalidateCache(name)
+		content, effective := m.Resolve(action, tt.statusCode)
+		if effective != name || !bytes.Contains(content, []byte("custom")) {
+			t.Errorf("action %s: resolved %q, want %s", action, effective, name)
+		}
+	}
+
+	//The legacy action is left untouched
+	if !bytes.Equal(getActionBuiltin(GetActionInfo(ActionProxyError)), pageProxyError) {
+		t.Error("proxy error action no longer uses the rperror built-in page")
+	}
+	if !bytes.Contains(pageProxyError, []byte("Error 521")) {
+		t.Error("rperror built-in page no longer shows the 521 status")
 	}
 }
