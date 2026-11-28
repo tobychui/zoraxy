@@ -283,6 +283,7 @@ func (h *ProxyHandler) hostWebSocketRequest(w http.ResponseWriter, r *http.Reque
 		Logger:                         h.Parent.Option.Logger,
 		Timeout:                        target.WebsocketTimeout,
 		EnableTimeoutRefreshOnActivity: target.EnableTimeoutRefreshOnActivity,
+		RawByteForwarding:              target.EnableWebsocketRawForwarding,
 	})
 	wspHandler.ServeHTTP(w, r)
 }
@@ -331,6 +332,7 @@ func (h *ProxyHandler) vdirRequest(w http.ResponseWriter, r *http.Request, targe
 			Logger:                         h.Parent.Option.Logger,
 			Timeout:                        target.parent.WebsocketTimeout,
 			EnableTimeoutRefreshOnActivity: target.parent.EnableTimeoutRefreshOnActivity,
+			RawByteForwarding:              target.parent.EnableWebsocketRawForwarding,
 		})
 		wspHandler.ServeHTTP(w, r)
 		return

@@ -506,6 +506,12 @@
                                 <label>Refresh timeout on activity<br>
                                     <small>Reset the WebSocket deadline each time a message is received (idle timeout instead of max lifetime)</small></label>
                             </div>
+                            <br>
+                            <div class="ui checkbox" style="margin-top: 0.4em;">
+                                <input type="checkbox" class="EnableWebsocketRawForwarding">
+                                <label>Raw byte forwarding<br>
+                                    <small>Pass WebSocket data through without re-framing it. Enable this if your upstream rejects fragmented frames</small></label>
+                            </div>
                             <br><br>
                             <b>Connection Timeout</b>
                             <div class="ui small right labeled fluid input" style="margin-top: 0.8em;">
@@ -1368,6 +1374,7 @@
         let websocketTimeout = parseInt($(editor).find(".WebsocketTimeout").val()) || 0;
         if (websocketTimeout < 0) websocketTimeout = 0;
         let enableTimeoutRefreshOnActivity = $(editor).find(".EnableTimeoutRefreshOnActivity")[0].checked;
+        let enableWebsocketRawForwarding = $(editor).find(".EnableWebsocketRawForwarding")[0].checked;
         let disableLogging = $(editor).find(".DisableLogging")[0].checked;
         let disableErrorRequestLogging = $(editor).find(".DisableErrorRequestLogging")[0].checked;
         let disableSuccRequestLogging = $(editor).find(".DisableSuccRequestLogging")[0].checked;
@@ -1416,6 +1423,7 @@
                 "disableWebSocket": disableWebSocket,
                 "websocketTimeout": websocketTimeout,
                 "enableTimeoutRefreshOnActivity": enableTimeoutRefreshOnActivity,
+                "enableWebsocketRawForwarding": enableWebsocketRawForwarding,
                 "dLogging": disableLogging,
                 "dErrorLogging": disableErrorRequestLogging,
                 "dSuccLogging": disableSuccRequestLogging,
@@ -2216,6 +2224,12 @@
         editor.find(".EnableTimeoutRefreshOnActivity").off("change");
         editor.find(".EnableTimeoutRefreshOnActivity").prop("checked", subd.EnableTimeoutRefreshOnActivity);
         editor.find(".EnableTimeoutRefreshOnActivity").on("change", function() {
+            saveProxyInlineEdit(uuid);
+        });
+
+        editor.find(".EnableWebsocketRawForwarding").off("change");
+        editor.find(".EnableWebsocketRawForwarding").prop("checked", subd.EnableWebsocketRawForwarding === true);
+        editor.find(".EnableWebsocketRawForwarding").on("change", function() {
             saveProxyInlineEdit(uuid);
         });
 

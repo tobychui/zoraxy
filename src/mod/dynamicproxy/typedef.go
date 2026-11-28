@@ -275,6 +275,7 @@ type ProxyEndpoint struct {
 	DisableWebSocket               bool  //Block all WebSocket upgrade requests with an HTTP error response
 	WebsocketTimeout               int64 //Websocket connection timeout in seconds, set to 0 for using default 300 seconds
 	EnableTimeoutRefreshOnActivity bool  //Refresh websocket connection deadline on activity, requires websocket timeout to be set
+	EnableWebsocketRawForwarding   bool  //Tunnel websocket bytes as-is after the handshake, keeping the original framing (disabled by default)
 
 	//Custom Headers
 	HeaderRewriteRules           *HeaderRewriteRules

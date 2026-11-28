@@ -67,6 +67,7 @@ type Options struct {
 	Logger                         *logger.Logger               //Logger, can be nil
 	Timeout                        int64                        //Connection timeout in seconds, 0 means default (300 seconds)
 	EnableTimeoutRefreshOnActivity bool                         //Refresh websocket connection deadline on activity, requires websocket timeout to be set
+	RawByteForwarding              bool                         //Copy bytes as-is after the handshake instead of re-sending each message, see rawforward.go
 }
 
 // ProxyHandler returns a new http.Handler interface that reverse proxies the
@@ -153,9 +154,10 @@ func (w *WebsocketProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 	if w.Dialer == nil {
 		if w.Options.SkipTLSValidation {
 			//Disable TLS secure check if target allow skip verification
-			bypassDialer := websocket.DefaultDialer
+			//Work on a copy, DefaultDialer is a pointer shared by all proxy rules
+			bypassDialer := *websocket.DefaultDialer
 			bypassDialer.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
-			dialer = bypassDialer
+			dialer = &bypassDialer
 		} else {
 			//Just use the default dialer come with gorilla websocket
 			dialer = DefaultDialer
@@ -234,6 +236,12 @@ func (w *WebsocketProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 		}
 	}
 
+	// Raw mode performs the handshake itself, no websocket library involved
+	if w.Options.RawByteForwarding {
+		w.serveRawForward(rw, req, backendURL, requestHeader)
+		return
+	}
+
 	// Connect to the backend URL, also pass the headers we get from the requst
 	// together with the Forwarded headers we prepared above.
 	// TODO: support multiplexing on the same backend connection instead of
@@ -292,13 +300,7 @@ func (w *WebsocketProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 	defer connPub.Close()
 
 	// Determine the connection timeout
-
-	var connTimeout time.Duration
-	if w.Options.Timeout > 0 {
-		connTimeout = time.Duration(w.Options.Timeout) * time.Second
-	} else {
-		connTimeout = defaultWebsocketTimeout
-	}
+	connTimeout := w.connectionTimeout()
 
 	// Workaround for issue #1159
 	// Apply deadlines to both connections if timeout is enabled
@@ -362,6 +364,14 @@ func (w *WebsocketProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 		}
 
 	}
+}
+
+// connectionTimeout returns the configured connection timeout, or the default one
+func (w *WebsocketProxy) connectionTimeout() time.Duration {
+	if w.Options.Timeout > 0 {
+		return time.Duration(w.Options.Timeout) * time.Second
+	}
+	return defaultWebsocketTimeout
 }
 
 func copyHeader(dst, src http.Header) {

@@ -625,12 +625,12 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 
 			Tags: tags,
 			// Uptime Monitor
-			DisableUptimeMonitor: !enableUtm,
-			UptimeMonitorURI:     utmURI,
-			UptimeMonitorMethod:  utmMethod,
+			DisableUptimeMonitor:    !enableUtm,
+			UptimeMonitorURI:        utmURI,
+			UptimeMonitorMethod:     utmMethod,
 			UptimeMonitorInterval:   utmInterval,
 			UptimeMonitorMaxRecords: utmMaxRecords,
-			DisableAutoFallback:  false, // Default to false for new endpoints
+			DisableAutoFallback:     false, // Default to false for new endpoints
 
 			// Logger
 			DisableLogging: disableLog,
@@ -817,6 +817,7 @@ func ReverseProxyHandleEditEndpoint(w http.ResponseWriter, r *http.Request) {
 		websocketTimeout = 0
 	}
 	enableTimeoutRefreshOnActivity, _ := utils.PostBool(r, "enableTimeoutRefreshOnActivity")
+	enableWebsocketRawForwarding, rawForwardingErr := utils.PostBool(r, "enableWebsocketRawForwarding")
 
 	// Disable logging
 	disableLogging, _ := utils.PostBool(r, "dLogging")
@@ -908,6 +909,9 @@ func ReverseProxyHandleEditEndpoint(w http.ResponseWriter, r *http.Request) {
 	newProxyEndpoint.DisableWebSocket = disableWebSocket
 	newProxyEndpoint.WebsocketTimeout = websocketTimeout
 	newProxyEndpoint.EnableTimeoutRefreshOnActivity = enableTimeoutRefreshOnActivity
+	if rawForwardingErr == nil {
+		newProxyEndpoint.EnableWebsocketRawForwarding = enableWebsocketRawForwarding
+	}
 	newProxyEndpoint.DisableLogging = disableLogging
 	newProxyEndpoint.DisableErrorRequestLogging = disableErrorRequestLogging
 	newProxyEndpoint.DisableSuccRequestLogging = disableSuccRequestLogging
