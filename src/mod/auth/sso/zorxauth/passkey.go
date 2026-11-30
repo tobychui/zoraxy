@@ -118,7 +118,13 @@ func (gs *GatewayServer) handlePasskeyRegisterBegin(w http.ResponseWriter, r *ht
 		return
 	}
 
-	options, sessionData, err := wa.BeginRegistration(&webAuthnUser{u: u})
+	// Login uses BeginDiscoverableLogin (username-less, empty allowCredentials), which only
+	// works with discoverable credentials. Require a resident key so authenticators that honour
+	// the residentKey option (e.g. Bitwarden) do not create non-discoverable passkeys.
+	options, sessionData, err := wa.BeginRegistration(
+		&webAuthnUser{u: u},
+		webauthnlib.WithResidentKeyRequirement(protocol.ResidentKeyRequirementRequired),
+	)
 	if err != nil {
 		utils.SendErrorResponse(w, "begin registration failed: "+err.Error())
 		return
