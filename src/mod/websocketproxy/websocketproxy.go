@@ -20,6 +20,9 @@ import (
 
 const defaultWebsocketTimeout = 300 * time.Second
 
+// closeRelayTimeout bounds how long passing on a close frame may take
+const closeRelayTimeout = time.Second
+
 var (
 	// DefaultUpgrader specifies the parameters for upgrading an HTTP
 	// connection to a WebSocket connection.
@@ -65,8 +68,8 @@ type Options struct {
 	CopyAllHeaders                 bool                         //Copy all headers from incoming request to backend request
 	UserDefinedHeaders             []*rewrite.UserDefinedHeader //User defined headers
 	Logger                         *logger.Logger               //Logger, can be nil
-	Timeout                        int64                        //Connection timeout in seconds, 0 means default (300 seconds)
-	EnableTimeoutRefreshOnActivity bool                         //Refresh websocket connection deadline on activity, requires websocket timeout to be set
+	Timeout                        int64                        //Connection timeout in seconds, its meaning depends on EnableTimeoutRefreshOnActivity
+	EnableTimeoutRefreshOnActivity bool                         //true: Timeout is an idle timeout, 0 means 300 seconds. false: Timeout is the max connection lifetime, 0 means no limit
 	RawByteForwarding              bool                         //Copy bytes as-is after the handshake instead of re-sending each message, see rawforward.go
 }
 
@@ -304,7 +307,7 @@ func (w *WebsocketProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 
 	// Workaround for issue #1159
 	// Apply deadlines to both connections if timeout is enabled
-	if w.Options.EnableTimeoutRefreshOnActivity {
+	if w.hasConnectionTimeout() {
 		deadline := time.Now().Add(connTimeout)
 		_ = connPub.SetReadDeadline(deadline)
 		_ = connPub.SetWriteDeadline(deadline)
@@ -323,6 +326,10 @@ func (w *WebsocketProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 					if e.Code != websocket.CloseNoStatusReceived {
 						m = websocket.FormatCloseMessage(e.Code, e.Text)
 					}
+					// Relay the close frame of the peer before reporting the error,
+					// as that closes both connections. WriteControl takes its own
+					// deadline, the one of a direction without messages has passed
+					_ = dst.WriteControl(websocket.CloseMessage, m, time.Now().Add(closeRelayTimeout))
 				}
 				errc <- err
 				dst.WriteMessage(websocket.CloseMessage, m)
@@ -330,9 +337,12 @@ func (w *WebsocketProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 			}
 
 			if w.Options.EnableTimeoutRefreshOnActivity {
-				// Refresh deadline on activity
+				// A message in either direction keeps the whole connection alive,
+				// so the read deadline of the other side is pushed back too.
+				// NetConn is used as the other goroutine is the reader of dst
 				newDeadline := time.Now().Add(connTimeout)
 				_ = src.SetReadDeadline(newDeadline)
+				_ = dst.NetConn().SetReadDeadline(newDeadline)
 				_ = dst.SetWriteDeadline(newDeadline)
 			}
 
@@ -364,6 +374,13 @@ func (w *WebsocketProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 		}
 
 	}
+}
+
+// hasConnectionTimeout reports if connections are time limited. With refresh on
+// activity the timeout is an idle timeout, which has a default value. Without it
+// the timeout is the max lifetime of a connection, applied only if it is set.
+func (w *WebsocketProxy) hasConnectionTimeout() bool {
+	return w.Options.EnableTimeoutRefreshOnActivity || w.Options.Timeout > 0
 }
 
 // connectionTimeout returns the configured connection timeout, or the default one

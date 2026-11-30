@@ -194,25 +194,26 @@ func equalASCIIFold(a, b string) bool {
 	return true
 }
 
-// tunnel copies bytes in both directions until either side closes. With timeout
-// refresh enabled, it also closes both sides once no byte has arrived from either
-// of them for the connection timeout. The caller closes the connections.
+// tunnel copies bytes in both directions until either side closes. If the proxy
+// has a connection timeout, it also closes both sides when that runs out. With
+// refresh on activity, any byte from either side restarts it. The caller closes
+// the connections.
 func (w *WebsocketProxy) tunnel(clientConn net.Conn, fromClient io.Reader, backendConn io.ReadWriteCloser) error {
 	//A timer instead of connection deadlines, as the backend connection has none to set
-	var idleTimer *time.Timer
+	var timer *time.Timer
 	timeout := w.connectionTimeout()
-	if w.Options.EnableTimeoutRefreshOnActivity {
-		idleTimer = time.AfterFunc(timeout, func() {
+	if w.hasConnectionTimeout() {
+		timer = time.AfterFunc(timeout, func() {
 			clientConn.Close()
 			backendConn.Close()
 		})
-		defer idleTimer.Stop()
+		defer timer.Stop()
 	}
 
 	errc := make(chan error, 2)
 	forward := func(dst io.Writer, src io.Reader) {
-		if idleTimer != nil {
-			src = &activityReader{src: src, timer: idleTimer, timeout: timeout}
+		if w.Options.EnableTimeoutRefreshOnActivity {
+			src = &activityReader{src: src, timer: timer, timeout: timeout}
 		}
 		_, err := io.Copy(dst, src)
 		errc <- err
@@ -225,7 +226,7 @@ func (w *WebsocketProxy) tunnel(clientConn net.Conn, fromClient io.Reader, backe
 	return <-errc
 }
 
-// activityReader pushes the idle timer back every time data is read
+// activityReader restarts the timeout every time data is read
 type activityReader struct {
 	src     io.Reader
 	timer   *time.Timer
