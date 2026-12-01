@@ -689,26 +689,7 @@
     }
     
     /* UI Element Initialization */
-    function initAdvanceSettingsAccordion(){
-        function hasClickEvent(element) {
-            var events = $._data(element, "events");
-            return events && events.click && events.click.length > 0;
-        }
-
-         $("#advanceProxyRules").accordion();
-        if (!hasClickEvent($("#advanceProxyRules"))){
-            // Not sure why sometime the accordion events are not binding
-            // to the DOM element. This makes sure the element is binded
-            // correctly by checking it again after 300ms
-            $("#advanceProxyRules").accordion();
-            $("#newProxyRuleAccessFilter").parent().dropdown();
-            $("#mitigationAction").parent().dropdown();
-            setTimeout(function(){
-                initAdvanceSettingsAccordion();
-            }, 300);
-        }
-    }
-    initAdvanceSettingsAccordion();
+    $("#advanceProxyRules").accordion();
    
  
    
