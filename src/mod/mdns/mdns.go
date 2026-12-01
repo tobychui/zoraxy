@@ -30,6 +30,24 @@ type NetworkHost struct {
 	Online       bool
 }
 
+// A single string in a DNS TXT record cannot exceed 255 bytes
+const maxTXTStringLength = 255
+
+// Build the mac_addr TXT string, keeping only the whole MAC addresses that fit
+// within the length limit. Hosts with many (virtual) interfaces can exceed it.
+func buildMacAddrTXT(macAddresses []string) string {
+	record := "mac_addr="
+	separator := ""
+	for _, macAddress := range macAddresses {
+		if len(record)+len(separator)+len(macAddress) > maxTXTStringLength {
+			break
+		}
+		record += separator + macAddress
+		separator = ","
+	}
+	return record
+}
+
 // Create a new MDNS discoverer, set MacOverride to empty string for using the first NIC discovered
 func NewMDNS(config NetworkHost, MacOverride string) (*MDNSHost, error) {
 	//Get host MAC Address
@@ -38,15 +56,8 @@ func NewMDNS(config NetworkHost, MacOverride string) (*MDNSHost, error) {
 		return nil, err
 	}
 
-	macAddressBoardcast := ""
-	if err == nil {
-		macAddressBoardcast = strings.Join(macAddress, ",")
-	} else {
-		log.Println("[mDNS] Unable to get MAC Address: ", err.Error())
-	}
-
 	//Register the mds services
-	server, err := zeroconf.Register(config.HostName, "_http._tcp", "local.", config.Port, []string{"version_build=" + config.BuildVersion, "vendor=" + config.Vendor, "model=" + config.Model, "uuid=" + config.UUID, "domain=" + config.Domain, "mac_addr=" + macAddressBoardcast}, nil)
+	server, err := zeroconf.Register(config.HostName, "_http._tcp", "local.", config.Port, []string{"version_build=" + config.BuildVersion, "vendor=" + config.Vendor, "model=" + config.Model, "uuid=" + config.UUID, "domain=" + config.Domain, buildMacAddrTXT(macAddress)}, nil)
 	if err != nil {
 		log.Println("[mDNS] Error when registering zeroconf broadcast message", err.Error())
 		return &MDNSHost{}, err
