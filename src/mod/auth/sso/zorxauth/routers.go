@@ -88,11 +88,10 @@ func (ar *AuthRouter) getSSOSessionUser(r *http.Request) *User {
 
 	if user.Username != gatewaySession.Username {
 		// User was renamed, refresh the lookup hint so later requests take the fast path
-		ar.replaceGatewaySession(cookie.Value, gatewaySession, &GatewaySession{
-			Username: user.Username,
-			UserID:   user.ID,
-			Expiry:   gatewaySession.Expiry,
-		})
+		renamed := *gatewaySession
+		renamed.Username = user.Username
+		renamed.UserID = user.ID
+		ar.replaceGatewaySession(cookie.Value, gatewaySession, &renamed)
 	}
 
 	return user

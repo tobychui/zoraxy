@@ -87,9 +87,10 @@ type BrowserSession struct {
 // GatewaySession is the login session on the SSO gateway domain.
 // See BrowserSession for the meaning of UserID and Username.
 type GatewaySession struct {
-	Username string
-	UserID   string
-	Expiry   time.Time
+	Username   string
+	UserID     string
+	Expiry     time.Time
+	RememberMe bool // Whether the user selected "Remember Me" when the gateway session was created
 }
 
 // ValidationCodeSession is what a one-time SSO callback validation code maps to
