@@ -207,6 +207,24 @@ func copyHeader(dst, src http.Header) {
 	}
 }
 
+// copyTrailers hands the upstream's response trailers to the client once the
+// body has been copied. Trailers announced in the response headers are already
+// declared on dst. Any others, such as the grpc-status a gRPC server sends
+// without announcing it, are only sent by net/http when their key carries
+// http.TrailerPrefix, otherwise they are silently dropped.
+func copyTrailers(dst, trailers http.Header, announced int) {
+	if len(trailers) == announced {
+		copyHeader(dst, trailers)
+		return
+	}
+	for k, vv := range trailers {
+		k = http.TrailerPrefix + k
+		for _, v := range vv {
+			dst.Add(k, v)
+		}
+	}
+}
+
 // Hop-by-hop headers. These are removed when sent to the backend.
 // http://www.w3.org/Protocols/rfc2616/rfc2616-sec13.html
 var hopHeaders = []string{
@@ -359,12 +377,20 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 		}
 	}
 
+	// "TE: trailers" tells the upstream the client accepts trailers. gRPC
+	// servers require it, so it has to survive the hop-by-hop removal below,
+	// as it does in net/http/httputil.ReverseProxy
+	acceptsTrailers := headerContainsToken(outreq.Header, "Te", "trailers")
+
 	// Remove hop-by-hop headers.
 	// RFC 9114 §4.2 forbids connection-specific header fields in HTTP/3, so
 	// they are always stripped from H3 requests even when hop-by-hop removal
 	// is disabled for this endpoint (the flag only applies to HTTP/1.1 upstreams).
 	if !rrr.NoRemoveHopByHop || req.ProtoMajor == 3 {
 		removeHeaders(outreq.Header)
+		if acceptsTrailers {
+			outreq.Header.Set("Te", "trailers")
+		}
 	}
 
 	if rrr.NoCache {
@@ -536,7 +562,8 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 	permissionpolicy.InjectPermissionPolicyHeader(rw, nil)
 
 	// The "Trailer" header isn't included in the Transport's response, Build it up from Trailer.
-	if len(res.Trailer) > 0 {
+	announcedTrailers := len(res.Trailer)
+	if announcedTrailers > 0 {
 		trailerKeys := make([]string, 0, len(res.Trailer))
 		for k := range res.Trailer {
 			trailerKeys = append(trailerKeys, k)
@@ -550,7 +577,7 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 	}
 
 	rw.WriteHeader(res.StatusCode)
-	if len(res.Trailer) > 0 {
+	if announcedTrailers > 0 {
 		// Force chunking if we saw a response trailer.
 		// This prevents net/http from calculating the length for short
 		// bodies and adding a Content-Length.
@@ -565,7 +592,7 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 
 	// close now, instead of defer, to populate res.Trailer
 	res.Body.Close()
-	copyHeader(rw.Header(), res.Trailer)
+	copyTrailers(rw.Header(), res.Trailer, announcedTrailers)
 
 	return res.StatusCode, nil
 }

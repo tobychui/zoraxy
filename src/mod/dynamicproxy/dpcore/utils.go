@@ -137,8 +137,10 @@ const emptyBodyProbeTimeout = 200 * time.Millisecond
 // emptyBodyProbeTimeout: a client may hold its body back until it has seen the
 // response headers (a gRPC bidirectional stream does), and waiting for that
 // byte would keep the request from ever reaching the upstream.
+//
+// gRPC requests are never probed (#1393)
 func markEmptyBody(req *http.Request) {
-	if req.Body == nil || req.Body == http.NoBody {
+	if req.Body == nil || req.Body == http.NoBody || isGRPCRequest(req) {
 		return
 	}
 
@@ -169,6 +171,14 @@ func markEmptyBody(req *http.Request) {
 			req.Body = &probedBody{probe: probe, rest: body, body: body}
 		}
 	}
+}
+
+// isGRPCRequest reports whether req is a gRPC call, gRPC-Web included. All of
+// them use a Content-Type of application/grpc, optionally followed by a +codec
+// or -web suffix (application/grpc+proto, application/grpc-web-text, ...).
+func isGRPCRequest(req *http.Request) bool {
+	contentType := strings.ToLower(strings.TrimSpace(req.Header.Get("Content-Type")))
+	return strings.HasPrefix(contentType, "application/grpc")
 }
 
 func setNoBody(req *http.Request) {
