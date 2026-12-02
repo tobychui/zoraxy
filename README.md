@@ -188,6 +188,8 @@ In an HTTP proxy rule, open **Custom Headers**, choose **Zoraxy → Origin**, an
 | `X-Country-Name` | `$geoip_country_name` | `Pakistan` |
 
 Zoraxy looks up the client IP using the rule's trusted proxy settings and its GeoIP database.
+Trusted proxies must remove or overwrite any client-supplied forwarding headers that Zoraxy uses to identify the client IP.
+Country codes use ISO 3166-1 alpha-2. Non-ISO labels and local addresses have no country value.
 If a variable cannot be resolved, Zoraxy removes that header, including any value sent by the client.
 This applies to WebSocket handshakes when **WebSocket Custom Headers** is enabled.
 GeoIP estimates the country associated with an IP address. Accuracy depends on the database and can be affected by VPNs and proxies.
