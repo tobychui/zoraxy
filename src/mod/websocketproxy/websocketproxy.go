@@ -67,6 +67,7 @@ type Options struct {
 	SkipOriginCheck                bool                         //Skip origin check
 	CopyAllHeaders                 bool                         //Copy all headers from incoming request to backend request
 	UserDefinedHeaders             []*rewrite.UserDefinedHeader //User defined headers
+	ResolveGeoIPCountry            func() (code, name string)   //Optional lookup for this upgrade request
 	Logger                         *logger.Logger               //Logger, can be nil
 	Timeout                        int64                        //Connection timeout in seconds, its meaning depends on EnableTimeoutRefreshOnActivity
 	EnableTimeoutRefreshOnActivity bool                         //true: Timeout is an idle timeout, 0 means 300 seconds. false: Timeout is the max connection lifetime, 0 means no limit
@@ -216,26 +217,37 @@ func (w *WebsocketProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 		// This is reported to be not compatible with Proxmox and Home Assistant
 		// but required by some other projects like MeshCentral
 		// we will make this optional
-		rewrittenUserDefinedHeaders := rewrite.PopulateRequestHeaderVariables(req, w.Options.UserDefinedHeaders)
-		upstreamHeaders, _ := rewrite.SplitUpDownStreamHeaders(&rewrite.HeaderRewriteOptions{
-			UserDefinedHeaders: rewrittenUserDefinedHeaders,
-		})
-		for _, headerValuePair := range upstreamHeaders {
-			//Skip empty header pairs
-			if len(headerValuePair) < 2 {
+		rewrittenUserDefinedHeaders := rewrite.PopulateRequestHeaderVariablesWithGeoIP(req, w.Options.UserDefinedHeaders, w.Options.ResolveGeoIPCountry)
+		var geoIPHeaders []*rewrite.UserDefinedHeader
+		for i, header := range rewrittenUserDefinedHeaders {
+			if header.Direction != rewrite.HeaderDirection_ZoraxyToUpstream {
 				continue
 			}
 			//Do not copy Upgrade and Connection headers, it will be handled by the upgrader
-			if strings.EqualFold(headerValuePair[0], "Upgrade") || strings.EqualFold(headerValuePair[0], "Connection") {
+			if strings.EqualFold(header.Key, "Upgrade") || strings.EqualFold(header.Key, "Connection") {
 				continue
 			}
-			requestHeader.Set(headerValuePair[0], headerValuePair[1])
+			if w.Options.UserDefinedHeaders[i].UsesGeoIP() {
+				geoIPHeaders = append(geoIPHeaders, header)
+			} else if header.IsRemove {
+				requestHeader.Set(header.Key, "")
+			} else {
+				requestHeader.Set(header.Key, header.Value)
+			}
 		}
 
 		// Enable the director to copy any additional headers it desires for
 		// forwarding to the remote server.
 		if w.Director != nil {
 			w.Director(req, requestHeader)
+		}
+		// Apply computed country headers after copying client headers.
+		for _, header := range geoIPHeaders {
+			if header.IsRemove {
+				requestHeader.Del(header.Key)
+			} else {
+				requestHeader.Set(header.Key, header.Value)
+			}
 		}
 	}
 

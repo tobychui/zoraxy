@@ -170,3 +170,37 @@ func TestPopulateRequestHeaderVariables(t *testing.T) {
 		}
 	}
 }
+
+func TestPopulateRequestHeaderVariablesGeoIP(t *testing.T) {
+	req := httptest.NewRequest("GET", "/", nil)
+	req.RemoteAddr = "192.168.1.1:12345"
+	req.Header.Set("User-Agent", "$geoip_country_code")
+	headers := []*UserDefinedHeader{
+		{Key: "X-Remote-IP", Value: "$remote_ip"},
+		{Key: "X-User-Agent", Value: "$http_user_agent"},
+		{Key: "X-Downstream", Direction: HeaderDirection_ZoraxyToDownstream, Value: "$geoip_country_code"},
+		{Key: "X-Remove", Value: "$geoip_country_code", IsRemove: true},
+	}
+	calls := 0
+	resolveCountry := func() (string, string) {
+		calls++
+		return "PK", "Pakistan"
+	}
+	got := PopulateRequestHeaderVariablesWithGeoIP(req, headers, resolveCountry)
+	if calls != 0 || got[0].Value != "192.168.1.1" || got[1].Value != "$geoip_country_code" || got[2].Value != headers[2].Value {
+		t.Fatalf("unexpected lookup or legacy substitution: calls=%d, headers=%+v %+v %+v", calls, got[0], got[1], got[2])
+	}
+
+	headers = append(headers,
+		&UserDefinedHeader{Key: "X-Country", Value: "$geoip_country_code/$geoip_country_name"},
+		&UserDefinedHeader{Key: "X-Country-Code", Value: "$geoip_country_code"},
+	)
+	got = PopulateRequestHeaderVariablesWithGeoIP(req, headers, resolveCountry)
+	if calls != 1 || got[4].Value != "PK/Pakistan" || got[5].Value != "PK" {
+		t.Fatalf("unexpected country substitution: calls=%d, headers=%+v %+v", calls, got[4], got[5])
+	}
+	got = PopulateRequestHeaderVariablesWithGeoIP(req, headers, func() (string, string) { return "PK", "" })
+	if !got[4].IsRemove || got[5].Value != "PK" || headers[4].IsRemove || headers[4].Value != "$geoip_country_code/$geoip_country_name" {
+		t.Fatal("missing name must remove only the affected header and leave the configuration intact")
+	}
+}

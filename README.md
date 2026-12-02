@@ -178,6 +178,21 @@ If you already have an upstream reverse proxy server in place with permission ma
 > [!WARNING]
 > For security reasons, you should only enable no-auth if you are running Zoraxy in a trusted environment or with another authentication management proxy in front.*
 
+### GeoIP Custom Headers
+
+In an HTTP proxy rule, open **Custom Headers**, choose **Zoraxy → Origin**, and add these rules:
+
+| Header Key | Header Value | Example result |
+| --- | --- | --- |
+| `X-Country-Code` | `$geoip_country_code` | `PK` |
+| `X-Country-Name` | `$geoip_country_name` | `Pakistan` |
+
+Zoraxy looks up the client IP using the rule's trusted proxy settings and its GeoIP database.
+If a variable cannot be resolved, Zoraxy removes that header, including any value sent by the client.
+This applies to WebSocket handshakes when **WebSocket Custom Headers** is enabled.
+GeoIP estimates the country associated with an IP address. Accuracy depends on the database and can be affected by VPNs and proxies.
+The bundled data is provided by [IP Geolocation by DB-IP](https://db-ip.com/).
+
 ## Screenshots
 
 ![](img/screenshots/1.png)

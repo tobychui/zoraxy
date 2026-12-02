@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/text/language"
+	"golang.org/x/text/language/display"
 	"imuslab.com/zoraxy/mod/dynamicproxy/dpcore"
 	"imuslab.com/zoraxy/mod/dynamicproxy/errorpage"
 	"imuslab.com/zoraxy/mod/dynamicproxy/loadbalance"
@@ -193,7 +195,9 @@ func (h *ProxyHandler) hostRequest(w http.ResponseWriter, r *http.Request, targe
 	if target.HeaderRewriteRules != nil {
 		headerRewriteOptions = target.HeaderRewriteRules
 	}
-	rewrittenUserDefinedHeaders := rewrite.PopulateRequestHeaderVariables(r, headerRewriteOptions.UserDefinedHeaders)
+	rewrittenUserDefinedHeaders := rewrite.PopulateRequestHeaderVariablesWithGeoIP(r, headerRewriteOptions.UserDefinedHeaders, func() (string, string) {
+		return h.Parent.geoIPCountry(r, target)
+	})
 
 	//Build downstream and upstream header rules
 	upstreamHeaders, downstreamHeaders := rewrite.SplitUpDownStreamHeaders(&rewrite.HeaderRewriteOptions{
@@ -280,6 +284,7 @@ func (h *ProxyHandler) hostWebSocketRequest(w http.ResponseWriter, r *http.Reque
 		SkipOriginCheck:                selectedUpstream.SkipWebSocketOriginCheck,
 		CopyAllHeaders:                 target.EnableWebsocketCustomHeaders,
 		UserDefinedHeaders:             target.HeaderRewriteRules.UserDefinedHeaders,
+		ResolveGeoIPCountry:            func() (string, string) { return h.Parent.geoIPCountry(r, target) },
 		Logger:                         h.Parent.Option.Logger,
 		Timeout:                        target.WebsocketTimeout,
 		EnableTimeoutRefreshOnActivity: target.EnableTimeoutRefreshOnActivity,
@@ -329,6 +334,7 @@ func (h *ProxyHandler) vdirRequest(w http.ResponseWriter, r *http.Request, targe
 			SkipOriginCheck:                true,                                       //You should not use websocket via virtual directory. But keep this to true for compatibility
 			CopyAllHeaders:                 target.parent.EnableWebsocketCustomHeaders, //Left this as default to prevent nginx user setting / as vdir
 			UserDefinedHeaders:             target.parent.HeaderRewriteRules.UserDefinedHeaders,
+			ResolveGeoIPCountry:            func() (string, string) { return h.Parent.geoIPCountry(r, target.parent) },
 			Logger:                         h.Parent.Option.Logger,
 			Timeout:                        target.parent.WebsocketTimeout,
 			EnableTimeoutRefreshOnActivity: target.parent.EnableTimeoutRefreshOnActivity,
@@ -352,7 +358,9 @@ func (h *ProxyHandler) vdirRequest(w http.ResponseWriter, r *http.Request, targe
 		headerRewriteOptions = target.parent.HeaderRewriteRules
 	}
 
-	rewrittenUserDefinedHeaders := rewrite.PopulateRequestHeaderVariables(r, headerRewriteOptions.UserDefinedHeaders)
+	rewrittenUserDefinedHeaders := rewrite.PopulateRequestHeaderVariablesWithGeoIP(r, headerRewriteOptions.UserDefinedHeaders, func() (string, string) {
+		return h.Parent.geoIPCountry(r, target.parent)
+	})
 
 	//Build downstream and upstream header rules, use the parent (subdomain) endpoint's headers
 	upstreamHeaders, downstreamHeaders := rewrite.SplitUpDownStreamHeaders(&rewrite.HeaderRewriteOptions{
@@ -441,6 +449,25 @@ var blockedForwardTypes = map[string]bool{
 // Log a request that has been served by an upstream, carrying the upstream response information for statistics
 func (router *Router) logUpstreamResponse(r *http.Request, statusCode int, forwardType string, originalHostname string, upstreamHostname string, endpoint *ProxyEndpoint, rrr *dpcore.ResponseRewriteRuleSet) {
 	router.logRequestWithResponseInfo(r, true, statusCode, forwardType, originalHostname, upstreamHostname, endpoint, rrr.UpstreamLatency, rrr.UpstreamContentType)
+}
+
+func (router *Router) geoIPCountry(r *http.Request, endpoint *ProxyEndpoint) (string, string) {
+	if router.Option.GeodbStore == nil {
+		return "", ""
+	}
+	clientIP := router.GetClientIPForEndpoint(r, endpoint)
+	if clientIP == "" {
+		return "", ""
+	}
+	country, err := router.Option.GeodbStore.ResolveCountryCodeFromIP(clientIP)
+	if err != nil || len(country.CountryIsoCode) != 2 {
+		return "", ""
+	}
+	region, err := language.ParseRegion(country.CountryIsoCode)
+	if err != nil || !region.IsCountry() || region.IsPrivateUse() || region.ISO3() == "ZZZ" {
+		return "", ""
+	}
+	return region.String(), display.English.Regions().Name(region)
 }
 
 // This logger collect data for the statistical analysis. For log to file logger, check the Logger and LogHTTPRequest handler
