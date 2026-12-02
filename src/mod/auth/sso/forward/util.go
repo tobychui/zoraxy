@@ -170,7 +170,9 @@ func rSetXForwardedHeaders(r, req *http.Request) {
 	req.Header.Set(HeaderXForwardedMethod, r.Method)
 	req.Header.Set(HeaderXForwardedProto, scheme(r))
 	req.Header.Set(HeaderXForwardedHost, r.Host)
-	req.Header.Set(HeaderXForwardedURI, r.URL.Path)
+	// RequestURI is the path and the query string. The path alone made the forward auth server send the user back to the
+	// URL without its query once the login finished, so a deep link such as /?action=stream came back as /.
+	req.Header.Set(HeaderXForwardedURI, r.URL.RequestURI())
 }
 
 func rSetXOriginalHeaders(r, req *http.Request) {
@@ -181,6 +183,11 @@ func rSetXOriginalHeaders(r, req *http.Request) {
 		Scheme: scheme(r),
 		Host:   r.Host,
 		Path:   r.URL.Path,
+		// Same defect as X-Forwarded-URI: without the query string the original URL is not the URL the user asked for.
+		// RawPath keeps an encoded path as it was sent (a %2F stays %2F) and ForceQuery keeps a bare trailing "?".
+		RawPath:    r.URL.RawPath,
+		RawQuery:   r.URL.RawQuery,
+		ForceQuery: r.URL.ForceQuery,
 	}
 
 	req.Header.Set(HeaderXOriginalMethod, r.Method)
