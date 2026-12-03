@@ -289,6 +289,7 @@
     #status .worldMapWrapper{
         position: relative;
         flex: 1;
+        min-width: 0; /* let the wrapper shrink below the current SVG width */
         height: 280px;
         width: 100%;
     }
@@ -824,7 +825,7 @@
         computed and applied directly against the low-level map.regions API.
     */
     let worldMap = undefined;
-    let currentMapValues = {};
+    let currentMapValues = undefined; //undefined until the first visitor data arrives
     let coloredRegionCodes = [];
     const mapColorLow = "#c7ddf7";
     const mapColorHigh = "#1c4e9c";
@@ -870,6 +871,51 @@
         coloredRegionCodes = newColoredCodes;
     }
 
+    //Create the map, or fit the existing one to its container. A map measured
+    //while hidden (zero size) ends up with an invalid scale that it never recovers
+    //from and draws unscaled and cut off, so only do either while it is visible
+    function renderWorldMap(){
+        let wrapper = document.getElementById("worldMapWrapper");
+        if (currentMapValues == undefined || !wrapper || wrapper.offsetWidth == 0 || wrapper.offsetHeight == 0){
+            return;
+        }
+        if (worldMap != undefined){
+            worldMap.updateSize();
+            return;
+        }
+        worldMap = new jsVectorMap({
+            selector: "#worldMap",
+            map: "world",
+            zoomButtons: false,
+            zoomOnScroll: false,
+            regionsSelectable: false,
+            backgroundColor: "transparent",
+            regionStyle: {
+                initial: {
+                    fill: mapDefaultFill,
+                    fillOpacity: 1,
+                    stroke: "#ffffff",
+                    strokeWidth: 1,
+                },
+                hover: {
+                    fillOpacity: 0.8,
+                }
+            },
+            onRegionTooltipShow: function(event, tooltip, code){
+                let name = getCountryName(code);
+                if (name == ""){ name = code; }
+                let count = currentMapValues[code] || 0;
+                tooltip.text(name + ": " + abbreviateNumber(count) + " visitor" + (count == 1 ? "" : "s"), false);
+            }
+        });
+        //Regions are only available once the map has finished its initial render
+        setTimeout(function(){ applyMapColors(currentMapValues); }, 50);
+    }
+
+    //jsVectorMap does not auto-resize its SVG. This also fires when the wrapper
+    //becomes visible, e.g. when switching back to this tab
+    new ResizeObserver(renderWorldMap).observe(document.getElementById("worldMapWrapper"));
+
     function updateVisitorLocations(){
         $.get("/api/stats/countries", function(data){
             if (!data || data.error != undefined){
@@ -900,33 +946,7 @@
             currentMapValues = mapValues;
 
             if (worldMap == undefined){
-                worldMap = new jsVectorMap({
-                    selector: "#worldMap",
-                    map: "world",
-                    zoomButtons: false,
-                    zoomOnScroll: false,
-                    regionsSelectable: false,
-                    backgroundColor: "transparent",
-                    regionStyle: {
-                        initial: {
-                            fill: mapDefaultFill,
-                            fillOpacity: 1,
-                            stroke: "#ffffff",
-                            strokeWidth: 1,
-                        },
-                        hover: {
-                            fillOpacity: 0.8,
-                        }
-                    },
-                    onRegionTooltipShow: function(event, tooltip, code){
-                        let name = getCountryName(code);
-                        if (name == ""){ name = code; }
-                        let count = currentMapValues[code] || 0;
-                        tooltip.text(name + ": " + abbreviateNumber(count) + " visitor" + (count == 1 ? "" : "s"), false);
-                    }
-                });
-                //Regions are only available once the map has finished its initial render
-                setTimeout(function(){ applyMapColors(currentMapValues); }, 50);
+                renderWorldMap();
             }else{
                 applyMapColors(currentMapValues);
             }
@@ -1291,16 +1311,6 @@
                     chart.resize();
                 }
             });
-            if (worldMap != undefined){
-                worldMap.updateSize();
-            }
         }, 300);
     }
-
-    //jsVectorMap does not auto-resize its SVG on window/container resize
-    window.addEventListener('resize', function(){
-        if (worldMap != undefined){
-            worldMap.updateSize();
-        }
-    });
 </script>

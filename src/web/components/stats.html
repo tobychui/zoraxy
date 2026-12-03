@@ -1095,6 +1095,41 @@
         flex: 1;
     }
 
+    /* Floating tooltip of the small charts, attached to the body */
+    #statsChartTooltip{
+        position: fixed;
+        z-index: 10000;
+        width: max-content;
+        max-width: min(320px, calc(100vw - 16px));
+        padding: 6px 8px;
+        border-radius: 6px;
+        background: rgba(0, 0, 0, 0.8);
+        color: #ffffff;
+        font: 12px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif;
+        overflow-wrap: anywhere;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.15s ease;
+    }
+
+    #statsChartTooltip .tipTitle{
+        font-weight: bold;
+        margin-bottom: 2px;
+    }
+
+    #statsChartTooltip .tipRow{
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    #statsChartTooltip .tipSwatch{
+        width: 12px;
+        height: 12px;
+        flex-shrink: 0;
+        border: 1px solid #ffffff;
+    }
+
     @media screen and (max-width: 640px){
         #statsListModal .modalBox{
             padding: 1em 0.8em;
@@ -2256,7 +2291,79 @@
     /*
         Chart helpers
     */
+    //The built-in Chart.js tooltip is painted on the canvas and gets cut off on
+    //small charts, so those draw it as an element floating above the page instead
+    function statsFloatingTooltip(context){
+        const { chart, tooltip } = context;
+        let el = document.getElementById("statsChartTooltip");
+        if (!el){
+            el = document.createElement("div");
+            el.id = "statsChartTooltip";
+            document.body.appendChild(el);
+        }
+        if (tooltip.opacity == 0){
+            el.style.opacity = 0;
+            return;
+        }
+
+        el.dataset.chart = chart.canvas.id;
+        el.textContent = "";
+        let addLine = function(className, text){
+            let line = document.createElement("div");
+            line.className = className;
+            line.textContent = text;
+            el.appendChild(line);
+            return line;
+        };
+        (tooltip.title || []).forEach((title) => addLine("tipTitle", title));
+        (tooltip.body || []).forEach(function(item, i){
+            let colors = tooltip.labelColors[i];
+            let swatch = document.createElement("span");
+            swatch.className = "tipSwatch";
+            //Line charts use a gradient as background, fall back to the line color
+            let fill = colors.backgroundColor;
+            swatch.style.background = (typeof fill == "string" && fill != "transparent") ? fill : colors.borderColor;
+            addLine("tipRow", item.lines.join(" ").trim()).prepend(swatch);
+        });
+
+        //Open away from the chart center, flip or clamp to stay within the window
+        let rect = chart.canvas.getBoundingClientRect();
+        let anchorX = rect.left + tooltip.caretX;
+        let width = el.offsetWidth, height = el.offsetHeight;
+        let viewWidth = document.documentElement.clientWidth;
+        let viewHeight = document.documentElement.clientHeight;
+        let gap = 10, margin = 8;
+        let onLeft = tooltip.caretX < chart.width / 2;
+        if (onLeft && anchorX - gap - width < margin){
+            onLeft = false;
+        }else if (!onLeft && anchorX + gap + width > viewWidth - margin){
+            onLeft = true;
+        }
+        let left = onLeft ? anchorX - gap - width : anchorX + gap;
+        let top = rect.top + tooltip.caretY - height / 2;
+        el.style.left = Math.max(margin, Math.min(left, viewWidth - width - margin)) + "px";
+        el.style.top = Math.max(margin, Math.min(top, viewHeight - height - margin)) + "px";
+        el.style.opacity = 1;
+    }
+
+    //Hide the floating tooltip, optionally only if it belongs to the given chart
+    function statsHideChartTooltip(canvasId = undefined){
+        let el = document.getElementById("statsChartTooltip");
+        if (el && (canvasId === undefined || el.dataset.chart == canvasId)){
+            el.style.opacity = 0;
+        }
+    }
+
+    //The tooltip does not move with the page, hide it on scroll or on taps elsewhere
+    document.addEventListener("scroll", () => statsHideChartTooltip(), { capture: true, passive: true });
+    document.addEventListener("pointerdown", function(e){
+        if (e.target.tagName != "CANVAS"){
+            statsHideChartTooltip();
+        }
+    });
+
     function statsDestroyChart(id){
+        statsHideChartTooltip(id);
         if (statsCharts[id]){
             statsCharts[id].destroy();
             delete statsCharts[id];
@@ -2320,7 +2427,8 @@
                 plugins: {
                     legend: { display: false },
                     tooltip: {
-                        enabled: total > 0,
+                        enabled: false,
+                        external: total > 0 ? statsFloatingTooltip : undefined,
                         callbacks: {
                             label: function(ctx){
                                 return " " + ctx.label + ": " + statsFmtNum(ctx.raw) + " (" + statsFmtPct(ctx.raw, total) + ")";
@@ -2482,6 +2590,8 @@
                 plugins: {
                     legend: { display: false },
                     tooltip: {
+                        enabled: !compact,
+                        external: compact ? statsFloatingTooltip : undefined,
                         callbacks: {
                             label: (ctx) => " " + ctx.dataset.label + ": " + statsFmtMs(ctx.raw)
                         }
