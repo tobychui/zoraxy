@@ -285,6 +285,23 @@ func (ar *OAuth2Router) newOAuth2Conf(redirectUrl string) (*oauth2.Config, error
 	return config, nil
 }
 
+// newOAuth2Cookie builds the cookies used by the OAuth2 flow (access token and
+// PKCE verifier). They are never read by page JavaScript, so HttpOnly and
+// SameSite=Lax are always set; Secure is set when the request arrived over TLS.
+// SameSite=Lax still allows the cookies on the top-level GET redirect back from
+// the IdP to the callback endpoint.
+func newOAuth2Cookie(name string, value string, expires time.Time, secure bool) http.Cookie {
+	return http.Cookie{
+		Name:     name,
+		Value:    value,
+		Path:     "/",
+		Expires:  expires,
+		HttpOnly: true,
+		Secure:   secure,
+		SameSite: http.SameSiteLaxMode,
+	}
+}
+
 // HandleOAuth2Auth is the internal handler for OAuth authentication
 // Set useHTTPS to true if your OAuth server is using HTTPS
 // Set OAuthURL to the URL of the OAuth server, e.g. OAuth.example.com
@@ -349,19 +366,11 @@ func (ar *OAuth2Router) HandleOAuth2Auth(w http.ResponseWriter, r *http.Request)
 		if cookieExpiry.IsZero() || cookieExpiry.Before(time.Now()) {
 			cookieExpiry = time.Now().Add(time.Hour)
 		}
-		cookie := http.Cookie{Name: tokenCookie, Value: token.AccessToken, Path: "/", Expires: cookieExpiry}
-		if scheme == "https" {
-			cookie.Secure = true
-			cookie.SameSite = http.SameSiteLaxMode
-		}
+		cookie := newOAuth2Cookie(tokenCookie, token.AccessToken, cookieExpiry, scheme == "https")
 		w.Header().Add("Set-Cookie", cookie.String())
 
 		if ar.options.OAuth2CodeChallengeMethod == "PKCE" || ar.options.OAuth2CodeChallengeMethod == "PKCE_S256" {
-			cookie := http.Cookie{Name: verifierCookie, Value: "", Path: "/", Expires: time.Now().Add(-time.Hour * 1)}
-			if scheme == "https" {
-				cookie.Secure = true
-				cookie.SameSite = http.SameSiteLaxMode
-			}
+			cookie := newOAuth2Cookie(verifierCookie, "", time.Now().Add(-time.Hour*1), scheme == "https")
 			w.Header().Add("Set-Cookie", cookie.String())
 		}
 
@@ -387,15 +396,17 @@ func (ar *OAuth2Router) HandleOAuth2Auth(w http.ResponseWriter, r *http.Request)
 		} else {
 			ctx := context.Background()
 			client := oauthConfig.Client(ctx, &oauth2.Token{AccessToken: cookie.Value})
-			req, err := client.Get(ar.options.OAuth2UserInfoUrl)
+			resp, err := client.Get(ar.options.OAuth2UserInfoUrl)
 			if err != nil {
+				//resp is nil on error, do not touch its body
 				ar.options.Logger.PrintAndLog("OAuth2", "Failed to get user info", err)
 				unauthorized = true
-			}
-			defer req.Body.Close()
-			if req.StatusCode != http.StatusOK {
-				ar.options.Logger.PrintAndLog("OAuth2", "Failed to get user info", err)
-				unauthorized = true
+			} else {
+				defer resp.Body.Close()
+				if resp.StatusCode != http.StatusOK {
+					ar.options.Logger.PrintAndLog("OAuth2", "Failed to get user info", fmt.Errorf("userinfo endpoint returned status %d", resp.StatusCode))
+					unauthorized = true
+				}
 			}
 		}
 	} else {
@@ -405,11 +416,7 @@ func (ar *OAuth2Router) HandleOAuth2Auth(w http.ResponseWriter, r *http.Request)
 		state := url.QueryEscape(reqUrl)
 		var url string
 		if ar.options.OAuth2CodeChallengeMethod == "PKCE" || ar.options.OAuth2CodeChallengeMethod == "PKCE_S256" {
-			cookie := http.Cookie{Name: verifierCookie, Value: oauth2.GenerateVerifier(), Path: "/", Expires: time.Now().Add(time.Hour * 1)}
-			if scheme == "https" {
-				cookie.Secure = true
-				cookie.SameSite = http.SameSiteLaxMode
-			}
+			cookie := newOAuth2Cookie(verifierCookie, oauth2.GenerateVerifier(), time.Now().Add(time.Hour*1), scheme == "https")
 
 			w.Header().Add("Set-Cookie", cookie.String())
 
