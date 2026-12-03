@@ -6,14 +6,16 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"imuslab.com/zoraxy/mod/dynamicproxy/dpcore"
+	"imuslab.com/zoraxy/mod/dynamicproxy/errorpage"
 	"imuslab.com/zoraxy/mod/dynamicproxy/loadbalance"
 	"imuslab.com/zoraxy/mod/dynamicproxy/rewrite"
+	"imuslab.com/zoraxy/mod/plugins"
 	"imuslab.com/zoraxy/mod/statistic"
 	"imuslab.com/zoraxy/mod/websocketproxy"
 )
@@ -145,7 +147,7 @@ func (h *ProxyHandler) upstreamHostSwap(w http.ResponseWriter, r *http.Request, 
 			h.hostRequest(w, r, loopbackProxyEndpoint)
 		} else {
 			//Endpoint disabled, return 521
-			serveProxyRequestError(w, 521, h.Parent, ErrorTemplateRPError)
+			serveProxyRequestError(w, 521, h.Parent, errorpage.ActionProxyError)
 			h.Parent.logRequest(r, false, 521, "host-http", r.Host, upstreamHostname, currentTarget)
 		}
 		return true
@@ -162,7 +164,7 @@ func (h *ProxyHandler) hostRequest(w http.ResponseWriter, r *http.Request, targe
 	/* Load balancing */
 	selectedUpstream, err := h.Parent.loadBalancer.GetRequestUpstreamTarget(w, r, target.ActiveOrigins, target.UseStickySession, target.DisableAutoFallback)
 	if err != nil {
-		serveProxyRequestError(w, 521, h.Parent, ErrorTemplateRPError)
+		serveProxyRequestError(w, 521, h.Parent, errorpage.ActionProxyError)
 		h.Parent.Option.Logger.PrintAndLog("proxy", "Failed to assign an upstream for this request", err)
 		h.Parent.logRequest(r, false, 521, "subdomain-http", r.URL.Hostname(), r.Host, target)
 		return
@@ -204,7 +206,7 @@ func (h *ProxyHandler) hostRequest(w http.ResponseWriter, r *http.Request, targe
 	})
 
 	//Handle the request reverse proxy
-	statusCode, err := selectedUpstream.ServeHTTP(w, r, &dpcore.ResponseRewriteRuleSet{
+	rrr := &dpcore.ResponseRewriteRuleSet{
 		ProxyDomain:                    selectedUpstream.OriginIpOrDomain,
 		OriginalHost:                   reqHostname,
 		UseTLS:                         selectedUpstream.RequireTLS,
@@ -222,26 +224,28 @@ func (h *ProxyHandler) hostRequest(w http.ResponseWriter, r *http.Request, targe
 		Version:                        target.parent.Option.HostVersion,
 		DevelopmentMode:                target.parent.Option.DevelopmentMode,
 		AltSvc:                         h.Parent.getAltSvcValue(),
-	})
+	}
+	statusCode, err := selectedUpstream.ServeHTTP(w, r, rrr)
 
 	//validate the error
 	var dnsError *net.DNSError
 	upstreamHostname := selectedUpstream.OriginIpOrDomain
 	if err != nil {
 		if errors.As(err, &dnsError) {
-			serveProxyRequestError(w, 404, h.Parent, ErrorTemplateHostError)
+			serveProxyRequestError(w, 404, h.Parent, errorpage.ActionHostError)
 			h.Parent.logRequest(r, false, 404, "host-http", reqHostname, upstreamHostname, target)
 		} else if errors.Is(err, context.Canceled) {
 			//Request canceled by client, usually due to manual refresh before page load
 			http.Error(w, "Request canceled", http.StatusRequestTimeout)
 			h.Parent.logRequest(r, false, http.StatusRequestTimeout, "host-http", reqHostname, upstreamHostname, target)
 		} else {
-			serveProxyRequestError(w, 521, h.Parent, ErrorTemplateRPError)
+			serveProxyRequestError(w, 521, h.Parent, errorpage.ActionProxyError)
 			h.Parent.logRequest(r, false, 521, "host-http", reqHostname, upstreamHostname, target)
 		}
+		return
 	}
 
-	h.Parent.logRequest(r, true, statusCode, "host-http", reqHostname, upstreamHostname, target)
+	h.Parent.logUpstreamResponse(r, statusCode, "host-http", reqHostname, upstreamHostname, target, rrr)
 }
 
 // hostWebSocketRequest proxies a host level WebSocket upgrade request via websocketproxy
@@ -280,12 +284,21 @@ func (h *ProxyHandler) hostWebSocketRequest(w http.ResponseWriter, r *http.Reque
 		Logger:                         h.Parent.Option.Logger,
 		Timeout:                        target.WebsocketTimeout,
 		EnableTimeoutRefreshOnActivity: target.EnableTimeoutRefreshOnActivity,
+		RawByteForwarding:              target.EnableWebsocketRawForwarding,
 	})
 	wspHandler.ServeHTTP(w, r)
 }
 
 // Handle vdir type request
 func (h *ProxyHandler) vdirRequest(w http.ResponseWriter, r *http.Request, target *VirtualDirectoryEndpoint) {
+	if target.BlockAccess {
+		//Virtual directory set to block access. Respond with error page instead of proxying
+		statusCode := target.GetBlockStatusCode()
+		h.Parent.errorPages().ServeErrorPage(w, errorpage.ActionVdirBlock, statusCode)
+		h.Parent.logRequest(r, false, statusCode, "vdir-block", r.Host, "", target.parent)
+		return
+	}
+
 	rewriteURL := h.Parent.rewriteURL(target.MatchingPath, r.RequestURI)
 	r.URL, _ = url.Parse(rewriteURL)
 	r.Header.Set("X-Forwarded-Host", r.Host)
@@ -320,6 +333,7 @@ func (h *ProxyHandler) vdirRequest(w http.ResponseWriter, r *http.Request, targe
 			Logger:                         h.Parent.Option.Logger,
 			Timeout:                        target.parent.WebsocketTimeout,
 			EnableTimeoutRefreshOnActivity: target.parent.EnableTimeoutRefreshOnActivity,
+			RawByteForwarding:              target.parent.EnableWebsocketRawForwarding,
 		})
 		wspHandler.ServeHTTP(w, r)
 		return
@@ -351,7 +365,7 @@ func (h *ProxyHandler) vdirRequest(w http.ResponseWriter, r *http.Request, targe
 	})
 
 	//Handle the virtual directory reverse proxy request
-	statusCode, err := target.proxy.ServeHTTP(w, r, &dpcore.ResponseRewriteRuleSet{
+	rrr := &dpcore.ResponseRewriteRuleSet{
 		ProxyDomain:                    target.Domain,
 		OriginalHost:                   reqHostname,
 		UseTLS:                         target.RequireTLS,
@@ -366,28 +380,94 @@ func (h *ProxyHandler) vdirRequest(w http.ResponseWriter, r *http.Request, targe
 		NoRemoveHopByHop:               headerRewriteOptions.DisableHopByHopHeaderRemoval,
 		AllowUpgrade:                   target.parent.EnableUpgradeForwarding,
 		Version:                        target.parent.parent.Option.HostVersion,
-		DevelopmentMode:                 target.parent.parent.Option.DevelopmentMode,
+		DevelopmentMode:                target.parent.parent.Option.DevelopmentMode,
 		AltSvc:                         h.Parent.getAltSvcValue(),
-	})
+	}
+	statusCode, err := target.proxy.ServeHTTP(w, r, rrr)
 
 	var dnsError *net.DNSError
 	if err != nil {
 		if errors.As(err, &dnsError) {
-			serveProxyRequestError(w, 404, h.Parent, ErrorTemplateHostError)
+			serveProxyRequestError(w, 404, h.Parent, errorpage.ActionHostError)
 			//log.Println(err.Error())
 			h.Parent.logRequest(r, false, 404, "vdir-http", reqHostname, target.Domain, target.parent)
 		} else {
-			serveProxyRequestError(w, 521, h.Parent, ErrorTemplateRPError)
+			serveProxyRequestError(w, 521, h.Parent, errorpage.ActionProxyError)
 			//log.Println(err.Error())
 			h.Parent.logRequest(r, false, 521, "vdir-http", reqHostname, target.Domain, target.parent)
 		}
+		return
 	}
-	h.Parent.logRequest(r, true, statusCode, "vdir-http", reqHostname, target.Domain, target.parent)
+	h.Parent.logUpstreamResponse(r, statusCode, "vdir-http", reqHostname, target.Domain, target.parent, rrr)
 
+}
+
+// Check if a request should be written to the request log. succ follows the statistic
+// definition: true if the response is generated by the upstream, false if the request
+// is rejected or failed in Zoraxy (e.g. blocked by access rules, rate limit or auth)
+func (ep *ProxyEndpoint) shouldLogRequest(succ bool) bool {
+	if ep.DisableLogging {
+		return false
+	}
+	if succ {
+		return !ep.DisableSuccRequestLogging
+	}
+	return !ep.DisableErrorRequestLogging
+}
+
+// Check if a request should be recorded by the statistic collector, see shouldLogRequest for succ
+func (ep *ProxyEndpoint) shouldCollectStatistic(succ bool) bool {
+	if ep.DisableStatisticCollection {
+		return false
+	}
+	if succ {
+		return !ep.DisableSuccStatistic
+	}
+	return !ep.DisableErrorStatistic
+}
+
+// Forward types of requests that are rejected by Zoraxy's own rules instead of being served by an upstream
+var blockedForwardTypes = map[string]bool{
+	"blacklist":        true, //Access rule blacklist
+	"whitelist":        true, //Access rule whitelist
+	"ratelimit":        true, //Rate limit exceeded
+	"exploit-blocked":  true, //Exploit detection
+	"captcha-required": true, //Captcha challenge not passed
+	"mtls-blocked":     true, //Client certificate rejected
+	"plugin-deny":      true, //Dynamic capture plugin denied the request
+	"vdir-block":       true, //Virtual directory set to block access
+	"root-no_resp":     true, //Unknown host dropped by the default site
+	"root-teapot":      true, //Unknown host rejected by the default site
+}
+
+// Log a request that has been served by an upstream, carrying the upstream response information for statistics
+func (router *Router) logUpstreamResponse(r *http.Request, statusCode int, forwardType string, originalHostname string, upstreamHostname string, endpoint *ProxyEndpoint, rrr *dpcore.ResponseRewriteRuleSet) {
+	router.logRequestWithResponseInfoAs(r, true, statusCode, forwardType, forwardType, originalHostname, upstreamHostname, endpoint, rrr.UpstreamLatency, rrr.UpstreamContentType)
 }
 
 // This logger collect data for the statistical analysis. For log to file logger, check the Logger and LogHTTPRequest handler
 func (router *Router) logRequest(r *http.Request, succ bool, statusCode int, forwardType string, originalHostname string, upstreamHostname string, endpoint *ProxyEndpoint) {
+	router.logRequestWithResponseInfoAs(r, succ, statusCode, forwardType, forwardType, originalHostname, upstreamHostname, endpoint, 0, "")
+}
+
+// logPluginDenial records a request a dynamic capture plugin rejected, the
+// same way access rule blocks are recorded. The access log line names the
+// plugin and its short reason (plugin-deny:<plugin id>:<reason>); statistics
+// count every denial as "plugin-deny", so plugin-chosen values cannot grow
+// the statistic maps.
+func (router *Router) logPluginDenial(r *http.Request, denial *plugins.Denial, originalHostname string, endpoint *ProxyEndpoint) {
+	plugin := denial.Plugin
+	if plugin == "" {
+		plugin = "unknown"
+	}
+	logClass := "plugin-deny:" + plugin
+	if denial.Reason != "" {
+		logClass += ":" + denial.Reason
+	}
+	router.logRequestWithResponseInfoAs(r, false, denial.Status, logClass, "plugin-deny", originalHostname, "", endpoint, 0, "")
+}
+
+func (router *Router) logRequestWithResponseInfoAs(r *http.Request, succ bool, statusCode int, logClass string, statClass string, originalHostname string, upstreamHostname string, endpoint *ProxyEndpoint, upstreamLatency time.Duration, contentType string) {
 	// Resolve the client IP once via the trusted-proxy aware resolver so that
 	// untrusted proxy headers (X-Forwarded-For, X-Real-IP, etc.) cannot be used
 	// to spoof the IP recorded in the log file or the statistics collector.
@@ -395,9 +475,9 @@ func (router *Router) logRequest(r *http.Request, succ bool, statusCode int, for
 
 	// Notes: endpoint can be nil if the request has been handled before a host name can be resolved
 	// e.g. Redirection matching rule
-	if endpoint == nil || !endpoint.DisableLogging {
+	if endpoint == nil || endpoint.shouldLogRequest(succ) {
 		// log the http request to file
-		router.Option.Logger.LogHTTPRequest(r, forwardType, statusCode, originalHostname, upstreamHostname, clientIP)
+		router.Option.Logger.LogHTTPRequest(r, logClass, statusCode, originalHostname, upstreamHostname, clientIP)
 	}
 
 	if endpoint == nil || router.Option.StatisticCollector == nil {
@@ -405,7 +485,7 @@ func (router *Router) logRequest(r *http.Request, succ bool, statusCode int, for
 		return
 	}
 
-	if !endpoint.DisableStatisticCollection {
+	if endpoint.shouldCollectStatistic(succ) {
 		// Collect statistic from request
 
 		go func() {
@@ -420,38 +500,32 @@ func (router *Router) logRequest(r *http.Request, succ bool, statusCode int, for
 				RequestOriginalCountryISOCode: countryISOCode,
 				Succ:                          succ,
 				StatusCode:                    statusCode,
-				ForwardType:                   forwardType,
+				ForwardType:                   statClass,
 				RequestMethod:                 r.Method,
 				Referer:                       r.Referer(),
 				UserAgent:                     r.UserAgent(),
 				RequestURL:                    r.Host + r.URL.EscapedPath(),
 				Target:                        originalHostname,
 				Upstream:                      upstreamHostname,
+				Blocked:                       blockedForwardTypes[statClass],
+				ProxyRule:                     endpoint.RootOrMatchingDomain,
+				UpstreamLatency:               upstreamLatency,
+				ContentType:                   contentType,
 			}
 			router.Option.StatisticCollector.RecordRequest(requestInfo)
 		}()
 	}
 }
 
-// Serve error page with status code
-// Checks for custom templates in web directory before falling back to embedded content
-func serveProxyRequestError(w http.ResponseWriter, statusCode int, router *Router, templateType ErrorTemplateType) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(statusCode)
-
-	// Get the embedded template and filename for this template type
-	embeddedContent, templateName := templateType.getTemplateContent()
-
-	// Try to load custom template from web directory
-	if router != nil && router.Option.WebDirectory != "" {
-		customTemplate, err := os.ReadFile(filepath.Join(router.Option.WebDirectory, "templates", templateName))
-		if err == nil {
-			// Custom template found, use it
-			w.Write(customTemplate)
-			return
-		}
+// Get the error page manager of the router, nil (serve built-in pages) if not configured
+func (router *Router) errorPages() *errorpage.Manager {
+	if router == nil || router.Option == nil {
+		return nil
 	}
+	return router.Option.ErrorPageManager
+}
 
-	// Fall back to embedded template
-	w.Write(embeddedContent)
+// Serve error page with status code, using the template assigned to the action in the error page manager
+func serveProxyRequestError(w http.ResponseWriter, statusCode int, router *Router, action errorpage.Action) {
+	router.errorPages().ServeErrorPage(w, action, statusCode)
 }

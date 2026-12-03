@@ -88,6 +88,18 @@ func RegisterHTTPProxyAPIs(authRouter *auth.RouterDef) {
 	authRouter.HandleFunc("/api/proxy/auth/zorxauth/exceptions/delete", RemoveProxyZorxAuthExceptionRule)
 }
 
+// Register the APIs for error page template management
+func RegisterErrorPageAPIs(authRouter *auth.RouterDef) {
+	authRouter.HandleFunc("/api/errorpage/templates/list", errorPageManager.HandleListTemplates)
+	authRouter.HandleFunc("/api/errorpage/templates/read", errorPageManager.HandleReadTemplate)
+	authRouter.HandleFunc("/api/errorpage/templates/save", errorPageManager.HandleSaveTemplate)
+	authRouter.HandleFunc("/api/errorpage/templates/delete", errorPageManager.HandleDeleteTemplate)
+	authRouter.HandleFunc("/api/errorpage/templates/rename", errorPageManager.HandleRenameTemplate)
+	authRouter.HandleFunc("/api/errorpage/actions/list", errorPageManager.HandleListActions)
+	authRouter.HandleFunc("/api/errorpage/actions/assign", errorPageManager.HandleAssignTemplate)
+	authRouter.HandleFunc("/api/errorpage/builtin", errorPageManager.HandleGetBuiltinTemplate)
+}
+
 // Register the APIs for TLS / SSL certificate management functions
 func RegisterTLSAPIs(authRouter *auth.RouterDef) {
 	//Global certificate settings
@@ -107,6 +119,12 @@ func RegisterTLSAPIs(authRouter *auth.RouterDef) {
 	authRouter.HandleFunc("/api/cert/checkDefault", tlsCertManager.HandleDefaultCertCheck)
 	authRouter.HandleFunc("/api/cert/delete", tlsCertManager.HandleCertRemove)
 	authRouter.HandleFunc("/api/cert/selfsign", tlsCertManager.HandleSelfSignCertGenerate)
+
+	//mTLS (client certificate authentication)
+	authRouter.HandleFunc("/api/mtls/list", handleMTLSListCA)
+	authRouter.HandleFunc("/api/mtls/add", handleMTLSAddCA)
+	authRouter.HandleFunc("/api/mtls/remove", handleMTLSRemoveCA)
+	authRouter.HandleFunc("/api/mtls/setHostConfig", handleMTLSSetHostConfig)
 }
 
 // Register the APIs for Authentication handlers like Forward Auth and OAUTH2
@@ -216,6 +234,8 @@ func RegisterStatisticalAPIs(authRouter *auth.RouterDef) {
 	authRouter.HandleFunc("/api/analytic/exportRange", AnalyticLoader.HandleRangeExport)
 	authRouter.HandleFunc("/api/analytic/resetRange", AnalyticLoader.HandleRangeReset)
 	authRouter.HandleFunc("/api/analytic/resetAll", AnalyticLoader.HandleResetAllStats)
+	authRouter.HandleFunc("/api/analytic/dashboard", AnalyticLoader.HandleDashboard)
+	authRouter.HandleFunc("/api/analytic/endpoints", AnalyticLoader.HandleEndpointDomains)
 	/* UpTime Monitor */
 	authRouter.HandleFunc("/api/utm/list", HandleUptimeMonitorListing)
 }
@@ -441,6 +461,7 @@ func initAPIs(targetMux *http.ServeMux) {
 	RegisterACMEAndAutoRenewerAPIs(authRouter)
 	RegisterStaticWebServerAPIs(authRouter)
 	RegisterPluginAPIs(authRouter)
+	RegisterErrorPageAPIs(authRouter)
 
 	//Docker UX Optimizations
 	authRouter.HandleFunc("/api/docker/available", DockerUXOptimizer.HandleDockerAvailable)

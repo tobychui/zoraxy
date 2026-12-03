@@ -369,17 +369,24 @@
                             data.forEach(header => {
                                 let editModeIcon = header.IsRemove?`<i class="ui red times circle icon"></i>`:`<i class="ui green add circle icon"></i>`;
                                 let direction = (header.Direction==0)?`<i class="angle double right blue icon"></i>`:`<i class="angle double left orange icon"></i>`;
-                                let valueField = header.Value;
-                                if (header.IsRemove){
-                                    valueField = "<small style='color: grey;'>(Field Removed)</small>";
-                                }
-                                $("#headerTable").append(`
+                                let row = $(`
                                 <tr>
-                                    <td>${direction} ${header.Key}</td>
-                                    <td><div class="headerValueCell">${editModeIcon}<span>${valueField}</span></div></td>
-                                    <td><button class="ui basic circular mini red icon button" onclick="deleteCustomHeader('${header.Key}');"><i class="ui trash icon"></i></button></td>
+                                    <td>${direction} </td>
+                                    <td><div class="headerValueCell">${editModeIcon}<span></span></div></td>
+                                    <td><button class="ui basic circular mini red icon button"><i class="ui trash icon"></i></button></td>
                                 </tr>
                                 `);
+                                // Keys and values are user input, add them as text so they are not parsed as HTML
+                                row.children("td").eq(0).append(document.createTextNode(header.Key));
+                                if (header.IsRemove){
+                                    row.find(".headerValueCell > span").append("<small style='color: grey;'>(Field Removed)</small>");
+                                }else{
+                                    row.find(".headerValueCell > span").append(document.createTextNode(header.Value));
+                                }
+                                row.find("button").on("click", function(){
+                                    deleteCustomHeader(header.Key);
+                                });
+                                $("#headerTable").append(row);
                             });
 
                             if (data.length == 0){

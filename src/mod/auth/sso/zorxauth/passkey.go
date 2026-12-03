@@ -118,7 +118,13 @@ func (gs *GatewayServer) handlePasskeyRegisterBegin(w http.ResponseWriter, r *ht
 		return
 	}
 
-	options, sessionData, err := wa.BeginRegistration(&webAuthnUser{u: u})
+	// Login uses BeginDiscoverableLogin (username-less, empty allowCredentials), which only
+	// works with discoverable credentials. Require a resident key so authenticators that honour
+	// the residentKey option (e.g. Bitwarden) do not create non-discoverable passkeys.
+	options, sessionData, err := wa.BeginRegistration(
+		&webAuthnUser{u: u},
+		webauthnlib.WithResidentKeyRequirement(protocol.ResidentKeyRequirementRequired),
+	)
 	if err != nil {
 		utils.SendErrorResponse(w, "begin registration failed: "+err.Error())
 		return
@@ -481,12 +487,13 @@ func (gs *GatewayServer) handlePasskeyAuthComplete(w http.ResponseWriter, r *htt
 
 	sessionToken := gs.router.generateSessionToken()
 	expiryTime := time.Now().Add(time.Duration(cookieDuration) * time.Second)
-	gs.router.gatewaySessionStore.Store(sessionToken, &GatewaySession{
+	gs.router.storeGatewaySession(sessionToken, &GatewaySession{
 		Username: foundUser.Username,
+		UserID:   foundUser.ID,
 		Expiry:   expiryTime,
 	})
 	time.AfterFunc(time.Duration(cookieDuration)*time.Second, func() {
-		gs.router.gatewaySessionStore.Delete(sessionToken)
+		gs.router.removeGatewaySession(sessionToken)
 	})
 
 	http.SetCookie(w, &http.Cookie{
@@ -511,7 +518,7 @@ func (gs *GatewayServer) handlePasskeyAuthComplete(w http.ResponseWriter, r *htt
 		return
 	}
 
-	sessionId := gs.router.generateValidationCodeForSession(foundUser.Username)
+	sessionId := gs.router.generateValidationCodeForUser(foundUser)
 	hostWithPort := host
 	if port != "" {
 		hostWithPort = host + ":" + port

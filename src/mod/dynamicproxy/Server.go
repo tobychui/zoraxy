@@ -3,9 +3,9 @@ package dynamicproxy
 import (
 	"net/http"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
+
+	"imuslab.com/zoraxy/mod/dynamicproxy/errorpage"
 )
 
 /*
@@ -76,6 +76,18 @@ func (h *ProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		/* Client certificate (mTLS) */
+		mtlsHandled, mtlsVerified, mtlsPol := h.Parent.checkMTLS(w, r, sep)
+		if mtlsHandled {
+			return
+		}
+
+		/* Allowed HTTP Methods */
+		if !sep.IsMethodAllowed(HTTPMethod(r.Method)) {
+			h.handleMethodNotAllowed(w, r, sep)
+			return
+		}
+
 		/* Exploit Detection */
 		if sep.detector != nil {
 			if sep.detector.CheckIsAttack(w, r) {
@@ -92,7 +104,7 @@ func (h *ProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if sep.RequireRateLimit {
 			err := h.handleRateLimitRouting(w, r, sep)
 			if err != nil {
-				if !sep.DisableLogging {
+				if sep.shouldLogRequest(false) {
 					clientIP := h.Parent.GetClientIPForEndpoint(r, sep)
 					h.Parent.Option.Logger.LogHTTPRequest(r, "host", 307, r.Host, "", clientIP)
 				}
@@ -109,16 +121,29 @@ func (h *ProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 
 		//Validate auth (basic auth or SSO auth)
-		respWritten := handleAuthProviderRouting(sep, w, r, h)
-		if respWritten {
-			//Request handled by subroute
-			return
+		//A verified client certificate can replace the login if the host is set up that way
+		if !(mtlsVerified && mtlsPol.BypassAuth) {
+			respWritten := handleAuthProviderRouting(sep, w, r, h)
+			if respWritten {
+				//Request handled by subroute
+				return
+			}
+		} else {
+			//Login skipped, so the client is not a Zoraxy Auth user. Drop any identity headers it sent
+			h.stripZorxAuthIdentityHeaders(sep, r)
 		}
 
 		//Plugin routing
-		if h.Parent.Option.PluginManager != nil && h.Parent.Option.PluginManager.HandleRoute(w, r, sep.Tags, h.Parent.GetClientIPForEndpoint(r, sep)) {
-			//Request handled by subroute
-			return
+		if h.Parent.Option.PluginManager != nil {
+			handled, denial := h.Parent.Option.PluginManager.HandleRoute(w, r, sep.Tags, h.Parent.GetClientIPForEndpoint(r, sep))
+			if denial != nil {
+				//A plugin rejected the request; log it like an access rule block
+				h.Parent.logPluginDenial(r, denial, domainOnly, sep)
+			}
+			if handled {
+				//Request handled by subroute
+				return
+			}
 		}
 
 		//Check if any virtual directory rules matches
@@ -133,7 +158,7 @@ func (h *ProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if potentialProxtEndpoint != nil && !potentialProxtEndpoint.Disabled {
 				//Missing tailing slash. Redirect to target proxy endpoint
 				http.Redirect(w, r, r.RequestURI+"/", http.StatusTemporaryRedirect)
-				if !sep.DisableLogging {
+				if sep.shouldLogRequest(true) {
 					clientIP := h.Parent.GetClientIPForEndpoint(r, sep)
 					h.Parent.Option.Logger.LogHTTPRequest(r, "redirect", 307, r.Host, "", clientIP)
 				}
@@ -274,12 +299,5 @@ func (h *ProxyHandler) handleRootRouting(w http.ResponseWriter, r *http.Request)
 
 // Serve 404 page with template if exists
 func (h *ProxyHandler) serve404PageWithTemplate(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(http.StatusNotFound)
-	template, err := os.ReadFile(filepath.Join(h.Parent.Option.WebDirectory, "templates/notfound.html"))
-	if err != nil {
-		w.Write(page_hosterror)
-	} else {
-		w.Write(template)
-	}
+	h.Parent.errorPages().ServeErrorPage(w, errorpage.ActionNotFound, http.StatusNotFound)
 }

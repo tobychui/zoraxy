@@ -863,6 +863,37 @@
    }
   ]
  },
+ "cloudpress": {
+  "Name": "cloudpress",
+  "ConfigableFields": [
+   {
+    "Title": "BaseURL",
+    "Datatype": "string"
+   },
+   {
+    "Title": "APIKey",
+    "Datatype": "string"
+   },
+   {
+    "Title": "AccountID",
+    "Datatype": "string"
+   },
+   {
+    "Title": "PropagationTimeout",
+    "Datatype": "time.Duration"
+   },
+   {
+    "Title": "PollingInterval",
+    "Datatype": "time.Duration"
+   }
+  ],
+  "HiddenFields": [
+   {
+    "Title": "HTTPClient",
+    "Datatype": "*http.Client"
+   }
+  ]
+ },
  "cloudru": {
   "Name": "cloudru",
   "ConfigableFields": [
@@ -903,6 +934,41 @@
    },
    {
     "Title": "Password",
+    "Datatype": "string"
+   },
+   {
+    "Title": "PropagationTimeout",
+    "Datatype": "time.Duration"
+   },
+   {
+    "Title": "PollingInterval",
+    "Datatype": "time.Duration"
+   }
+  ],
+  "HiddenFields": [
+   {
+    "Title": "HTTPClient",
+    "Datatype": "*http.Client"
+   }
+  ]
+ },
+ "comlaude": {
+  "Name": "comlaude",
+  "ConfigableFields": [
+   {
+    "Title": "Username",
+    "Datatype": "string"
+   },
+   {
+    "Title": "Password",
+    "Datatype": "string"
+   },
+   {
+    "Title": "APIKey",
+    "Datatype": "string"
+   },
+   {
+    "Title": "GroupID",
     "Datatype": "string"
    },
    {
@@ -1107,7 +1173,11 @@
   "Name": "curanet",
   "ConfigableFields": [
    {
-    "Title": "APIKey",
+    "Title": "ClientID",
+    "Datatype": "string"
+   },
+   {
+    "Title": "ClientSecret",
     "Datatype": "string"
    },
    {
@@ -1117,6 +1187,10 @@
    {
     "Title": "PollingInterval",
     "Datatype": "time.Duration"
+   },
+   {
+    "Title": "APIKey",
+    "Datatype": "string"
    }
   ],
   "HiddenFields": [
@@ -1153,7 +1227,11 @@
   "Name": "dandomain",
   "ConfigableFields": [
    {
-    "Title": "APIKey",
+    "Title": "ClientID",
+    "Datatype": "string"
+   },
+   {
+    "Title": "ClientSecret",
     "Datatype": "string"
    },
    {
@@ -1163,6 +1241,10 @@
    {
     "Title": "PollingInterval",
     "Datatype": "time.Duration"
+   },
+   {
+    "Title": "APIKey",
+    "Datatype": "string"
    }
   ],
   "HiddenFields": [
@@ -1623,6 +1705,33 @@
    }
   ]
  },
+ "domainchief": {
+  "Name": "domainchief",
+  "ConfigableFields": [
+   {
+    "Title": "APIToken",
+    "Datatype": "string"
+   },
+   {
+    "Title": "TeamSlug",
+    "Datatype": "string"
+   },
+   {
+    "Title": "PropagationTimeout",
+    "Datatype": "time.Duration"
+   },
+   {
+    "Title": "PollingInterval",
+    "Datatype": "time.Duration"
+   }
+  ],
+  "HiddenFields": [
+   {
+    "Title": "HTTPClient",
+    "Datatype": "*http.Client"
+   }
+  ]
+ },
  "domeneshop": {
   "Name": "domeneshop",
   "ConfigableFields": [
@@ -1632,6 +1741,33 @@
    },
    {
     "Title": "APISecret",
+    "Datatype": "string"
+   },
+   {
+    "Title": "PropagationTimeout",
+    "Datatype": "time.Duration"
+   },
+   {
+    "Title": "PollingInterval",
+    "Datatype": "time.Duration"
+   }
+  ],
+  "HiddenFields": [
+   {
+    "Title": "HTTPClient",
+    "Datatype": "*http.Client"
+   }
+  ]
+ },
+ "dondominio": {
+  "Name": "dondominio",
+  "ConfigableFields": [
+   {
+    "Title": "APIUser",
+    "Datatype": "string"
+   },
+   {
+    "Title": "APIPassword",
     "Datatype": "string"
    },
    {
@@ -1821,6 +1957,37 @@
    },
    {
     "Title": "Key",
+    "Datatype": "string"
+   },
+   {
+    "Title": "PropagationTimeout",
+    "Datatype": "time.Duration"
+   },
+   {
+    "Title": "PollingInterval",
+    "Datatype": "time.Duration"
+   }
+  ],
+  "HiddenFields": [
+   {
+    "Title": "HTTPClient",
+    "Datatype": "*http.Client"
+   }
+  ]
+ },
+ "edgecdnx": {
+  "Name": "edgecdnx",
+  "ConfigableFields": [
+   {
+    "Title": "APIKey",
+    "Datatype": "string"
+   },
+   {
+    "Title": "ProjectID",
+    "Datatype": "string"
+   },
+   {
+    "Title": "APIURL",
     "Datatype": "string"
    },
    {
@@ -2399,6 +2566,29 @@
    }
   ]
  },
+ "godaddyv3": {
+  "Name": "godaddyv3",
+  "ConfigableFields": [
+   {
+    "Title": "PersonalAccessToken",
+    "Datatype": "string"
+   },
+   {
+    "Title": "PropagationTimeout",
+    "Datatype": "time.Duration"
+   },
+   {
+    "Title": "PollingInterval",
+    "Datatype": "time.Duration"
+   }
+  ],
+  "HiddenFields": [
+   {
+    "Title": "HTTPClient",
+    "Datatype": "*http.Client"
+   }
+  ]
+ },
  "gravity": {
   "Name": "gravity",
   "ConfigableFields": [
@@ -2412,6 +2602,29 @@
    },
    {
     "Title": "ServerURL",
+    "Datatype": "string"
+   },
+   {
+    "Title": "PropagationTimeout",
+    "Datatype": "time.Duration"
+   },
+   {
+    "Title": "PollingInterval",
+    "Datatype": "time.Duration"
+   }
+  ],
+  "HiddenFields": [
+   {
+    "Title": "HTTPClient",
+    "Datatype": "*http.Client"
+   }
+  ]
+ },
+ "gyro": {
+  "Name": "gyro",
+  "ConfigableFields": [
+   {
+    "Title": "Token",
     "Datatype": "string"
    },
    {
@@ -3554,6 +3767,29 @@
    }
   ]
  },
+ "nameocean": {
+  "Name": "nameocean",
+  "ConfigableFields": [
+   {
+    "Title": "APIKey",
+    "Datatype": "string"
+   },
+   {
+    "Title": "PropagationTimeout",
+    "Datatype": "time.Duration"
+   },
+   {
+    "Title": "PollingInterval",
+    "Datatype": "time.Duration"
+   }
+  ],
+  "HiddenFields": [
+   {
+    "Title": "HTTPClient",
+    "Datatype": "*http.Client"
+   }
+  ]
+ },
  "namesilo": {
   "Name": "namesilo",
   "ConfigableFields": [
@@ -3693,6 +3929,29 @@
    },
    {
     "Title": "Customer",
+    "Datatype": "string"
+   },
+   {
+    "Title": "PropagationTimeout",
+    "Datatype": "time.Duration"
+   },
+   {
+    "Title": "PollingInterval",
+    "Datatype": "time.Duration"
+   }
+  ],
+  "HiddenFields": [
+   {
+    "Title": "HTTPClient",
+    "Datatype": "*http.Client"
+   }
+  ]
+ },
+ "netcupv1": {
+  "Name": "netcupv1",
+  "ConfigableFields": [
+   {
+    "Title": "APIKey",
     "Datatype": "string"
    },
    {
@@ -3943,6 +4202,33 @@
   "ConfigableFields": [
    {
     "Title": "APIToken",
+    "Datatype": "string"
+   },
+   {
+    "Title": "PropagationTimeout",
+    "Datatype": "time.Duration"
+   },
+   {
+    "Title": "PollingInterval",
+    "Datatype": "time.Duration"
+   }
+  ],
+  "HiddenFields": [
+   {
+    "Title": "HTTPClient",
+    "Datatype": "*http.Client"
+   }
+  ]
+ },
+ "nordname": {
+  "Name": "nordname",
+  "ConfigableFields": [
+   {
+    "Title": "APIKey",
+    "Datatype": "string"
+   },
+   {
+    "Title": "CustomerUUID",
     "Datatype": "string"
    },
    {
@@ -4359,6 +4645,29 @@
    }
   ]
  },
+ "primedns": {
+  "Name": "primedns",
+  "ConfigableFields": [
+   {
+    "Title": "APIKey",
+    "Datatype": "string"
+   },
+   {
+    "Title": "PropagationTimeout",
+    "Datatype": "time.Duration"
+   },
+   {
+    "Title": "PollingInterval",
+    "Datatype": "time.Duration"
+   }
+  ],
+  "HiddenFields": [
+   {
+    "Title": "HTTPClient",
+    "Datatype": "*http.Client"
+   }
+  ]
+ },
  "rackspace": {
   "Name": "rackspace",
   "ConfigableFields": [
@@ -4688,7 +4997,11 @@
   "Name": "scannet",
   "ConfigableFields": [
    {
-    "Title": "APIKey",
+    "Title": "ClientID",
+    "Datatype": "string"
+   },
+   {
+    "Title": "ClientSecret",
     "Datatype": "string"
    },
    {
@@ -4698,6 +5011,10 @@
    {
     "Title": "PollingInterval",
     "Datatype": "time.Duration"
+   },
+   {
+    "Title": "APIKey",
+    "Datatype": "string"
    }
   ],
   "HiddenFields": [
@@ -4751,6 +5068,37 @@
    }
   ],
   "HiddenFields": [
+   {
+    "Title": "RecordsMapping",
+    "Datatype": "map[string]*Seq"
+   },
+   {
+    "Title": "recordsMappingMu",
+    "Datatype": "sync.Mutex"
+   },
+   {
+    "Title": "HTTPClient",
+    "Datatype": "*http.Client"
+   }
+  ]
+ },
+ "selfhostdev2": {
+  "Name": "selfhostdev2",
+  "ConfigableFields": [
+   {
+    "Title": "PropagationTimeout",
+    "Datatype": "time.Duration"
+   },
+   {
+    "Title": "PollingInterval",
+    "Datatype": "time.Duration"
+   }
+  ],
+  "HiddenFields": [
+   {
+    "Title": "Credentials",
+    "Datatype": "map[string]string"
+   },
    {
     "Title": "RecordsMapping",
     "Datatype": "map[string]*Seq"
@@ -4823,11 +5171,11 @@
   "Name": "simply",
   "ConfigableFields": [
    {
-    "Title": "AccountName",
+    "Title": "APIKey",
     "Datatype": "string"
    },
    {
-    "Title": "APIKey",
+    "Title": "AccountName",
     "Datatype": "string"
    },
    {
@@ -5065,6 +5413,33 @@
    },
    {
     "Title": "APIKey",
+    "Datatype": "string"
+   },
+   {
+    "Title": "PropagationTimeout",
+    "Datatype": "time.Duration"
+   },
+   {
+    "Title": "PollingInterval",
+    "Datatype": "time.Duration"
+   }
+  ],
+  "HiddenFields": [
+   {
+    "Title": "HTTPClient",
+    "Datatype": "*http.Client"
+   }
+  ]
+ },
+ "totaluptime": {
+  "Name": "totaluptime",
+  "ConfigableFields": [
+   {
+    "Title": "Username",
+    "Datatype": "string"
+   },
+   {
+    "Title": "Password",
     "Datatype": "string"
    },
    {
@@ -5516,7 +5891,11 @@
   "Name": "wannafind",
   "ConfigableFields": [
    {
-    "Title": "APIKey",
+    "Title": "ClientID",
+    "Datatype": "string"
+   },
+   {
+    "Title": "ClientSecret",
     "Datatype": "string"
    },
    {
@@ -5526,6 +5905,10 @@
    {
     "Title": "PollingInterval",
     "Datatype": "time.Duration"
+   },
+   {
+    "Title": "APIKey",
+    "Datatype": "string"
    }
   ],
   "HiddenFields": [

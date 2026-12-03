@@ -30,6 +30,6 @@ func (l *Logger) LogHTTPRequest(r *http.Request, reqclass string, statusCode int
 
 		//Pretty print for debugging
 		//fmt.Printf("------------\nRequest URL: %s (class: %s) \nUpstream Hostname: %s\nDownstream Hostname: %s\nStatus Code: %s\n", r.URL, reqclass, upstreamHostname, downstreamHostname, statusCodeString)
-		l.logger.Println("[" + time.Now().Format("2006-01-02 15:04:05.000000") + "] [router:" + reqclass + "] [origin:" + downstreamHostname + "] [client: " + clientIP + "] [useragent: " + r.UserAgent() + "] " + r.Method + " " + requestURI + " " + statusCodeString)
+		l.logger.Println("[" + time.Now().Format("2006-01-02 15:04:05.000000") + "] [router:" + toSingleLine(reqclass) + "] [origin:" + toSingleLine(downstreamHostname) + "] [client: " + toSingleLine(clientIP) + "] [useragent: " + toSingleLine(r.UserAgent()) + "] " + toSingleLine(r.Method) + " " + toSingleLine(requestURI) + " " + statusCodeString)
 	}()
 }

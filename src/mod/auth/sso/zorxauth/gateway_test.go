@@ -39,6 +39,7 @@ func fastPathRedirect(t *testing.T, ar *AuthRouter, gs *GatewayServer, rememberM
 	token := "gateway-session-token"
 	ar.gatewaySessionStore.Store(token, &GatewaySession{
 		Username:   "alice",
+		UserID:     "alice-id",
 		Expiry:     time.Now().Add(time.Hour),
 		RememberMe: rememberMe,
 	})
@@ -119,5 +120,27 @@ func TestHandleAuthPageFastPathWithoutRememberMe(t *testing.T) {
 	location := fastPathRedirect(t, ar, gs, false)
 	if _, present := location.Query()["remember_me"]; present {
 		t.Fatalf("did not expect remember_me in session set redirect, got %s", location.String())
+	}
+}
+
+func TestRenamedUserGatewaySessionKeepsRememberMe(t *testing.T) {
+	ar, _ := newTestGateway(t)
+	// The session still holds the name the user had before being renamed to "alice"
+	ar.gatewaySessionStore.Store("gateway-session-token", &GatewaySession{
+		Username:   "alice-old",
+		UserID:     "alice-id",
+		Expiry:     time.Now().Add(time.Hour),
+		RememberMe: true,
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(&http.Cookie{Name: ar.Options.CookieName, Value: "gateway-session-token"})
+	if user := ar.getSSOSessionUser(req); user == nil || user.Username != "alice" {
+		t.Fatalf("expected session to resolve to alice, got %+v", user)
+	}
+
+	session := storedGatewaySession(t, ar)
+	if session.Username != "alice" || !session.RememberMe {
+		t.Fatalf("expected refreshed username with RememberMe kept, got %+v", session)
 	}
 }

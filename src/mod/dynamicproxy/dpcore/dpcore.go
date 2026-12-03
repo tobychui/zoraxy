@@ -1,7 +1,6 @@
 package dpcore
 
 import (
-	"bytes"
 	"context"
 	"crypto/tls"
 	"errors"
@@ -99,12 +98,17 @@ type ResponseRewriteRuleSet struct {
 
 	/* HTTP/3 (QUIC) */
 	AltSvc string //Alt-Svc header value to advertise HTTP/3 support; empty = no header
+
+	/* Upstream Response Information (written back by dpcore after the upstream responded) */
+	UpstreamLatency     time.Duration //Time from sending the request until the upstream response headers arrived (TTFB)
+	UpstreamContentType string        //Content-Type header of the upstream response
 }
 
 type DpcoreOptions struct {
 	IgnoreTLSVerification   bool          //Disable all TLS verification when request pass through this proxy router
 	FlushInterval           time.Duration //Duration to flush in normal requests. Stream request or keep-alive request will always flush with interval of -1 (immediately)
-	MaxConcurrentConnection int           //Maxmium concurrent requests to this server
+	MaxConcurrentConnection int           //Maxmium idle connections kept open to this server
+	DisableKeepAlive        bool          //Open a new upstream connection for every request
 	ResponseHeaderTimeout   int64         //Timeout for response header, set to 0 for default
 	DevelopmentMode         bool          //Enable development mode for this proxy core
 	UpstreamTLSServerName   string        //Override the TLS SNI / cert verification hostname for HTTPS upstreams. Empty = derive from the upstream address
@@ -197,6 +201,24 @@ func joinURLPath(a, b *url.URL) (path, rawpath string) {
 
 func copyHeader(dst, src http.Header) {
 	for k, vv := range src {
+		for _, v := range vv {
+			dst.Add(k, v)
+		}
+	}
+}
+
+// copyTrailers hands the upstream's response trailers to the client once the
+// body has been copied. Trailers announced in the response headers are already
+// declared on dst. Any others, such as the grpc-status a gRPC server sends
+// without announcing it, are only sent by net/http when their key carries
+// http.TrailerPrefix, otherwise they are silently dropped.
+func copyTrailers(dst, trailers http.Header, announced int) {
+	if len(trailers) == announced {
+		copyHeader(dst, trailers)
+		return
+	}
+	for k, vv := range trailers {
+		k = http.TrailerPrefix + k
 		for _, v := range vv {
 			dst.Add(k, v)
 		}
@@ -304,7 +326,7 @@ func newBaseTransport(opts *DpcoreOptions) *http.Transport {
 		TLSHandshakeTimeout:   10 * time.Second,
 		ExpectContinueTimeout: 1 * time.Second,
 		DisableCompression:    true,
-		DisableKeepAlives:     false,
+		DisableKeepAlives:     opts.DisableKeepAlive,
 	}
 
 	if opts.ResponseHeaderTimeout > 0 {
@@ -355,12 +377,20 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 		}
 	}
 
+	// "TE: trailers" tells the upstream the client accepts trailers. gRPC
+	// servers require it, so it has to survive the hop-by-hop removal below,
+	// as it does in net/http/httputil.ReverseProxy
+	acceptsTrailers := headerContainsToken(outreq.Header, "Te", "trailers")
+
 	// Remove hop-by-hop headers.
 	// RFC 9114 §4.2 forbids connection-specific header fields in HTTP/3, so
 	// they are always stripped from H3 requests even when hop-by-hop removal
 	// is disabled for this endpoint (the flag only applies to HTTP/1.1 upstreams).
 	if !rrr.NoRemoveHopByHop || req.ProtoMajor == 3 {
 		removeHeaders(outreq.Header)
+		if acceptsTrailers {
+			outreq.Header.Set("Te", "trailers")
+		}
 	}
 
 	if rrr.NoCache {
@@ -386,21 +416,7 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 		outreq.TransferEncoding = []string{"identity"}
 	}
 
-	// Fix for #1204 HTTP/2 to HTTP/1.1 translation for bodyless POST requests.
-	if outreq.ContentLength == -1 && outreq.Body != nil && outreq.Body != http.NoBody {
-		buf := make([]byte, 1)
-		n, err := outreq.Body.Read(buf)
-		switch {
-		case n == 0 && err == io.EOF:
-			// Body is confirmed empty, prevent chunked encoding downstream.
-			outreq.Body = http.NoBody
-			outreq.ContentLength = 0
-			outreq.GetBody = nil
-		case n > 0:
-			// Body has content; put the peeked byte back.
-			outreq.Body = io.NopCloser(io.MultiReader(bytes.NewReader(buf[:n]), outreq.Body))
-		}
-	}
+	markEmptyBody(outreq)
 
 	// Fix for #997
 	// Only clone transport when configuration needs to change to preserve connection pooling.
@@ -445,6 +461,7 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 	}
 
 	// Perform the request to the backend server
+	roundTripStart := time.Now()
 	res, err := transport.RoundTrip(outreq)
 	if err != nil {
 		if p.Verbal {
@@ -452,6 +469,10 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 		}
 		return http.StatusBadGateway, err
 	}
+
+	// Report the upstream response time and content type back to the caller for statistics
+	rrr.UpstreamLatency = time.Since(roundTripStart)
+	rrr.UpstreamContentType = res.Header.Get("Content-Type")
 
 	// An upgraded connection is a raw byte tunnel, not a response body to be rewritten
 	if res.StatusCode == http.StatusSwitchingProtocols {
@@ -541,7 +562,8 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 	permissionpolicy.InjectPermissionPolicyHeader(rw, nil)
 
 	// The "Trailer" header isn't included in the Transport's response, Build it up from Trailer.
-	if len(res.Trailer) > 0 {
+	announcedTrailers := len(res.Trailer)
+	if announcedTrailers > 0 {
 		trailerKeys := make([]string, 0, len(res.Trailer))
 		for k := range res.Trailer {
 			trailerKeys = append(trailerKeys, k)
@@ -555,7 +577,7 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 	}
 
 	rw.WriteHeader(res.StatusCode)
-	if len(res.Trailer) > 0 {
+	if announcedTrailers > 0 {
 		// Force chunking if we saw a response trailer.
 		// This prevents net/http from calculating the length for short
 		// bodies and adding a Content-Length.
@@ -570,7 +592,7 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 
 	// close now, instead of defer, to populate res.Trailer
 	res.Body.Close()
-	copyHeader(rw.Header(), res.Trailer)
+	copyTrailers(rw.Header(), res.Trailer, announcedTrailers)
 
 	return res.StatusCode, nil
 }

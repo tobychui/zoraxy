@@ -69,6 +69,7 @@ func main() {
 	CONF_HTTP_PROXY = CONF_FOLDER + "/proxy"
 	CONF_STREAM_PROXY = CONF_FOLDER + "/streamproxy"
 	CONF_CERT_STORE = CONF_FOLDER + "/certs"
+	CONF_MTLS_CA_STORE = CONF_FOLDER + "/mtls_ca"
 	CONF_REDIRECTION = CONF_FOLDER + "/redirect"
 	CONF_ACCESS_RULE = CONF_FOLDER + "/access"
 	CONF_PATH_RULE = CONF_FOLDER + "/rules/pathrules"
@@ -77,6 +78,7 @@ func main() {
 	CONF_LOG_CONFIG = CONF_FOLDER + "/log_conf.json"
 	ACME_AUTORENEW_CONFIG_PATH = CONF_FOLDER + "/acme_conf.json"
 	CONF_TRUSTED_PROXIES = CONF_FOLDER + "/trusted_proxies.json"
+	CONF_ERROR_PAGES = CONF_FOLDER + "/error_pages.json"
 
 	/* Maintaince Function Modes */
 	if *showver {

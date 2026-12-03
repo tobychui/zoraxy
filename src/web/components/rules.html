@@ -109,11 +109,11 @@
                                         <input type="number" id="websocketTimeout" placeholder="0" min="0" value="0">
                                         <div class="ui basic label">seconds</div>
                                     </div>
-                                    <small>WebSocket connection timeout in seconds. Set to 0 for default (300 seconds).</small>
+                                    <small>With "Refresh timeout on activity" on, this is the idle timeout and 0 means 300 seconds. With it off, this is the maximum connection lifetime and 0 means no limit.</small>
                                 </div>
                                 <div class="field">
                                     <div class="ui checkbox">
-                                        <input type="checkbox" id="enableTimeoutRefreshOnActivity">
+                                        <input type="checkbox" id="enableTimeoutRefreshOnActivity" checked>
                                         <label>Refresh timeout on activity<br><small>Reset the WebSocket deadline each time a message is received (idle timeout instead of max lifetime)</small></label>
                                     </div>
                                 </div>

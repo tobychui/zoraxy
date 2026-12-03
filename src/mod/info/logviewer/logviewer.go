@@ -368,21 +368,36 @@ func (v *Viewer) LoadLogSummary(filename string) (string, error) {
 				continue // Only process router: type logs
 			}
 
-			summary.TotalReqests++
-
 			// Extract the date from the log line
 			parts := strings.Split(line, "]")
 			if len(parts) < 2 {
 				continue // Skip malformed lines
 			}
 
+			if !strings.HasPrefix(strings.TrimSpace(parts[1]), "[router:") {
+				continue
+			}
+
 			//Check for new log format or older one
-			datePart := strings.TrimSpace(parts[0][1:]) // old format, start with [
-			if parts[0] != "" && !strings.HasPrefix(parts[0], "[") {
-				datePart = strings.TrimSpace(parts[0])     // new format, no starting [
-				datePart = strings.Split(datePart, " ")[0] // Get only the date part
+			datePart := ""
+			head := strings.TrimSpace(parts[0])
+			if strings.HasPrefix(head, "[") {
+				datePart = strings.TrimSpace(head[1:]) // old format, start with [
+			} else if fields := strings.Fields(head); len(fields) > 0 {
+				datePart = fields[0] // new format, no starting [
+			}
+			if len(datePart) < 10 {
+				continue
 			}
 			date := datePart[:10] // Get the date part (YYYY-MM-DD)
+
+			//Get the day of month from date
+			dayIndex, err := strconv.Atoi(date[8:10])
+			if err != nil || dayIndex < 1 || dayIndex > 31 {
+				continue
+			}
+
+			summary.TotalReqests++
 
 			// Increment hit count for the day
 			summary.HitPerDay[date]++
@@ -428,17 +443,6 @@ func (v *Viewer) LoadLogSummary(filename string) (string, error) {
 			if origin != "" {
 				if _, exists := summary.HiPerSite[origin]; !exists {
 					summary.HiPerSite[origin] = make([]int64, 32) // Initialize for 31 days
-				}
-
-				//Get the day of month from date
-				dayIndex := 0
-				if len(date) >= 10 {
-					dayStr := date[8:10]               // Get the day part (DD)
-					dayIndex, _ = strconv.Atoi(dayStr) // Convert to integer
-				}
-
-				if dayIndex < 1 || dayIndex > 31 {
-					dayIndex = 0 // Default to 0 if out of range
 				}
 
 				summary.HiPerSite[origin][dayIndex-1]++ // Increment hit count for the specific day
