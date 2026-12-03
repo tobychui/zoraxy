@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -108,23 +109,30 @@ func (l *Logger) Println(v ...interface{}) {
 
 func (l *Logger) Log(title string, errorMessage string, originalError error, copyToSTDOUT bool) {
 	l.ValidateAndUpdateLogFilepath()
+	logLine := "[" + time.Now().Format("2006-01-02 15:04:05.000000") + "] [" + toSingleLine(title) + "] "
+	if originalError == nil {
+		logLine += "[system:info] " + toSingleLine(errorMessage)
+	} else {
+		logLine += "[system:error] " + toSingleLine(errorMessage) + ": " + toSingleLine(originalError.Error())
+	}
+
 	if l.logger == nil || copyToSTDOUT {
 		//Use STDOUT instead of logger
-		if originalError == nil {
-			fmt.Println("[" + time.Now().Format("2006-01-02 15:04:05.000000") + "] [" + title + "] [system:info] " + errorMessage)
-		} else {
-			fmt.Println("[" + time.Now().Format("2006-01-02 15:04:05.000000") + "] [" + title + "] [system:error] " + errorMessage + ": " + originalError.Error())
-		}
+		fmt.Println(logLine)
 	}
 
 	if l.logger != nil {
-		if originalError == nil {
-			l.logger.Println("[" + time.Now().Format("2006-01-02 15:04:05.000000") + "] [" + title + "] [system:info] " + errorMessage)
-		} else {
-			l.logger.Println("[" + time.Now().Format("2006-01-02 15:04:05.000000") + "] [" + title + "] [system:error] " + errorMessage + ": " + originalError.Error())
-		}
+		l.logger.Println(logLine)
 	}
+}
 
+var lineBreakReplacer = strings.NewReplacer("\r", "\\r", "\n", "\\n")
+
+func toSingleLine(s string) string {
+	if !strings.ContainsAny(s, "\r\n") {
+		return s
+	}
+	return lineBreakReplacer.Replace(s)
 }
 
 // Validate if the logging target is still valid (detect any months change)
