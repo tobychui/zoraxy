@@ -22,6 +22,7 @@ import (
 	"imuslab.com/zoraxy/mod/auth/sso/zorxauth"
 	"imuslab.com/zoraxy/mod/database"
 	"imuslab.com/zoraxy/mod/dockerux"
+	"imuslab.com/zoraxy/mod/dynamicproxy/errorpage"
 	"imuslab.com/zoraxy/mod/dynamicproxy/loadbalance"
 	"imuslab.com/zoraxy/mod/dynamicproxy/redirection"
 	"imuslab.com/zoraxy/mod/forwardproxy"
@@ -36,6 +37,7 @@ import (
 	"imuslab.com/zoraxy/mod/statistic"
 	"imuslab.com/zoraxy/mod/statistic/analytic"
 	"imuslab.com/zoraxy/mod/streamproxy"
+	"imuslab.com/zoraxy/mod/mtls"
 	"imuslab.com/zoraxy/mod/tlscert"
 	"imuslab.com/zoraxy/mod/uptime"
 	"imuslab.com/zoraxy/mod/webserv"
@@ -44,7 +46,7 @@ import (
 const (
 	/* Build Constants */
 	SYSTEM_NAME    = "Zoraxy"
-	SYSTEM_VERSION = "3.3.5"
+	SYSTEM_VERSION = "3.3.6"
 
 	/* System Constants */
 	WEBSERV_DEFAULT_PORT         = 5487
@@ -134,6 +136,7 @@ var (
 	CONF_HTTP_PROXY            string //HTTP proxy configuration path
 	CONF_STREAM_PROXY          string //Stream proxy configuration path
 	CONF_CERT_STORE            string //Certificate store path
+	CONF_MTLS_CA_STORE         string //mTLS client CA certificate store path
 	CONF_REDIRECTION           string //Redirection configuration path
 	CONF_ACCESS_RULE           string //Access rule configuration path
 	CONF_PATH_RULE             string //Path rule configuration path
@@ -141,6 +144,7 @@ var (
 	CONF_GEODB_PATH            string //GeoIP database path
 	CONF_LOG_CONFIG            string //Log configuration path
 	CONF_TRUSTED_PROXIES       string //Trusted proxy IPs configuration path
+	CONF_ERROR_PAGES           string //Error page template assignments configuration path
 
 	/* mDNS */
 	previousmdnsScanResults = []*mdns.NetworkHost{}
@@ -158,6 +162,7 @@ var (
 	sysdb          *database.Database              //System database
 	authAgent      *auth.AuthAgent                 //Authentication agent
 	tlsCertManager *tlscert.Manager                //TLS / SSL management
+	mtlsManager    *mtls.Manager                   //Client CA store for mTLS (client certificate authentication)
 	redirectTable  *redirection.RuleTable          //Handle special redirection rule sets
 	webminPanelMux *http.ServeMux                  //Server mux for handling webmin panel APIs
 	csrfMiddleware func(http.Handler) http.Handler //CSRF protection middleware
@@ -177,6 +182,7 @@ var (
 	forwardProxy       *forwardproxy.Handler     //HTTP Forward proxy, basically VPN for web browser
 	loadBalancer       *loadbalance.RouteManager //Global scope loadbalancer, store the state of the lb routing
 	pluginManager      *plugins.Manager          //Plugin manager for managing plugins
+	errorPageManager   *errorpage.Manager        //Error page template manager
 
 	//Plugin auth related
 	pluginApiKeyManager *auth.APIKeyManager //API key manager for plugin authentication
