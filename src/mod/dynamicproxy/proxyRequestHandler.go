@@ -15,6 +15,7 @@ import (
 	"imuslab.com/zoraxy/mod/dynamicproxy/errorpage"
 	"imuslab.com/zoraxy/mod/dynamicproxy/loadbalance"
 	"imuslab.com/zoraxy/mod/dynamicproxy/rewrite"
+	"imuslab.com/zoraxy/mod/plugins"
 	"imuslab.com/zoraxy/mod/statistic"
 	"imuslab.com/zoraxy/mod/websocketproxy"
 )
@@ -433,6 +434,7 @@ var blockedForwardTypes = map[string]bool{
 	"exploit-blocked":  true, //Exploit detection
 	"captcha-required": true, //Captcha challenge not passed
 	"mtls-blocked":     true, //Client certificate rejected
+	"plugin-deny":      true, //Dynamic capture plugin denied the request
 	"vdir-block":       true, //Virtual directory set to block access
 	"root-no_resp":     true, //Unknown host dropped by the default site
 	"root-teapot":      true, //Unknown host rejected by the default site
@@ -440,16 +442,32 @@ var blockedForwardTypes = map[string]bool{
 
 // Log a request that has been served by an upstream, carrying the upstream response information for statistics
 func (router *Router) logUpstreamResponse(r *http.Request, statusCode int, forwardType string, originalHostname string, upstreamHostname string, endpoint *ProxyEndpoint, rrr *dpcore.ResponseRewriteRuleSet) {
-	router.logRequestWithResponseInfo(r, true, statusCode, forwardType, originalHostname, upstreamHostname, endpoint, rrr.UpstreamLatency, rrr.UpstreamContentType)
+	router.logRequestWithResponseInfoAs(r, true, statusCode, forwardType, forwardType, originalHostname, upstreamHostname, endpoint, rrr.UpstreamLatency, rrr.UpstreamContentType)
 }
 
 // This logger collect data for the statistical analysis. For log to file logger, check the Logger and LogHTTPRequest handler
 func (router *Router) logRequest(r *http.Request, succ bool, statusCode int, forwardType string, originalHostname string, upstreamHostname string, endpoint *ProxyEndpoint) {
-	router.logRequestWithResponseInfo(r, succ, statusCode, forwardType, originalHostname, upstreamHostname, endpoint, 0, "")
+	router.logRequestWithResponseInfoAs(r, succ, statusCode, forwardType, forwardType, originalHostname, upstreamHostname, endpoint, 0, "")
 }
 
-// logRequestWithResponseInfo is logRequest with the upstream latency (TTFB) and response content type, if available
-func (router *Router) logRequestWithResponseInfo(r *http.Request, succ bool, statusCode int, forwardType string, originalHostname string, upstreamHostname string, endpoint *ProxyEndpoint, upstreamLatency time.Duration, contentType string) {
+// logPluginDenial records a request a dynamic capture plugin rejected, the
+// same way access rule blocks are recorded. The access log line names the
+// plugin and its short reason (plugin-deny:<plugin id>:<reason>); statistics
+// count every denial as "plugin-deny", so plugin-chosen values cannot grow
+// the statistic maps.
+func (router *Router) logPluginDenial(r *http.Request, denial *plugins.Denial, originalHostname string, endpoint *ProxyEndpoint) {
+	plugin := denial.Plugin
+	if plugin == "" {
+		plugin = "unknown"
+	}
+	logClass := "plugin-deny:" + plugin
+	if denial.Reason != "" {
+		logClass += ":" + denial.Reason
+	}
+	router.logRequestWithResponseInfoAs(r, false, denial.Status, logClass, "plugin-deny", originalHostname, "", endpoint, 0, "")
+}
+
+func (router *Router) logRequestWithResponseInfoAs(r *http.Request, succ bool, statusCode int, logClass string, statClass string, originalHostname string, upstreamHostname string, endpoint *ProxyEndpoint, upstreamLatency time.Duration, contentType string) {
 	// Resolve the client IP once via the trusted-proxy aware resolver so that
 	// untrusted proxy headers (X-Forwarded-For, X-Real-IP, etc.) cannot be used
 	// to spoof the IP recorded in the log file or the statistics collector.
@@ -459,7 +477,7 @@ func (router *Router) logRequestWithResponseInfo(r *http.Request, succ bool, sta
 	// e.g. Redirection matching rule
 	if endpoint == nil || endpoint.shouldLogRequest(succ) {
 		// log the http request to file
-		router.Option.Logger.LogHTTPRequest(r, forwardType, statusCode, originalHostname, upstreamHostname, clientIP)
+		router.Option.Logger.LogHTTPRequest(r, logClass, statusCode, originalHostname, upstreamHostname, clientIP)
 	}
 
 	if endpoint == nil || router.Option.StatisticCollector == nil {
@@ -482,14 +500,14 @@ func (router *Router) logRequestWithResponseInfo(r *http.Request, succ bool, sta
 				RequestOriginalCountryISOCode: countryISOCode,
 				Succ:                          succ,
 				StatusCode:                    statusCode,
-				ForwardType:                   forwardType,
+				ForwardType:                   statClass,
 				RequestMethod:                 r.Method,
 				Referer:                       r.Referer(),
 				UserAgent:                     r.UserAgent(),
 				RequestURL:                    r.Host + r.URL.EscapedPath(),
 				Target:                        originalHostname,
 				Upstream:                      upstreamHostname,
-				Blocked:                       blockedForwardTypes[forwardType],
+				Blocked:                       blockedForwardTypes[statClass],
 				ProxyRule:                     endpoint.RootOrMatchingDomain,
 				UpstreamLatency:               upstreamLatency,
 				ContentType:                   contentType,
