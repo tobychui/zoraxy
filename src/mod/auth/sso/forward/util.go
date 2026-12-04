@@ -43,8 +43,6 @@ func headerCookieRedact(r *http.Request, names []string, exclude bool) {
 	value := strings.Join(cookies, "; ")
 
 	r.Header.Set(HeaderCookie, value)
-
-	return
 }
 
 func headerCopyExcluded(original, destination http.Header, excludedHeaders []string) {
