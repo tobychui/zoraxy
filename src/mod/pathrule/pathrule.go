@@ -137,7 +137,7 @@ func (h *Handler) GetMatchingBlockers(urlPath string) ([]*BlockingPath, *Blockin
 	matchingBlockers := []*BlockingPath{}
 	var longestMatchingPrefix *BlockingPath = nil
 	for _, thisBlocker := range h.BlockingPaths {
-		if thisBlocker.Enabled == false {
+		if !thisBlocker.Enabled {
 			//This blocker is not enabled. Ignore this
 			continue
 		}

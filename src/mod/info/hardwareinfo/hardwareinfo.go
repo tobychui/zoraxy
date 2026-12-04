@@ -146,7 +146,7 @@ func wmicGetinfo(wmicName string, itemName string) []string {
 }
 
 func filterGrepResults(result string, sep string) string {
-	if strings.Contains(result, sep) == false {
+	if !strings.Contains(result, sep) {
 		return result
 	}
 	tmp := strings.Split(result, sep)
