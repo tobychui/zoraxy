@@ -394,7 +394,7 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 	useTLS, _ := utils.PostBool(r, "tls")
 
 	//Bypass global TLS value / allow direct access from port 80?
-	useBypassGlobalTLS, _ := utils.PostBool(r, "bypassGlobalTLS")
+	useBypassGlobalTLS, err := utils.PostBool(r, "bypassGlobalTLS")
 	if err != nil {
 		useBypassGlobalTLS = false
 	}
@@ -1360,8 +1360,6 @@ func ListProxyBasicAuthExceptionPaths(w http.ResponseWriter, r *http.Request) {
 	}
 	js, _ := json.Marshal(results)
 	utils.SendJSONResponse(w, string(js))
-
-	return
 }
 
 func AddProxyBasicAuthExceptionPaths(w http.ResponseWriter, r *http.Request) {
