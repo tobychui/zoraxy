@@ -437,6 +437,13 @@ function updateMDNSListForWoL(){
     });
     $("#mdnsResultForWoL").html("");
     $.get("/api/mdns/list", function(data){
+        if (!Array.isArray(data)) {
+            // mDNS may be disabled (-mdns=false); the API then returns an
+            // error object instead of an array.
+            $("#mdnsResultForWoL").html("");
+            $("#mdnsResultForWoL").parent().dropdown();
+            return;
+        }
         data.forEach(thisServer => {
             if (thisServer.MacAddr.length > 0){
                 for (var i = 0; i < thisServer.MacAddr.length; i++){
