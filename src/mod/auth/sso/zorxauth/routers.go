@@ -266,12 +266,12 @@ func (ar *AuthRouter) HandleAuthRouting(w http.ResponseWriter, r *http.Request) 
 				"redirectUrl": redirectURL,
 				"requireAuth": true,
 			})
-			return errors.New("Unauthenticated, AJAX request returned 401")
+			return errors.New("unauthenticated, AJAX request returned 401")
 		}
 
 		// For regular browser requests, redirect to SSO login page
 		http.Redirect(w, r, redirectURL, http.StatusTemporaryRedirect)
-		return errors.New("Unauthenticated, redirecting to SSO login page")
+		return errors.New("unauthenticated, redirecting to SSO login page")
 	}
 
 	user, err := ar.GetUserFromRequest(w, r)
@@ -302,12 +302,12 @@ func (ar *AuthRouter) HandleAuthRouting(w http.ResponseWriter, r *http.Request) 
 				"redirectUrl": redirectURL,
 				"requireAuth": true,
 			})
-			return errors.New("Invalid session, AJAX request returned 401")
+			return errors.New("invalid session, AJAX request returned 401")
 		}
 
 		// For regular browser requests, redirect to SSO login page
 		http.Redirect(w, r, redirectURL, http.StatusTemporaryRedirect)
-		return errors.New("Invalid session, redirecting to SSO login page")
+		return errors.New("invalid session, redirecting to SSO login page")
 	}
 
 	// Authenticated, set the auth headers and continue to proxy the request to the backend service
