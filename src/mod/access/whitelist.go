@@ -81,7 +81,7 @@ func (s *AccessRule) RemoveIPFromWhiteList(ipAddr string) {
 func (s *AccessRule) IsIPWhitelisted(ipAddr string) bool {
 	//Check for IP wildcard and CIRD rules
 	WhitelistedIP := *s.WhiteListIP
-	for ipOrCIDR, _ := range WhitelistedIP {
+	for ipOrCIDR := range WhitelistedIP {
 		wildcardMatch := netutils.MatchIpWildcard(ipAddr, ipOrCIDR)
 		if wildcardMatch {
 			return true
