@@ -19,8 +19,11 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"imuslab.com/zoraxy/mod/dynamicproxy"
 	"imuslab.com/zoraxy/mod/dynamicproxy/loadbalance"
@@ -41,6 +44,9 @@ type TrafficMapUpstream struct {
 	RequestCount int    `json:"requestCount"`
 	Weight       int    `json:"weight"`
 	Inactive     bool   `json:"inactive"`
+	// Child is true when this node is a concrete host matched by a wildcard
+	// rule rather than a configured upstream (used by the diagram renderer).
+	Child bool `json:"child,omitempty"`
 }
 
 // TrafficMapProxy represents a proxy rule node for the traffic flow diagram
@@ -57,6 +63,32 @@ type TrafficMapData struct {
 	TotalRequests int64              `json:"totalRequests"`
 }
 
+// lookupRuleCount returns today's request count for a proxy rule. Downstream
+// stats are keyed by the real request host (e.g. 219-40000.ez.213470.xyz),
+// while a wildcard rule is stored as *.ez.213470.xyz; an exact lookup would
+// always be zero there, so sum every host matching the rule's pattern.
+func lookupRuleCount(m *sync.Map, pattern string) int {
+	if !strings.ContainsAny(pattern, "*?[") {
+		if v, ok := m.Load(pattern); ok {
+			if count, ok := v.(int); ok {
+				return count
+			}
+		}
+		return 0
+	}
+	total := 0
+	m.Range(func(key, value interface{}) bool {
+		host, _ := key.(string)
+		if match, err := filepath.Match(pattern, host); err == nil && match {
+			if count, ok := value.(int); ok {
+				total += count
+			}
+		}
+		return true
+	})
+	return total
+}
+
 // HandleTrafficMapData returns all proxy rules with per-rule and per-upstream
 // traffic counts for today, used by the traffic flow diagram.
 func HandleTrafficMapData(w http.ResponseWriter, r *http.Request) {
@@ -66,7 +98,7 @@ func HandleTrafficMapData(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Helper to look up today's request count for a given key
-	lookupCount := func(m interface{ Load(key interface{}) (interface{}, bool) }, key string) int {
+	lookupCount := func(m *sync.Map, key string) int {
 		if v, ok := m.Load(key); ok {
 			if count, ok := v.(int); ok {
 				return count
@@ -80,8 +112,36 @@ func HandleTrafficMapData(w http.ResponseWriter, r *http.Request) {
 		proxyNode := &TrafficMapProxy{
 			Domain:       ep.RootOrMatchingDomain,
 			Disabled:     ep.Disabled,
-			RequestCount: lookupCount(statisticCollector.DailySummary.DownstreamHostnames, ep.RootOrMatchingDomain),
+			RequestCount: lookupRuleCount(statisticCollector.DailySummary.DownstreamHostnames, ep.RootOrMatchingDomain),
 			Upstreams:    []*TrafficMapUpstream{},
+		}
+
+		// For a wildcard rule, expand the concrete hosts that actually matched it
+		// today and show each as a child node below the rule with its own count.
+		if strings.ContainsAny(ep.RootOrMatchingDomain, "*?[") {
+			children := []struct {
+				host  string
+				count int
+			}{}
+			statisticCollector.DailySummary.DownstreamHostnames.Range(func(key, val interface{}) bool {
+				host, _ := key.(string)
+				count, _ := val.(int)
+				if match, err := filepath.Match(ep.RootOrMatchingDomain, host); err == nil && match && host != ep.RootOrMatchingDomain {
+					children = append(children, struct {
+						host  string
+						count int
+					}{host, count})
+				}
+				return true
+			})
+			sort.Slice(children, func(i, j int) bool { return children[i].count > children[j].count })
+			for _, c := range children {
+				proxyNode.Upstreams = append(proxyNode.Upstreams, &TrafficMapUpstream{
+					Origin:       c.host,
+					RequestCount: c.count,
+					Child:        true,
+				})
+			}
 		}
 
 		for _, upstream := range ep.ActiveOrigins {

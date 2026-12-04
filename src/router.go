@@ -135,6 +135,12 @@ func handleInjectHTML(w http.ResponseWriter, r *http.Request, relativeFilepath s
 	}
 
 	// Write the modified HTML content to the response
+	// HTML is a live control panel: never let a device serve a stale component
+	// from its HTTP cache. This is what made UI fixes appear "missing" on phones
+	// until the cache happened to expire.
 	w.Header().Set("Content-Type", "text/html")
+	w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+	w.Header().Set("Pragma", "no-cache")
+	w.Header().Set("Expires", "0")
 	w.Write([]byte(htmlContent))
 }

@@ -1,0 +1,93 @@
+name: Build binaries on push
+
+on:
+  push:
+    branches: [ main, 'feat/**' ]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: linux,   arch: amd64 }
+          - { os: linux,   arch: '386' }
+          - { os: linux,   arch: arm,    goarm: '6' }
+          - { os: linux,   arch: arm64 }
+          - { os: linux,   arch: mipsle }
+          - { os: linux,   arch: riscv64 }
+          - { os: windows, arch: amd64 }
+          - { os: windows, arch: arm }
+          - { os: windows, arch: arm64 }
+          - { os: freebsd, arch: amd64 }
+          - { os: darwin,  arch: amd64 }
+          - { os: darwin,  arch: arm64 }
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: src/go.mod
+          cache-dependency-path: src/go.sum
+
+      - name: Build binary (${{ matrix.os }}/${{ matrix.arch }})
+        working-directory: src
+        env:
+          GOOS: ${{ matrix.os }}
+          GOARCH: ${{ matrix.arch }}
+          GOARM: ${{ matrix.goarm }}
+          CGO_ENABLED: '0'
+        run: |
+          set -euo pipefail
+          suffix=""
+          [ "$GOOS" = "windows" ] && suffix=".exe"
+          out="zoraxy_${GOOS}_${GOARCH}${suffix}"
+          mkdir -p ../artifacts
+          GOROOT_FINAL=Git/ go build -trimpath -ldflags "-s -w" -o "../artifacts/${out}" .
+          cd ../artifacts
+          sha256sum "${out}" > "${out}.sha256"
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zoraxy-${{ matrix.os }}-${{ matrix.arch }}
+          path: |
+            artifacts/zoraxy_${{ matrix.os }}_${{ matrix.arch }}*
+          if-no-files-found: error
+          retention-days: 14
+
+  web-assets:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+      - name: Package web assets
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/bundle/web
+          cp -r src/web/. artifacts/bundle/web/
+          cd artifacts/bundle
+          tar -czf ../web.tar.gz web/
+          rm -rf web
+          cd ..
+          sha256sum web.tar.gz > web.tar.gz.sha256
+      - name: Upload web artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zoraxy-web-assets
+          path: |
+            artifacts/web.tar.gz
+            artifacts/web.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 14

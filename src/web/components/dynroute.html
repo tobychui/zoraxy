@@ -1,0 +1,1972 @@
+<style>
+/* ==========================================================================
+   Dynamic Routing
+
+   One page, three views: Scripts (list) -> Editor (one script) -> Lua API.
+   The list is the only place scripts are enumerated; every action on a
+   script lives in its editor, so a row is one tap target and nothing is
+   squeezed into a phone-width line.
+   ========================================================================== */
+
+.dynroute-page {
+    --dyn-accent: #2f56dd;
+    --dyn-accent-soft: rgba(47, 86, 221, .12);
+    --dyn-danger: #c62839;
+    --dyn-ok: #17804a;
+    --dyn-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+    /* The code surface is deliberately not the same colour as a form input:
+       a slightly recessed pane reads as "source" and separates it from the
+       surrounding form. */
+    --dyn-code-bg: #f5f7fa;
+    --dyn-code-fg: #1e2430;
+    --dyn-code-border: #dde2ea;
+    --dyn-code-bar: #eaeef4;
+    --dyn-code-sel: rgba(47, 86, 221, .18);
+    /* Base text size for the code pane; the toolbar scales it. */
+    --dyn-code-base: 14px;
+    --dyn-code-scale: 1;
+    --dyn-code-line: 1.6;
+    /* Shared padding so the gutter and the text always line up. */
+    --dyn-code-pad-y: .7em;
+    --dyn-code-pad-x: .8em;
+
+    max-width: 940px;
+    margin: 0 auto;
+    padding: 0 0 2em;
+    color: var(--text_color);
+}
+body.darkTheme .dynroute-page {
+    --dyn-accent: #8aa8ff;
+    --dyn-accent-soft: rgba(138, 168, 255, .16);
+    --dyn-danger: #ff8b98;
+    --dyn-ok: #5ce0a4;
+
+    /* Dark code pane: deeper than the page, so the editor still reads as a
+       distinct surface instead of blending into the sheet. */
+    --dyn-code-bg: #101116;
+    --dyn-code-fg: #e4e7ee;
+    --dyn-code-border: #2c2d34;
+    --dyn-code-bar: #17181e;
+    --dyn-code-sel: rgba(138, 168, 255, .26);
+}
+
+/* ---- Header ---- */
+.dyn-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1.2em;
+    padding: .3em 0 1em;
+}
+.dyn-head h2 {
+    margin: 0;
+    font-size: 1.4em;
+    line-height: 1.25;
+}
+.dyn-head p {
+    margin: .35em 0 0;
+    font-size: .84em;
+    line-height: 1.5;
+    color: var(--text_color_secondary);
+    max-width: 54ch;
+}
+
+/* ---- Global enable switch ---- */
+.dyn-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: .6em;
+    flex: 0 0 auto;
+    cursor: pointer;
+    user-select: none;
+    padding: .35em 0;
+}
+.dyn-switch input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+.dyn-switch-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+}
+.dyn-switch-title {
+    font-size: .78em;
+    font-weight: 600;
+    color: var(--text_color);
+    white-space: nowrap;
+}
+.dyn-switch-track {
+    position: relative;
+    width: 42px;
+    height: 24px;
+    border-radius: 999px;
+    background: var(--divider_color);
+    transition: background .16s ease;
+    flex: 0 0 auto;
+    order: 2;
+}
+.dyn-switch-track::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--theme_bg_primary);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .28);
+    transition: transform .16s ease;
+}
+.dyn-switch input:checked ~ .dyn-switch-track { background: var(--dyn-accent); }
+.dyn-switch input:checked ~ .dyn-switch-track::after { transform: translateX(18px); }
+.dyn-switch input:focus-visible ~ .dyn-switch-track {
+    box-shadow: 0 0 0 3px var(--dyn-accent-soft);
+}
+.dyn-switch-label {
+    font-size: .72em;
+    font-weight: 600;
+    color: var(--text_color_secondary);
+    letter-spacing: .02em;
+}
+.dyn-switch input:checked ~ .dyn-switch-text .dyn-switch-label { color: var(--dyn-ok); }
+
+/* ---- Tabs ---- */
+.dyn-tabs {
+    display: flex;
+    gap: .2em;
+    border-bottom: 1px solid var(--divider_color);
+    margin: 0 0 1.1em;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.dyn-tabs::-webkit-scrollbar { display: none; }
+.dyn-tab {
+    appearance: none;
+    background: none;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    padding: .7em .95em;
+    font-size: .88em;
+    font-weight: 600;
+    color: var(--text_color_secondary);
+    cursor: pointer;
+    white-space: nowrap;
+}
+.dyn-tab:hover { color: var(--text_color); }
+.dyn-tab.is-active {
+    color: var(--dyn-accent);
+    border-bottom-color: var(--dyn-accent);
+}
+
+/* ---- Generic controls ---- */
+.dynroute-page input[type="text"],
+.dynroute-page textarea {
+    width: 100%;
+    padding: .6em .72em;
+    border: 1px solid var(--divider_color);
+    border-radius: .45em;
+    background: var(--input_color);
+    color: var(--text_color);
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1.45;
+    transition: border-color .15s, box-shadow .15s;
+}
+.dynroute-page input[type="text"]::placeholder,
+.dynroute-page textarea::placeholder { color: var(--text_color_secondary); opacity: .7; }
+.dynroute-page input[type="text"]:focus,
+.dynroute-page textarea:focus {
+    outline: none;
+    border-color: var(--dyn-accent);
+    box-shadow: 0 0 0 3px var(--dyn-accent-soft);
+}
+
+.dyn-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .45em;
+    min-height: 40px;
+    padding: .55em 1.05em;
+    border: 1px solid var(--divider_color);
+    border-radius: .45em;
+    background: var(--theme_bg_primary);
+    color: var(--text_color);
+    font-family: inherit;
+    font-size: .87em;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.dyn-btn:hover { border-color: var(--dyn-accent); color: var(--dyn-accent); }
+.dyn-btn:disabled { opacity: .45; cursor: not-allowed; }
+.dyn-btn:disabled:hover { border-color: var(--divider_color); color: var(--text_color); }
+.dyn-btn > i.icon { margin: 0 !important; }
+.dyn-btn--primary {
+    background: var(--dyn-accent);
+    border-color: var(--dyn-accent);
+    color: #fff;
+}
+.dyn-btn--primary:hover { background: var(--dyn-accent); border-color: var(--dyn-accent); color: #fff; filter: brightness(1.06); }
+.dyn-btn--ghost { background: transparent; }
+
+.dyn-icon-btn {
+    width: 38px;
+    height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--divider_color);
+    border-radius: .45em;
+    background: var(--theme_bg_primary);
+    color: var(--text_color_secondary);
+    cursor: pointer;
+    padding: 0;
+}
+.dyn-icon-btn:hover { color: var(--dyn-accent); border-color: var(--dyn-accent); }
+.dyn-icon-btn.is-danger:hover { color: var(--dyn-danger); border-color: var(--dyn-danger); }
+.dyn-icon-btn > i.icon { margin: 0 !important; }
+
+/* ---- Script list ---- */
+.dyn-list {
+    border: 1px solid var(--divider_color);
+    border-radius: .6em;
+    overflow: hidden;
+    background: var(--theme_bg_primary);
+}
+.dyn-row {
+    display: flex;
+    align-items: center;
+    gap: .8em;
+    width: 100%;
+    padding: .85em .95em;
+    border: 0;
+    border-bottom: 1px solid var(--divider_color);
+    background: var(--theme_bg_primary);
+    color: inherit;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.dyn-row:last-child { border-bottom: 0; }
+.dyn-row:hover { background: var(--theme_bg_active); }
+.dyn-row:focus-visible { outline: 2px solid var(--dyn-accent); outline-offset: -2px; }
+.dyn-row-main { flex: 1 1 auto; min-width: 0; }
+.dyn-row-title {
+    display: block;
+    font-size: .95em;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.dyn-row-sub {
+    display: block;
+    margin-top: .12em;
+    font-size: .79em;
+    line-height: 1.35;
+    color: var(--text_color_secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.dyn-row-meta {
+    display: flex;
+    align-items: center;
+    gap: .45em;
+    flex: 0 0 auto;
+    color: var(--text_color_secondary);
+}
+.dyn-row-meta > i.icon { margin: 0 !important; opacity: .5; font-size: .95em; }
+.dyn-row.is-off .dyn-row-title { color: var(--text_color_secondary); }
+
+.dyn-badge {
+    display: inline-block;
+    padding: .18em .45em;
+    border-radius: .35em;
+    font-size: .71em;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+    background: var(--dyn-accent-soft);
+    color: var(--dyn-accent);
+}
+.dyn-badge--muted {
+    background: transparent;
+    color: var(--text_color_secondary);
+    border: 1px solid var(--divider_color);
+}
+
+.dyn-add {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5em;
+    width: 100%;
+    margin-top: .6em;
+    padding: .85em;
+    border: 1px dashed var(--divider_color);
+    border-radius: .6em;
+    background: transparent;
+    color: var(--text_color_secondary);
+    font-family: inherit;
+    font-size: .87em;
+    font-weight: 600;
+    cursor: pointer;
+}
+.dyn-add:hover { color: var(--dyn-accent); border-color: var(--dyn-accent); background: var(--dyn-accent-soft); }
+.dyn-add > i.icon { margin: 0 !important; }
+
+.dyn-empty {
+    padding: 2.6em 1.4em;
+    border: 1px dashed var(--divider_color);
+    border-radius: .6em;
+    text-align: center;
+    color: var(--text_color_secondary);
+}
+.dyn-empty > i.icon { font-size: 1.8em; margin: 0 0 .35em !important; opacity: .5; }
+.dyn-empty h4 { margin: 0 0 .3em; font-size: .95em; color: var(--text_color); }
+.dyn-empty p { margin: 0 auto; max-width: 40ch; font-size: .82em; line-height: 1.5; }
+
+.dyn-note {
+    display: flex;
+    gap: .6em;
+    align-items: flex-start;
+    padding: .65em .8em;
+    margin: 0 0 1em;
+    border: 1px solid var(--divider_color);
+    border-radius: .5em;
+    background: var(--theme_advance);
+    font-size: .8em;
+    line-height: 1.5;
+    color: var(--text_color_secondary);
+}
+.dyn-note > i.icon { margin: .1em 0 0 !important; flex: 0 0 auto; }
+.dyn-note code { font-family: var(--dyn-mono); font-size: .95em; }
+
+/* ---- New script form ---- */
+.dyn-new {
+    margin-top: .6em;
+    padding: .9em;
+    border: 1px solid var(--divider_color);
+    border-radius: .6em;
+    background: var(--theme_bg_primary);
+}
+.dyn-field { margin-bottom: .75em; }
+.dyn-field:last-child { margin-bottom: 0; }
+.dyn-field > label {
+    display: block;
+    margin-bottom: .3em;
+    font-size: .77em;
+    font-weight: 600;
+    color: var(--text_color_secondary);
+}
+.dyn-field-hint {
+    margin-top: .32em;
+    font-size: .75em;
+    line-height: 1.45;
+    color: var(--text_color_secondary);
+}
+.dyn-field-hint code { font-size: .95em; }
+.dyn-new-actions { display: flex; gap: .5em; margin-top: .2em; }
+.dyn-new-actions .dyn-btn { flex: 0 0 auto; }
+
+/* ---- Editor ---- */
+.dyn-ed-bar {
+    display: flex;
+    align-items: center;
+    gap: .65em;
+    padding-bottom: .8em;
+    margin-bottom: .8em;
+    border-bottom: 1px solid var(--divider_color);
+}
+.dyn-ed-title { flex: 1 1 auto; min-width: 0; }
+.dyn-ed-name {
+    font-size: 1em;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.dyn-ed-name:focus { outline: none; }
+.dyn-ed-meta {
+    margin-top: .12em;
+    font-size: .76em;
+    color: var(--text_color_secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.dyn-ed-tools { display: flex; gap: .35em; flex: 0 0 auto; }
+
+/* Back affordance exists at every width: the editor is a drill-down, not a tab. */
+.dyn-back {
+    display: inline-flex;
+    align-items: center;
+    gap: .15em;
+    flex: 0 0 auto;
+    margin-left: -.55em;
+    padding: .35em .55em;
+    border: 0;
+    border-radius: .45em;
+    background: transparent;
+    color: var(--text_color_secondary);
+    font-family: inherit;
+    font-size: .82em;
+    font-weight: 600;
+    cursor: pointer;
+}
+.dyn-back:hover { background: var(--theme_bg_active); color: var(--text_color); }
+.dyn-back:focus-visible { outline: 2px solid var(--dyn-accent); outline-offset: 1px; }
+.dyn-back > i.icon { margin: 0 !important; }
+.dyn-back-label { display: inline; }
+
+/* ---- Code pane ----
+   The editor is a framed surface with its own toolbar, so font size and
+   fullscreen behave the same on desktop and phone. The pane owns the border
+   and background; the textarea inside is transparent and borderless. */
+.dyn-code-wrap {
+    border: 1px solid var(--dyn-code-border);
+    border-radius: .55em;
+    background: var(--dyn-code-bg);
+    /* Clipped so the rounded corners stay clean; the resize handle belongs to
+       .dyn-code-body, which sits inside this box. */
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.dyn-code-bar {
+    display: flex;
+    align-items: center;
+    gap: .3em;
+    flex: 0 0 auto;
+    padding: .3em .4em;
+    border-bottom: 1px solid var(--dyn-code-border);
+    background: var(--dyn-code-bar);
+    color: var(--text_color_secondary);
+}
+.dyn-code-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-left: .25em;
+    font-family: var(--dyn-mono);
+    font-size: .74em;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: .75;
+}
+.dyn-code-btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .2em;
+    flex: 0 0 auto;
+    min-width: 30px;
+    height: 30px;
+    padding: 0 .4em;
+    border: 1px solid transparent;
+    border-radius: .35em;
+    background: transparent;
+    color: inherit;
+    font-family: var(--dyn-mono);
+    font-size: .78em;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+}
+.dyn-code-btn:hover { background: rgba(127, 127, 127, .14); color: var(--text_color); }
+.dyn-code-btn:active { background: rgba(127, 127, 127, .24); }
+.dyn-code-btn:focus-visible { outline: 2px solid var(--dyn-accent); outline-offset: -1px; }
+.dyn-code-btn:disabled { opacity: .35; cursor: default; }
+.dyn-code-btn:disabled:hover { background: transparent; color: inherit; }
+.dyn-code-btn > i.icon { margin: 0 !important; font-size: .95em; }
+.dyn-code-size {
+    min-width: 3.1em;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+}
+
+.dynroute-page .dyn-code {
+    /* The body owns the frame and the resize handle; this is the text surface. */
+    display: block;
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: var(--dyn-code-pad-y) var(--dyn-code-pad-x);
+    /* The theme styles every bare textarea with !important, and this pane is a
+       code surface rather than a form field, so opt out explicitly. */
+    border: 0 !important;
+    border-radius: 0;
+    background: transparent !important;
+    color: var(--dyn-code-fg) !important;
+    font-family: var(--dyn-mono) !important;
+    font-size: calc(var(--dyn-code-base) * var(--dyn-code-scale)) !important;
+    line-height: var(--dyn-code-line) !important;
+    tab-size: 4;
+    white-space: pre;
+    overflow: auto;
+    overflow-wrap: normal;
+    resize: none;
+    transition: none;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+.dynroute-page .dyn-code:focus {
+    outline: none;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+.dynroute-page .dyn-code::selection { background: var(--dyn-code-sel); }
+
+/* ---- Gutter ----
+   Numbers live in their own column so they never scroll horizontally with
+   long lines. The column is translated by the textarea's scrollTop, which
+   keeps every number on its line without re-rendering on scroll. */
+.dyn-code-body {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 380px;
+    min-height: 140px;
+    max-height: 80vh;
+    overflow: hidden;
+    /* Vertical only: the pane is already full width, and a freely widened box
+       would push the page sideways. */
+    resize: vertical;
+}
+.dyn-code-gutter {
+    flex: 0 0 auto;
+    overflow: hidden;
+    padding: var(--dyn-code-pad-y) .55em var(--dyn-code-pad-y) .6em;
+    border-right: 1px solid var(--dyn-code-border);
+    background: var(--dyn-code-bar);
+    color: var(--text_color_secondary);
+    font-family: var(--dyn-mono);
+    font-size: calc(var(--dyn-code-base) * var(--dyn-code-scale));
+    line-height: var(--dyn-code-line, 1.6);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: pre;
+    user-select: none;
+    -webkit-user-select: none;
+    opacity: .7;
+}
+.dyn-code-gutter-inner {
+    will-change: transform;
+}
+
+/* Fullscreen: the pane leaves the page flow and covers the viewport.
+   The selector outranks the phone block above, which sets its own height. */
+.dynroute-page .dyn-code-wrap.is-full {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+}
+.dyn-code-wrap.is-full .dyn-code-bar {
+    padding-top: calc(.3em + env(safe-area-inset-top, 0px));
+    padding-left: calc(.4em + env(safe-area-inset-left, 0px));
+    padding-right: calc(.4em + env(safe-area-inset-right, 0px));
+}
+.dyn-code-wrap.is-full .dyn-code-body {
+    flex: 1 1 auto;
+    height: auto;
+    max-height: none;
+    resize: none;
+}
+.dyn-code-wrap.is-full .dyn-code {
+    padding-bottom: calc(.7em + env(safe-area-inset-bottom, 0px));
+}
+.dyn-code-wrap.is-full .dyn-code-gutter {
+    padding-bottom: calc(.7em + env(safe-area-inset-bottom, 0px));
+}
+/* Keep the page behind from scrolling underneath the fullscreen pane. */
+body.dyn-code-lock { overflow: hidden; }
+
+/* The editor column would otherwise clip a widened box; it scrolls instead. */
+.dynroute-page .dyn-field { overflow: visible; }
+
+.dyn-headers {
+    min-height: 4.4em;
+    resize: vertical;
+    font-family: var(--dyn-mono) !important;
+    font-size: 13px !important;
+    line-height: 1.5 !important;
+}
+
+.dyn-actions {
+    display: flex;
+    gap: .5em;
+    margin-top: .7em;
+}
+.dyn-actions .dyn-btn { flex: 0 0 auto; min-width: 8.5em; }
+
+.dyn-panel {
+    margin-top: .9em;
+    border: 1px solid var(--divider_color);
+    border-radius: .55em;
+    background: var(--theme_bg_primary);
+}
+.dyn-panel > summary {
+    display: flex;
+    align-items: center;
+    gap: .5em;
+    padding: .8em .9em;
+    font-size: .86em;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+}
+.dyn-panel > summary::-webkit-details-marker { display: none; }
+.dyn-panel > summary::after {
+    content: "";
+    margin-left: auto;
+    width: .45em;
+    height: .45em;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+    opacity: .5;
+    transition: transform .15s;
+}
+.dyn-panel[open] > summary::after { transform: rotate(-135deg); }
+.dyn-panel > summary:focus-visible { outline: 2px solid var(--dyn-accent); outline-offset: -2px; }
+.dyn-panel-body { padding: 0 .9em .95em; }
+
+.dyn-kv { margin: 0; }
+.dyn-kv > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1em;
+    padding: .42em 0;
+    border-bottom: 1px dashed var(--divider_color);
+    font-size: .83em;
+}
+.dyn-kv > div:last-child { border-bottom: 0; }
+.dyn-kv dt { color: var(--text_color_secondary); flex: 0 0 auto; }
+.dyn-kv dd {
+    margin: 0;
+    font-family: var(--dyn-mono);
+    font-size: .95em;
+    font-weight: 600;
+    text-align: right;
+    word-break: break-all;
+}
+
+.dyn-chips { display: flex; flex-wrap: wrap; gap: .35em; margin-top: .65em; }
+.dyn-chip {
+    padding: .22em .48em;
+    border: 1px solid var(--divider_color);
+    border-radius: .35em;
+    background: var(--theme_advance);
+    color: var(--text_color_secondary);
+    font-family: var(--dyn-mono);
+    font-size: .73em;
+    line-height: 1.5;
+}
+
+.dyn-alert {
+    padding: .65em .8em;
+    border-radius: .45em;
+    border-left: 3px solid var(--text_color_secondary);
+    background: var(--theme_advance);
+    font-size: .83em;
+    line-height: 1.5;
+    color: var(--text_color);
+    word-break: break-word;
+}
+.dyn-alert--error { border-left-color: var(--dyn-danger); }
+.dyn-alert--ok { border-left-color: var(--dyn-ok); }
+.dyn-alert b { display: block; margin-bottom: .15em; }
+
+/* ---- Version history ---- */
+.dyn-ver {
+    display: flex;
+    align-items: center;
+    gap: .6em;
+    padding: .55em 0;
+    border-bottom: 1px solid var(--divider_color);
+    font-size: .82em;
+}
+.dyn-ver:last-child { border-bottom: 0; }
+.dyn-ver-tag { font-family: var(--dyn-mono); font-weight: 600; flex: 0 0 auto; }
+.dyn-ver-note {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--text_color_secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.dyn-ver-date { flex: 0 0 auto; color: var(--text_color_secondary); font-size: .92em; white-space: nowrap; }
+.dyn-ver .dyn-btn { flex: 0 0 auto; min-height: 32px; padding: .3em .7em; font-size: .92em; }
+.dyn-ver-spacer { flex: 0 0 auto; width: 1px; }
+
+.dyn-section-foot {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: .7em;
+    margin-top: .3em;
+    border-top: 1px solid var(--divider_color);
+}
+
+/* ---- Lua API reference ---- */
+.dyn-api h4 {
+    margin: 1.4em 0 .6em;
+    font-size: .8em;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--text_color_secondary);
+}
+.dyn-api h4:first-child { margin-top: 0; }
+.dyn-api p { font-size: .84em; line-height: 1.55; }
+.dyn-api-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.dyn-api table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .81em;
+    min-width: 460px;
+}
+.dyn-api th {
+    padding: .45em .55em;
+    text-align: left;
+    font-size: .85em;
+    font-weight: 600;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--text_color_secondary);
+    border-bottom: 1px solid var(--divider_color);
+    white-space: nowrap;
+}
+.dyn-api td {
+    padding: .5em .55em;
+    vertical-align: top;
+    border-bottom: 1px solid var(--divider_color);
+    line-height: 1.45;
+}
+.dyn-api td:first-child {
+    font-family: var(--dyn-mono);
+    font-size: .96em;
+    color: var(--dyn-accent);
+    white-space: nowrap;
+}
+.dyn-api td:nth-child(2) {
+    font-family: var(--dyn-mono);
+    font-size: .92em;
+    color: var(--text_color_secondary);
+    white-space: nowrap;
+}
+.dyn-api tr.is-group td {
+    padding-top: .9em;
+    font-size: .78em;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--text_color_secondary);
+    border-bottom: 0;
+}
+.dynroute-page pre {
+    margin: 0;
+    padding: .85em .9em;
+    border: 1px solid var(--divider_color);
+    border-radius: .5em;
+    background: var(--theme_advance);
+    color: var(--text_color);
+    font-family: var(--dyn-mono);
+    font-size: 12.4px;
+    line-height: 1.6;
+    overflow-x: auto;
+}
+.dynroute-page code {
+    font-family: var(--dyn-mono);
+    font-size: .94em;
+    padding: .08em .3em;
+    border-radius: .25em;
+    background: var(--theme_advance);
+    color: var(--text_color);
+}
+
+/* ---- Toast ---- */
+.dyn-toast {
+    position: fixed;
+    left: 50%;
+    top: 4.4em;
+    transform: translate(-50%, -.5em);
+    z-index: 900;
+    max-width: calc(100vw - 2em);
+    padding: .6em .9em;
+    border: 1px solid var(--divider_color);
+    border-left: 3px solid var(--dyn-ok);
+    border-radius: .5em;
+    background: var(--theme_bg_primary);
+    color: var(--text_color);
+    font-size: .84em;
+    font-weight: 500;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .18);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s, transform .18s;
+    word-break: break-word;
+}
+.dyn-toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+.dyn-toast.is-error { border-left-color: var(--dyn-danger); }
+
+@media (prefers-reduced-motion: reduce) {
+    .dynroute-page *,
+    .dynroute-page *::before,
+    .dynroute-page *::after {
+        transition-duration: .01ms !important;
+        animation-duration: .01ms !important;
+    }
+}
+
+/* ==========================================================================
+   Phone layout
+   ========================================================================== */
+@media screen and (max-width: 767px) {
+    .dynroute-page { padding: 0 0 3em; }
+
+    .dyn-head {
+        flex-direction: column;
+        gap: .2em;
+        padding: .1em 0 .8em;
+    }
+    .dyn-head h2 { font-size: 1.2em; }
+    .dyn-head p { font-size: .8em; margin-top: .25em; }
+
+    /* The switch becomes a full-width row: easy to hit, no cramped header. */
+    .dyn-switch {
+        width: 100%;
+        justify-content: space-between;
+        padding: .55em .75em;
+        margin-top: .7em;
+        border: 1px solid var(--divider_color);
+        border-radius: .5em;
+        background: var(--theme_bg_primary);
+    }
+    .dyn-switch-title { font-size: .86em; }
+
+    /* Tabs share the width evenly; labels never squash. */
+    .dyn-tabs { gap: 0; margin-bottom: .9em; }
+    .dyn-tab {
+        flex: 1 1 0;
+        padding: .8em .3em;
+        font-size: .82em;
+        text-align: center;
+    }
+
+    .dyn-row { padding: .8em; gap: .6em; }
+    /* Names are the primary identifier: allow two lines instead of cutting them. */
+    .dyn-row-title {
+        font-size: .92em;
+        white-space: normal;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+    .dyn-row-sub { font-size: .75em; }
+    .dyn-row-meta { gap: .3em; }
+    .dyn-badge { font-size: .68em; }
+
+    /* Editor header: back control, name, icon tools on one line. */
+    .dyn-back {
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        margin-left: -.3em;
+        justify-content: center;
+    }
+    .dyn-back-label { display: none; }
+
+    .dyn-ed-bar { gap: .35em; }
+    .dyn-ed-name { font-size: .95em; }
+    .dyn-icon-btn { width: 36px; height: 36px; }
+
+    /* Actions stay reachable while editing: sticky footer with safe area. */
+    .dyn-actions {
+        position: sticky;
+        bottom: 0;
+        z-index: 4;
+        margin: .7em -.35em 0;
+        padding: .6em .35em calc(.6em + env(safe-area-inset-bottom, 0px));
+        background: var(--theme_bg_primary);
+        border-top: 1px solid var(--divider_color);
+    }
+    .dyn-actions .dyn-btn { flex: 1 1 0; min-width: 0; min-height: 44px; }
+
+    /* 16px avoids iOS/Safari focus zoom; smaller sizes zoom the page. */
+    .dynroute-page input[type="text"],
+    .dynroute-page textarea { font-size: 16px; }
+    /* Variables must live on the wrapper: the gutter is a sibling of the
+       textarea, so values set on the textarea would not reach it. */
+    .dyn-code-wrap {
+        /* Source code is read in bulk, so it starts smaller than a form field.
+           The toolbar scales it, and the viewport already pins maximum-scale
+           so this does not trigger Safari's focus zoom. */
+        --dyn-code-base: 13px;
+        --dyn-code-line: 1.55;
+        --dyn-code-pad-y: .6em;
+        --dyn-code-pad-x: .7em;
+    }
+    .dyn-code-body {
+        height: 46vh;
+        min-height: 150px;
+        max-height: 72vh;
+        /* Dragging is fiddly on a phone; fullscreen is the better fit there. */
+        resize: none;
+    }
+    .dyn-code-gutter {
+        padding: var(--dyn-code-pad-y) .45em var(--dyn-code-pad-y) .5em;
+    }
+    .dyn-code-btn {
+        min-width: 40px;
+        width: 40px;
+        height: 40px;
+        font-size: .95em;
+    }
+    .dyn-code-btn.dyn-code-size { width: auto; min-width: 3.4em; padding: 0 .5em; }
+    .dyn-code-bar { padding: .2em .3em; }
+    .dyn-code-label { font-size: .7em; }
+    .dynroute-page .dyn-headers { font-size: 16px !important; }
+
+    .dyn-panel > summary { padding: .8em .8em; min-height: 44px; }
+    .dyn-panel-body { padding: 0 .8em .85em; }
+
+    .dyn-kv > div { font-size: .8em; }
+    .dyn-kv dd { max-width: 62%; }
+
+    /* Version rows: tag + date + action on one line, note below. */
+    .dyn-ver {
+        flex-wrap: wrap;
+        row-gap: .25em;
+        padding: .6em 0;
+    }
+    .dyn-ver-note { order: 5; flex: 1 1 100%; white-space: normal; }
+    .dyn-ver-date { order: 2; }
+    .dyn-ver .dyn-btn { order: 3; margin-left: auto; min-height: 36px; }
+
+    .dynroute-page pre { font-size: 12px; }
+
+    /* API tables stack into one card per row: no 3-column squeeze at 375px. */
+    .dyn-api table { min-width: 0; font-size: .8em; }
+    .dyn-api thead { display: none; }
+    .dyn-api table, .dyn-api tbody, .dyn-api tr, .dyn-api td { display: block; width: 100%; }
+    .dyn-api tr {
+        padding: .55em 0;
+        border-bottom: 1px solid var(--divider_color);
+    }
+    .dyn-api tr:last-child { border-bottom: 0; }
+    .dyn-api td { border: 0; padding: 0; line-height: 1.45; }
+    .dyn-api td:first-child {
+        display: inline-block;
+        margin-right: .4em;
+        background: var(--theme_advance);
+        padding: .05em .35em;
+        border-radius: .25em;
+        font-size: .95em;
+    }
+    .dyn-api td:nth-child(2) {
+        display: inline;
+        font-size: .95em;
+    }
+    .dyn-api td:nth-child(3) { display: block; margin-top: .15em; }
+    .dyn-api tr.is-group {
+        padding: .9em 0 .2em;
+        border-bottom: 0;
+    }
+    .dyn-api tr.is-group td {
+        display: block;
+        padding: 0;
+        background: none;
+        font-size: .82em;
+    }
+    .dyn-api-scroll { margin: 0; padding: 0; }
+}
+</style>
+
+<div class="standardContainer">
+<div class="dynroute-page">
+    <div class="dyn-head">
+        <div>
+            <h2>Dynamic Routing</h2>
+            <p>A rule is a named Lua script. Bind it to a Proxy Host (<em>HTTP Proxy → Dynamic Route</em>) and that script picks the upstream per request.</p>
+        </div>
+        <label class="dyn-switch" for="dynEnabled">
+            <input type="checkbox" id="dynEnabled">
+            <span class="dyn-switch-text">
+                <span class="dyn-switch-title">Dynamic routing</span>
+                <span class="dyn-switch-label" id="dynEnabledLabel">Off</span>
+            </span>
+            <span class="dyn-switch-track" aria-hidden="true"></span>
+        </label>
+    </div>
+
+    <nav class="dyn-tabs" aria-label="Dynamic routing views">
+        <button class="dyn-tab is-active" type="button" aria-current="page" data-view="list">Scripts</button>
+        <button class="dyn-tab" type="button" data-view="api">Lua API</button>
+    </nav>
+
+    <!-- ================= Scripts ================= -->
+    <section class="dyn-view" id="dynPanelList" data-view-panel="list">
+        <div class="dyn-note" id="dynDisabledNote" style="display:none;border-left:3px solid var(--dyn-danger);">
+            <i class="exclamation triangle icon"></i>
+            <span>Dynamic routing is <b>disabled globally</b>. Proxy Hosts bound to a script will return <code>502</code> until you switch it on.</span>
+        </div>
+        <div id="dynList" class="dyn-list" aria-busy="true">
+            <div class="dyn-empty"><i class="spinner loading icon"></i><p>Loading scripts…</p></div>
+        </div>
+        <button class="dyn-add" id="dynAddOpen"><i class="plus icon"></i>New script</button>
+
+        <form class="dyn-new" id="dynNewForm" hidden>
+            <div class="dyn-field">
+                <label for="dynNewName">Name</label>
+                <input type="text" id="dynNewName" placeholder="homelab-ip-port" autocomplete="off">
+            </div>
+            <div class="dyn-field">
+                <label for="dynNewDesc">Description <span style="font-weight:400;text-transform:none">(optional)</span></label>
+                <input type="text" id="dynNewDesc" placeholder="Decodes 192-168-x-x labels into an address" autocomplete="off">
+            </div>
+            <div class="dyn-new-actions">
+                <button type="submit" class="dyn-btn dyn-btn--primary">Create</button>
+                <button type="button" class="dyn-btn dyn-btn--ghost" id="dynAddCancel">Cancel</button>
+            </div>
+        </form>
+
+        <div class="dyn-note" style="margin-top:1.1em;">
+            <i class="linkify icon"></i>
+            <span>A script does nothing until it is bound: open a Proxy Host, tick <code>Dynamic Route</code>, pick the script. Static hosts and wildcard hosts still match first.</span>
+        </div>
+    </section>
+
+    <!-- ================= Editor ================= -->
+    <section class="dyn-view" id="dynPanelEditor" data-view-panel="editor" hidden>
+        <div>
+            <div class="dyn-ed-bar">
+                <button class="dyn-back" id="dynBack" type="button" title="Back to scripts" aria-label="Back to scripts">
+                    <i class="chevron left icon"></i><span class="dyn-back-label">Scripts</span>
+                </button>
+                <div class="dyn-ed-title">
+                    <div class="dyn-ed-name" id="dynEdName" tabindex="-1">—</div>
+                    <div class="dyn-ed-meta" id="dynEdMeta"></div>
+                </div>
+                <div class="dyn-ed-tools">
+                    <button class="dyn-icon-btn" id="dynRuleToggle" title="Disable script" aria-label="Disable script"><i class="pause icon"></i></button>
+                    <button class="dyn-icon-btn is-danger" id="dynRuleDelete" title="Delete script" aria-label="Delete script"><i class="trash icon"></i></button>
+                </div>
+            </div>
+
+            <div class="dyn-note" id="dynRuleOffNote" style="display:none;">
+                <i class="bolt icon"></i>
+                <span>This script is disabled. Proxy Hosts bound to it return <code>502</code> until you enable it again.</span>
+            </div>
+
+            <div class="dyn-field">
+                <div class="dyn-code-wrap" id="dynCodeWrap">
+                    <div class="dyn-code-bar">
+                        <span class="dyn-code-label">Lua source</span>
+                        <button class="dyn-code-btn" type="button" id="dynCodeSmaller" title="Smaller text" aria-label="Smaller text">&minus;</button>
+                        <button class="dyn-code-btn dyn-code-size" type="button" id="dynCodeSize" title="Reset text size" aria-label="Reset text size">100%</button>
+                        <button class="dyn-code-btn" type="button" id="dynCodeLarger" title="Larger text" aria-label="Larger text">&plus;</button>
+                        <button class="dyn-code-btn" type="button" id="dynCodeFull" title="Fullscreen" aria-label="Toggle fullscreen" aria-pressed="false">
+                            <i class="expand icon"></i>
+                        </button>
+                    </div>
+                    <div class="dyn-code-body" id="dynCodeBody">
+                        <div class="dyn-code-gutter" id="dynCodeGutter" aria-hidden="true"><div class="dyn-code-gutter-inner" id="dynCodeGutterInner"></div></div>
+                        <textarea id="dynScript" class="dyn-code" spellcheck="false" wrap="off" aria-label="Lua source"></textarea>
+                    </div>
+                </div>            </div>
+
+            <div class="dyn-actions">
+                <button class="dyn-btn" id="dynCheck">Syntax check</button>
+                <button class="dyn-btn dyn-btn--primary" id="dynSave">Save version</button>
+            </div>
+            <div id="dynCheckResult" style="display:none;margin-top:.7em;"></div>
+
+            <div class="dyn-panel">
+                <details>
+                    <summary>Test against a Host</summary>
+                    <div class="dyn-panel-body">
+                        <div class="dyn-field">
+                            <label for="dynScriptHost">Request Host</label>
+                            <input type="text" id="dynScriptHost" value="192-168-100-2-8080.example.com" autocomplete="off" spellcheck="false">
+                            <div class="dyn-field-hint">This value is passed to the script as the <code>host</code> global. It never opens a connection.</div>
+                        </div>
+                        <div class="dyn-field">
+                            <label for="dynScriptHeaders">Request headers</label>
+                            <textarea id="dynScriptHeaders" class="dyn-headers" rows="3" spellcheck="false" placeholder="User-Agent: Mozilla/5.0&#10;X-Tenant: acme"></textarea>
+                            <div class="dyn-field-hint">One <code>Name: value</code> per line. Readable from <code>zoraxy.getHeader()</code>.</div>
+                        </div>
+                        <button class="dyn-btn" id="dynRunScript" style="width:100%;">Run script</button>
+                        <div id="dynScriptResult" style="margin-top:.8em;display:none;"></div>
+                    </div>
+                </details>
+            </div>
+
+            <div class="dyn-panel">
+                <details>
+                    <summary>Version history <span class="dyn-badge dyn-badge--muted" id="dynVerCount" style="margin-left:.1em;"></span></summary>
+                    <div class="dyn-panel-body">
+                        <div id="dynHistory"></div>
+                        <div class="dyn-section-foot">
+                            <button class="dyn-btn dyn-btn--ghost" id="dynRestoreDefault">Restore built-in default</button>
+                        </div>
+                        <div class="dyn-field-hint" style="margin-top:.6em;">Saving creates a new version (the last 20 are kept). Activating an older version is an immediate rollback; the script cache is invalidated on save.</div>
+                    </div>
+                </details>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================= Lua API ================= -->
+    <section class="dyn-view dyn-api" id="dynPanelApi" data-view-panel="api" hidden>
+        <h4>Globals</h4>
+        <div class="dyn-api-scroll">
+            <table>
+                <thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead>
+                <tbody>
+                    <tr><td>host</td><td>string</td><td>Normalized request Host (lowercase, no port, no trailing dot).</td></tr>
+                    <tr><td>string</td><td>library</td><td>Lua string library: <code>sub</code>, <code>find</code>, <code>match</code>, <code>gmatch</code>, <code>gsub</code>, <code>format</code>, <code>byte</code>, <code>lower</code>, <code>rep</code> (capped). Patterns such as <code>"^%d+$"</code> work.</td></tr>
+                    <tr><td>table / math</td><td>library</td><td>Standard Lua table and math libraries.</td></tr>
+                    <tr><td>tonumber / tostring / type / ipairs / pairs</td><td>base</td><td>Standard Lua base functions. <code>load</code>, <code>loadstring</code>, <code>dofile</code>, <code>require</code>, <code>os</code>, <code>io</code>, <code>debug</code> are <b>not</b> available.</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h4>zoraxy functions</h4>
+        <div class="dyn-api-scroll">
+            <table>
+                <thead><tr><th>Signature</th><th>Returns</th><th>Notes</th></tr></thead>
+                <tbody>
+                    <tr><td>getHeader(name)</td><td>string | nil</td><td>Reads a request header. Trusted identity and forwarding headers always return <code>nil</code>.</td></tr>
+                    <tr><td>setHeader(name, value)</td><td>boolean</td><td>Adds an upstream request header. Reserved and identity headers are rejected.</td></tr>
+                    <tr><td>setTinyAuth(endpoint, ms)</td><td>—</td><td>Override the TinyAuth endpoint for this route. Only used when no shared Forward Auth is configured; with the shared provider wired in, the global address wins.</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h4>Return value</h4>
+        <p>Return <code>nil</code> (or a table without <code>upstream</code>) to refuse routing. Any other table is validated before a connection is dialed.</p>
+        <div class="dyn-note" style="margin-top:0;">
+            <i class="bolt icon"></i>
+            <span><b>Caching:</b> a script that never calls <code>getHeader</code> / <code>setHeader</code> and never returns <code>reject</code> is a pure function of the host — its result is cached per host (and rule version), so it runs only on the first request. Using any of those three makes it <b>dynamic</b>: it runs on every request and is never cached. Authentication is always checked per request, never cached.</span>
+        </div>
+        <div class="dyn-api-scroll">
+            <table>
+                <thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+                <tbody>
+                    <tr class="is-group"><td colspan="3">Routing</td></tr>
+                    <tr><td>upstream</td><td>string</td><td><b>Required.</b> Literal <code>ip:port</code> inside an allowed subnet. DNS names are rejected.</td></tr>
+                    <tr><td>scheme</td><td>string</td><td><code>http</code> (default) or <code>https</code>.</td></tr>
+                    <tr><td>auth</td><td>boolean</td><td>Require authentication. <code>true</code> runs Zoraxy's shared Forward Auth (TinyAuth / Authelia / …) per request; <code>false</code> skips it. Disabled globally when Dynamic Routing auth is turned off.</td></tr>
+                    <tr><td>reject</td><td>table</td><td>Answer the request yourself (Lua-side auth): <code>{ status = 401, body = "…", headers = {…}, redirect = "…" }</code>. No upstream connection is made. A script using it is dynamic (not cached).</td></tr>
+                    <tr><td>preserveHost</td><td>boolean</td><td>Forward the client <code>Host</code> header unchanged (nginx: default <code>Host $host</code>).</td></tr>
+                    <tr><td>proxyHost</td><td>string</td><td>Override the upstream <code>Host</code> header (nginx: <code>proxy_set_header Host</code>). Wins over <code>preserveHost</code>.</td></tr>
+                    <tr><td>stripPrefix</td><td>string</td><td>Strip a leading path prefix before forwarding (nginx: <code>rewrite ^/prefix(?:/|$)(.*)$ /$1 break</code>).</td></tr>
+                    <tr><td>tlsServerName</td><td>string</td><td>TLS SNI name for an <code>https</code> upstream (nginx: <code>proxy_ssl_name</code>).</td></tr>
+
+                    <tr class="is-group"><td colspan="3">Request and response headers</td></tr>
+                    <tr><td>headers</td><td>table</td><td>Headers set on the upstream request. Same as <code>requestHeaders</code>.</td></tr>
+                    <tr><td>requestHeaders</td><td>table</td><td>Alias of <code>headers</code>.</td></tr>
+                    <tr><td>requestRemove</td><td>table</td><td>Header names stripped before forwarding.</td></tr>
+                    <tr><td>responseHeaders</td><td>table</td><td>Headers set on the client response.</td></tr>
+                    <tr><td>responseRemove</td><td>table</td><td>Header names stripped from the client response.</td></tr>
+
+                    <tr class="is-group"><td colspan="3">Transport</td></tr>
+                    <tr><td>tlsSkipVerify</td><td>boolean</td><td>Accept self-signed upstream certificates.</td></tr>
+                    <tr><td>http11</td><td>boolean</td><td>Force HTTP/1.1 to the upstream.</td></tr>
+                    <tr><td>websocket</td><td>boolean</td><td>Allow <code>Upgrade</code> / WebSocket forwarding.</td></tr>
+                    <tr><td>websocketTimeout</td><td>number</td><td>WebSocket idle timeout, seconds (accepted; currently uses the proxy default).</td></tr>
+                    <tr><td>responseTimeout</td><td>number</td><td>Upstream response header timeout, seconds.</td></tr>
+                    <tr><td>disableCompression</td><td>boolean</td><td>Disable upstream compression.</td></tr>
+                    <tr><td>maxRequestBytes</td><td>number</td><td>Reject larger request bodies before forwarding.</td></tr>
+
+                    <tr class="is-group"><td colspan="3">Response rewriting</td></tr>
+                    <tr><td>redirect</td><td>table</td><td><code>{ from = "...", to = "..." }</code> rewrites the upstream <code>Location</code> prefix.</td></tr>
+                    <tr><td>cookieDomain</td><td>string</td><td>Rewrites <code>Set-Cookie</code> Domain.</td></tr>
+                    <tr><td>cookiePath</td><td>string</td><td>Rewrites <code>Set-Cookie</code> Path.</td></tr>
+                    <tr><td>interceptErrors</td><td>boolean</td><td>Replace upstream 5xx with the local error page.</td></tr>
+                    <tr><td>errorPage</td><td>string</td><td>Body returned when errors are intercepted.</td></tr>
+                    <tr><td>errorStatus</td><td>number</td><td>Status returned instead of the upstream 5xx.</td></tr>
+                    <tr><td>realIp</td><td>boolean</td><td>Add <code>X-Real-IP</code> with the client address.</td></tr>
+
+                    <tr class="is-group"><td colspan="3">Authentication (built-in fallback)</td></tr>
+                    <tr><td>tinyauth</td><td>table</td><td><code>{ endpoint = "...", timeoutMs = 5000 }</code> for this route only. Used only when the shared Forward Auth provider is not configured.</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h4>Example</h4>
+<pre>-- Split the leftmost DNS label on "-".
+local label = host:match("^[^%.]+")
+
+local parts = {}
+for field in label:gmatch("[^-]+") do
+    parts[#parts + 1] = field
+end
+local n = #parts
+if n == 0 then
+    return nil
+end
+
+-- Walk right to left: optional flags, then the port, then the address.
+local flags = ""
+if n >= 2 and parts[n]:match("^%l+$") and parts[n-1]:match("^%d+$") then
+    flags = parts[n]
+    n = n - 1
+end
+
+local port = ""
+if n >= 1 and parts[n]:match("^%d+$") then
+    port = parts[n]
+    n = n - 1
+end
+
+-- Remaining parts: 1 = last IPv4 octet, 4 = full IPv4.
+local host_octet = "192.168.100.1"
+if n == 4 then
+    local valid = true
+    for i = 1, 4 do
+        local o = tonumber(parts[i])
+        if not o or o > 255 then valid = false break end
+    end
+    if valid then
+        host_octet = table.concat(parts, ".", 1, 4)
+    end
+elseif n == 1 then
+    local o = tonumber(parts[1])
+    if o and o <= 255 then
+        host_octet = "192.168.100." .. parts[1]
+    end
+end
+
+-- Defaults (nginx: set $port "2053"; no encoded port still forwards here).
+if port == "" then
+    port = "2053"
+end
+
+local scheme = flags:find("s", 1, true) and "https" or "http"
+local upstream = host_octet .. ":" .. port
+
+local route = {
+    upstream    = upstream,
+    scheme      = scheme,
+    auth        = not flags:find("i", 1, true),  -- -i skips TinyAuth
+    websocket   = true,                          -- nginx: $connection_upgrade
+    stripPrefix = "/_proxy",                     -- rewrite ^/_proxy(?:/|$)(.*)$ /$1
+}
+
+-- Host / Origin handling (nginx defaults to the client Host and Origin):
+--   neither flag -> keep client Host/Origin
+--   -h           -> Host/Origin = upstream address
+--   -l           -> Host/Origin = loopback address
+local host_up = flags:find("h", 1, true)
+local host_lo = flags:find("l", 1, true)
+if host_up or host_lo then
+    local proxy_host = host_lo and ("127.0.0.1:" .. port) or upstream
+    route.proxyHost = proxy_host
+    route.headers = { Origin = scheme .. "://" .. proxy_host }
+else
+    route.preserveHost = true
+end
+
+-- https upstreams use the client Host as SNI and skip certificate verification
+-- (nginx: proxy_ssl_name $host; proxy_ssl_verify off).
+if scheme == "https" then
+    route.tlsServerName = host
+    route.tlsSkipVerify = true
+end
+
+return route
+</pre>
+
+        <h4>Security</h4>
+        <div class="dyn-note" style="margin-top:0;">
+            <i class="shield alternate icon"></i>
+            <span>The script only describes a route. The upstream must be an IP literal inside the administrator allowed subnets; DNS names, loopback escapes and identity headers set by clients are all rejected in Go before any connection is opened.</span>
+        </div>
+    </section>
+
+    <div class="dyn-toast" id="dynToast" role="status" aria-live="polite"></div>
+</div>
+</div>
+
+<script>
+(function () {
+    'use strict';
+
+    const state = {
+        config: null,
+        rules: [],
+        selected: null,
+        script: null,   // { source, activeVersion, versions }
+        dirty: false
+    };
+
+    /* ---------- helpers ---------- */
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+
+    let toastTimer = null;
+    function toast(msg, isError) {
+        const el = $('#dynToast');
+        el.text(msg).toggleClass('is-error', !!isError).addClass('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.removeClass('is-visible'); }, isError ? 4200 : 2200);
+    }
+
+    function api(method, path, data, onOk, onErr) {
+        const payload = {
+            url: path,
+            method: method,
+            dataType: 'json',
+            success: onOk,
+            error: function (xhr) {
+                let msg = xhr.responseText || ('Request failed (' + xhr.status + ')');
+                try { msg = JSON.parse(msg).error || msg; } catch (e) { /* plain text body */ }
+                if (onErr) { onErr(msg); return; }   // caller renders the error inline
+                toast(msg, true);
+            }
+        };
+        if (data !== undefined) {
+            payload.data = JSON.stringify(data);
+            payload.contentType = 'application/json';
+        }
+        $.cjax(payload);
+    }
+
+    function fmtDate(unixSec) {
+        if (!unixSec) return '';
+        const d = new Date(unixSec * 1000);
+        return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) +
+            ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function parseHeaders(text) {
+        const out = {};
+        (text || '').split('\n').forEach(function (line) {
+            const i = line.indexOf(':');
+            if (i > 0) out[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+        });
+        return out;
+    }
+
+    /* ---------- view switching ----------
+       Views are "list", "editor" and "api". The editor is a drill-down of the
+       Scripts section, so the Scripts tab stays highlighted while it is open. */
+    let currentView = 'list';
+    function showView(name) {
+        currentView = name;
+        // Never leave the code pane covering the page after leaving the editor.
+        if (name !== 'editor') setCodeFullscreen(false);
+        const tabFor = (name === 'api') ? 'api' : 'list';
+        $('.dyn-tab').each(function () {
+            const on = $(this).data('view') === tabFor;
+            $(this).toggleClass('is-active', on);
+            if (on) { $(this).attr('aria-current', 'page'); } else { $(this).removeAttr('aria-current'); }
+        });
+        $('.dyn-view').each(function () {
+            const on = $(this).data('view-panel') === name;
+            $(this).prop('hidden', !on);
+        });
+        if (name !== 'list') {
+            $('html, body').animate({ scrollTop: 0 }, 'fast');
+        }
+        // The gutter is measured while the pane is visible; a hidden textarea
+        // reports no scroll position, so re-sync when the editor is shown.
+        if (name === 'editor') syncGutter();
+    }
+
+    // Lowercase host on submit; the API validates the rest.
+    $('#dynScriptHost').on('blur', function () {
+        $(this).val(String($(this).val()).trim().toLowerCase());
+    });
+
+    /* ---------- config + list ---------- */
+    function loadConfig(cb) {
+        api('GET', '/api/dynroute/config', undefined, function (cfg) {
+            state.config = cfg;
+            state.rules = cfg.rules || [];
+
+            $('#dynEnabled').prop('checked', !!cfg.enabled);
+            $('#dynEnabledLabel').text(cfg.enabled ? 'On' : 'Off');
+            $('#dynDisabledNote').toggle(!cfg.enabled);
+
+            renderList();
+
+            // Refresh the open script if it still exists.
+            if (state.selected) {
+                const rule = findRule(state.selected);
+                if (rule) {
+                    renderEditorHeader();
+                    if (!state.dirty) refreshVersions();
+                } else {
+                    state.selected = null;
+                    renderEditorHeader();
+                    showView('list');
+                }
+            }
+            if (cb) cb(cfg);
+        });
+    }
+
+    function findRule(id) {
+        for (let i = 0; i < state.rules.length; i++) {
+            if (state.rules[i].id === id) return state.rules[i];
+        }
+        return null;
+    }
+
+    function renderList() {
+        const rules = state.rules;
+        if (!rules.length) {
+            $('#dynList').removeClass('dyn-list').html(
+                '<div class="dyn-empty">' +
+                '<i class="file code outline icon"></i>' +
+                '<h4>No scripts yet</h4>' +
+                '<p>A script receives the request Host and returns an upstream. Create one, then bind it to a Proxy Host.</p>' +
+                '</div>'
+            );
+            return;
+        }
+
+        let html = '';
+        rules.forEach(function (r) {
+            const off = !r.enabled;
+            html +=
+                '<button class="dyn-row' + (off ? ' is-off' : '') + '" data-id="' + esc(r.id) + '" type="button">' +
+                '<span class="dyn-row-main">' +
+                '<span class="dyn-row-title">' + esc(r.name || r.id) + '</span>' +
+                '<span class="dyn-row-sub">' + esc(r.description || r.id) + '</span>' +
+                '</span>' +
+                '<span class="dyn-row-meta">' +
+                (off ? '<span class="dyn-badge dyn-badge--muted">off</span>' : '') +
+                '<span class="dyn-badge">v' + esc(r.activeVersion) + '</span>' +
+                '<i class="chevron right icon"></i>' +
+                '</span>' +
+                '</button>';
+        });
+        $('#dynList').addClass('dyn-list').html(html);
+    }
+
+    /* ---------- editor ---------- */
+    function renderEditorHeader() {
+        const rule = state.selected ? findRule(state.selected) : null;
+        if (!rule) { state.selected = null; return; }
+
+        $('#dynEdName').text(rule.name || rule.id);
+        const bits = [];
+        bits.push('v' + rule.activeVersion);
+        bits.push(rule.enabled ? 'enabled' : 'disabled');
+        if (state.dirty) bits.push('unsaved changes');
+        $('#dynEdMeta').text(bits.join(' · '));
+
+        $('#dynRuleToggle')
+            .attr('title', rule.enabled ? 'Disable script' : 'Enable script')
+            .attr('aria-label', rule.enabled ? 'Disable script' : 'Enable script')
+            .find('i').attr('class', (rule.enabled ? 'pause' : 'play') + ' icon');
+        $('#dynRuleOffNote').toggle(!rule.enabled);
+    }
+
+    function refreshVersions() {
+        if (!state.selected) return;
+        api('GET', '/api/dynroute/script/' + encodeURIComponent(state.selected), undefined, function (data) {
+            state.script = data;
+            renderVersions(data);
+        });
+    }
+
+    function renderVersions(data) {
+        const versions = (data.versions || []).slice().sort(function (a, b) { return b.version - a.version; });
+        const active = data.activeVersion;
+        $('#dynVerCount').text(versions.length + (versions.length === 1 ? ' version' : ' versions'));
+
+        let html = '';
+        versions.forEach(function (v) {
+            const isActive = v.version === active;
+            html +=
+                '<div class="dyn-ver" data-version="' + esc(v.version) + '">' +
+                '<span class="dyn-ver-tag">v' + esc(v.version) + '</span>' +
+                (isActive ? '<span class="dyn-badge">active</span>' : '') +
+                '<span class="dyn-ver-note" title="' + esc(v.note || '') + '">' + esc(v.note || 'no note') + '</span>' +
+                '<span class="dyn-ver-date">' + esc(fmtDate(v.createdAt)) + '</span>' +
+                (isActive
+                    ? '<span class="dyn-ver-spacer" aria-hidden="true"></span>'
+                    : '<button class="dyn-btn dyn-ver-activate" data-version="' + esc(v.version) + '">Activate</button>') +
+                '</div>';
+        });
+        $('#dynHistory').html(html || '<div class="dyn-field-hint">No versions recorded.</div>');
+
+        // Keep the textarea in sync only when the user has no local edits.
+        if (!state.dirty) {
+            $('#dynScript').val(data.source || '');
+            renderGutter(true);
+        }
+        $('#dynEdMeta').text('v' + active + ' · ' + (findRule(state.selected) && findRule(state.selected).enabled ? 'enabled' : 'disabled') +
+            (state.dirty ? ' · unsaved changes' : ''));
+    }
+
+    function openEditor(id, skipGuard) {
+        const same = id === state.selected;
+        if (!same && !skipGuard && state.dirty && state.selected) {
+            if (!confirm('Discard unsaved changes to the current script?')) return;
+        }
+        if (!same) {
+            state.selected = id;
+            state.script = null;
+            state.dirty = false;
+            $('#dynScript').val('');
+            renderGutter(true);
+            $('#dynScriptResult').hide();
+            $('#dynCheckResult').hide().empty();
+        }
+        renderEditorHeader();
+        showView('editor');
+        refreshVersions();
+        // Keep focus in the page instead of dropping it on <body>.
+        setTimeout(function () { $('#dynEdName').trigger('focus'); }, 30);
+    }
+    /* ---------- events ---------- */
+    $('.dyn-tab').on('click', function () { showView($(this).data('view')); });
+    $('#dynBack').on('click', function () { showView('list'); });
+
+    $('#dynEnabled').on('change', function () {
+        const enabled = $(this).prop('checked');
+        const cfg = state.config || {};
+        const revert = function (msg) {
+            $('#dynEnabled').prop('checked', !enabled);
+            $('#dynEnabledLabel').text(!enabled ? 'On' : 'Off');
+            if (msg) toast(msg, true);
+        };
+        // Send the full scalar config: the API applies fields unconditionally,
+        // so a partial patch would silently reset IPv6/TLS settings.
+        api('PUT', '/api/dynroute/config', {
+            enabled: enabled,
+            maxHostLen: cfg.maxHostLen,
+            luaTimeoutMs: cfg.luaTimeoutMs,
+            maxIdleConns: cfg.maxIdleConns,
+            allowIpv6: !!cfg.allowIpv6,
+            skipTlsValidation: !!cfg.skipTlsValidation,
+            allowedSubnets: cfg.allowedSubnets || []
+        }, function () {
+            state.config.enabled = enabled;
+            $('#dynEnabledLabel').text(enabled ? 'On' : 'Off');
+            $('#dynDisabledNote').toggle(!enabled);
+            toast(enabled ? 'Dynamic routing enabled' : 'Dynamic routing disabled');
+        }, revert);
+    });
+
+    $('#dynList').on('click', '.dyn-row', function () {
+        openEditor($(this).data('id'));
+    });
+
+    $('#dynAddOpen').on('click', function () {
+        $('#dynAddOpen').hide();
+        $('#dynNewForm').removeAttr('hidden');
+        $('#dynNewName').trigger('focus');
+    });
+    $('#dynAddCancel').on('click', function () {
+        $('#dynNewForm').attr('hidden', true);
+        $('#dynAddOpen').show();
+        $('#dynNewName, #dynNewDesc').val('');
+    });
+    $('#dynNewForm').on('submit', function (e) {
+        e.preventDefault();
+        const name = $('#dynNewName').val().trim();
+        if (!name) { toast('Name is required', true); return; }
+        api('POST', '/api/dynroute/rule', {
+            name: name,
+            description: $('#dynNewDesc').val().trim(),
+            enabled: true
+        }, function (res) {
+            $('#dynNewName, #dynNewDesc').val('');
+            $('#dynNewForm').attr('hidden', true);
+            $('#dynAddOpen').show();
+            toast('Script created');
+            loadConfig(function () { openEditor(res.id, true); });
+        });
+    });
+
+    // Dirty tracking: every keystroke after loading marks the buffer.
+    $('#dynScript').on('input', function () {
+        renderGutter(false);
+        if (!state.dirty) {
+            state.dirty = true;
+            renderEditorHeader();
+        }
+    });
+
+    // Tab inserts four spaces instead of moving focus out of the editor.
+    $('#dynScript').on('keydown', function (e) {
+        if (e.key === 'Tab') {
+            e.preventDefault();
+            const el = this;
+            const start = el.selectionStart;
+            const end = el.selectionEnd;
+            el.value = el.value.slice(0, start) + '    ' + el.value.slice(end);
+            el.selectionStart = el.selectionEnd = start + 4;
+            $(el).trigger('input');
+        }
+    });
+
+    /* ---------- code pane: text size + fullscreen ----------
+       Both controls live in the pane's own toolbar so they behave identically
+       on desktop and phone. The chosen size is remembered per browser. */
+    const CODE_SCALE_MIN = 0.7;
+    const CODE_SCALE_MAX = 1.8;
+    const CODE_SCALE_STEP = 0.1;
+    const CODE_SCALE_KEY = 'dynroute.codeScale';
+    let codeScale = 1;
+
+    // The pane's base size comes from CSS (smaller on a phone), and the toolbar
+    // scales it. Storing a ratio rather than pixels keeps the phone default
+    // smaller than the desktop one while both stay in sync.
+    function applyCodeScale(next) {
+        codeScale = Math.min(CODE_SCALE_MAX, Math.max(CODE_SCALE_MIN,
+            Math.round(next * 10) / 10));
+        $('#dynCodeWrap').css('--dyn-code-scale', codeScale);
+        const pct = Math.round(codeScale * 100);
+        $('#dynCodeSize').text(pct + '%')
+            .attr('title', 'Text size ' + pct + '% (click to reset)')
+            .attr('aria-label', 'Text size ' + pct + ' percent, click to reset');
+        $('#dynCodeSmaller').prop('disabled', codeScale <= CODE_SCALE_MIN + 1e-9);
+        $('#dynCodeLarger').prop('disabled', codeScale >= CODE_SCALE_MAX - 1e-9);
+        syncGutter();
+        try { localStorage.setItem(CODE_SCALE_KEY, String(codeScale)); } catch (e) { /* private mode */ }
+    }
+
+    /* ---------- line numbers ----------
+       The gutter is a separate column so numbers never scroll sideways with
+       long lines. It holds one entry per logical line and is shifted by the
+       textarea's scrollTop, so no per-scroll re-render is needed. */
+    let gutterLineCount = -1;
+
+    function codeLineCount(text) {
+        if (!text) return 1;
+        // A trailing newline does not create a visible extra line in the
+        // textarea's scrollable area, but editors conventionally still show it,
+        // so count it: the caret can sit there.
+        let n = 1;
+        for (let i = 0; i < text.length; i++) {
+            if (text.charCodeAt(i) === 10) n++;
+        }
+        return n;
+    }
+
+    function renderGutter(force) {
+        const el = document.getElementById('dynScript');
+        if (!el) return;
+        const count = codeLineCount(el.value);
+        if (!force && count === gutterLineCount) return;
+        gutterLineCount = count;
+        const inner = document.getElementById('dynCodeGutterInner');
+        if (!inner) return;
+        let out = '';
+        for (let i = 1; i <= count; i++) out += i + '\n';
+        // Drop the final newline so the last number does not add a phantom line.
+        inner.textContent = out.slice(0, -1);
+        syncGutter();
+    }
+
+    function syncGutter() {
+        const el = document.getElementById('dynScript');
+        const inner = document.getElementById('dynCodeGutterInner');
+        if (!el || !inner) return;
+        inner.style.transform = 'translateY(' + (-el.scrollTop) + 'px)';
+    }
+
+    $('#dynScript').on('scroll', syncGutter);
+
+
+    try {
+        const saved = parseFloat(localStorage.getItem(CODE_SCALE_KEY));
+        if (!isNaN(saved)) codeScale = saved;
+    } catch (e) { /* private mode */ }
+    applyCodeScale(codeScale);
+
+    $('#dynCodeSmaller').on('click', function () { applyCodeScale(codeScale - CODE_SCALE_STEP); });
+    $('#dynCodeLarger').on('click', function () { applyCodeScale(codeScale + CODE_SCALE_STEP); });
+    $('#dynCodeSize').on('click', function () { applyCodeScale(1); });
+
+    // Touch devices: pinch-to-scale inside the pane, without zooming the page.
+    // The size buttons remain the discoverable control.
+    (function () {
+        const el = document.getElementById('dynScript');
+        let pinchStart = null;
+        el.addEventListener('touchstart', function (e) {
+            if (e.touches.length === 2) {
+                pinchStart = { dist: touchDistance(e.touches), scale: codeScale };
+            }
+        }, { passive: true });
+        el.addEventListener('touchmove', function (e) {
+            if (e.touches.length === 2 && pinchStart) {
+                e.preventDefault();
+                const ratio = touchDistance(e.touches) / (pinchStart.dist || 1);
+                applyCodeScale(pinchStart.scale * ratio);
+            }
+        }, { passive: false });
+        el.addEventListener('touchend', function (e) {
+            if (e.touches.length < 2) pinchStart = null;
+        }, { passive: true });
+        function touchDistance(touches) {
+            const dx = touches[0].clientX - touches[1].clientX;
+            const dy = touches[0].clientY - touches[1].clientY;
+            return Math.sqrt(dx * dx + dy * dy);
+        }
+    })();
+
+    let codeFullPrevScroll = 0;    function setCodeFullscreen(on) {
+        const wrap = $('#dynCodeWrap');
+        if (wrap.hasClass('is-full') === !!on) return;
+        const btn = $('#dynCodeFull');
+        if (on) {
+            // Remember where the page was; the pane now covers the viewport.
+            codeFullPrevScroll = window.pageYOffset || document.documentElement.scrollTop || 0;
+            wrap.addClass('is-full');
+            $('body').addClass('dyn-code-lock');
+            btn.attr('aria-pressed', 'true').attr('title', 'Exit fullscreen').find('i')
+                .removeClass('expand').addClass('compress');
+            $('#dynScript').trigger('focus');
+        } else {
+            wrap.removeClass('is-full');
+            // Drop the keyboard-driven inline height so the pane returns to
+            // its normal page-flow size.
+            wrap.css('height', '');
+            $('body').removeClass('dyn-code-lock');
+            btn.attr('aria-pressed', 'false').attr('title', 'Fullscreen').find('i')
+                .removeClass('compress').addClass('expand');
+            window.scrollTo(0, codeFullPrevScroll);
+        }
+    }
+    $('#dynCodeFull').on('click', function () {
+        setCodeFullscreen(!$('#dynCodeWrap').hasClass('is-full'));
+    });
+
+    // The tab bar hides this whole pane rather than calling showView, so watch
+    // for that: leaving the tab while fullscreen would otherwise keep the page
+    // scroll-locked with no visible way to unlock it.
+    if (window.MutationObserver) {
+        new MutationObserver(function () {
+            if ($('#dynCodeWrap').hasClass('is-full') && !$('#dynroute').is(':visible')) {
+                setCodeFullscreen(false);
+            }
+        }).observe(document.getElementById('dynroute'), { attributes: true, attributeFilter: ['style', 'class'] });
+    }
+
+    // Phones: the on-screen keyboard shrinks the visual viewport but not the
+    // layout viewport. Track it so the pane never hides the caret or the bar.
+    if (window.visualViewport) {
+        const vv = window.visualViewport;
+        const sync = function () {
+            if (!$('#dynCodeWrap').hasClass('is-full')) return;
+            $('#dynCodeWrap').css('height', vv.height + 'px');
+        };
+        vv.addEventListener('resize', sync);
+        vv.addEventListener('scroll', sync);
+    }
+
+    // Ctrl/Cmd+S saves without leaving the editor.
+    $(document).on('keydown.dynroute', function (e) {
+        // Escape leaves fullscreen before anything else claims the key.
+        // The pane being fullscreen is itself the visible state, so no extra
+        // guard is needed: it cannot be fullscreen while hidden.
+        if (e.key === 'Escape' && $('#dynCodeWrap').hasClass('is-full')) {
+            e.preventDefault();
+            e.stopPropagation();
+            setCodeFullscreen(false);
+            return;
+        }
+        if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+            if (currentView !== 'editor' || !state.selected) return;
+            if (!$('#dynroute').is(':visible')) return;
+            e.preventDefault();
+            $('#dynSave').trigger('click');
+        }
+    });
+
+    $('#dynCheck').on('click', function () {
+        if (!state.selected) return;
+        const btn = $(this).prop('disabled', true);
+        const enable = function () { btn.prop('disabled', false); };
+        api('POST', '/api/dynroute/script/' + encodeURIComponent(state.selected) + '/check',
+            { source: $('#dynScript').val() }, function (res) {
+                enable();
+                const box = $('#dynCheckResult');
+                if (res.ok) {
+                    box.show().html('<div class="dyn-alert dyn-alert--ok"><b>Syntax OK</b>No errors. Save version to activate it.</div>');
+                } else {
+                    const errs = (res.errors || []).join('\n');
+                    box.show().html('<div class="dyn-alert dyn-alert--error"><b>Syntax error</b>' + esc(errs) + '</div>');
+                }
+            }, enable);
+        setTimeout(enable, 5000);
+    });
+
+    $('#dynSave').on('click', function () {
+        if (!state.selected) return;
+        const btn = $(this).prop('disabled', true);
+        const enable = function () { btn.prop('disabled', false); };
+        api('PUT', '/api/dynroute/script/' + encodeURIComponent(state.selected),
+            { source: $('#dynScript').val(), note: 'edited in UI' }, function (res) {
+                enable();
+                state.dirty = false;
+                $('#dynCheckResult').hide().empty();
+                toast('Saved as v' + res.version);
+                loadConfig(function () {
+                    renderEditorHeader();
+                });
+            }, enable);
+        setTimeout(enable, 5000);
+    });
+
+    $('#dynHistory').on('click', '.dyn-ver-activate', function () {
+        if (!state.selected) return;
+        const version = parseInt($(this).data('version'), 10);
+        if (state.dirty && !confirm('You have unsaved edits. Activate v' + version + ' and discard them?')) return;
+        if (!state.dirty && !confirm('Activate v' + version + '? Requests switch to it immediately.')) return;
+        api('POST', '/api/dynroute/script/' + encodeURIComponent(state.selected) + '/rollback',
+            { version: version }, function () {
+                state.dirty = false;
+                toast('Activated v' + version);
+                loadConfig();
+            });
+    });
+
+    $('#dynRestoreDefault').on('click', function () {
+        if (!state.selected) return;
+        if (state.dirty && !confirm('You have unsaved edits. Activate the built-in default and discard them?')) return;
+        if (!state.dirty && !confirm('Activate the built-in default script? Your saved versions are kept.')) return;
+        api('POST', '/api/dynroute/script/' + encodeURIComponent(state.selected) + '/default', {}, function () {
+            state.dirty = false;
+            toast('Default script activated');
+            loadConfig();
+        });
+    });
+
+    $('#dynRuleToggle').on('click', function () {
+        if (!state.selected) return;
+        const rule = findRule(state.selected);
+        if (!rule) return;
+        const next = !rule.enabled;
+        api('POST', '/api/dynroute/rule/' + encodeURIComponent(state.selected) + '/toggle',
+            { enabled: next }, function () {
+                rule.enabled = next;
+                renderEditorHeader();
+                renderList();
+                toast(next ? 'Script enabled' : 'Script disabled');
+            });
+    });
+
+    $('#dynRuleDelete').on('click', function () {
+        if (!state.selected) return;
+        const rule = findRule(state.selected);
+        if (!rule) return;
+        if (!confirm('Delete "' + (rule.name || rule.id) + '"? Proxy Hosts bound to it will stop routing.')) return;
+        api('DELETE', '/api/dynroute/rule/' + encodeURIComponent(state.selected), undefined, function () {
+            state.selected = null;
+            state.dirty = false;
+            state.script = null;
+            renderEditorHeader();
+            toast('Script deleted');
+            loadConfig(function () { showView('list'); });
+        });
+    });
+
+    $('#dynRunScript').on('click', function () {
+        if (!state.selected) return;
+        const host = $('#dynScriptHost').val().trim();
+        if (!host) { toast('Enter a Host to test', true); return; }
+        const btn = $(this).prop('disabled', true);
+        const enable = function () { btn.prop('disabled', false); };
+        api('POST', '/api/dynroute/script/' + encodeURIComponent(state.selected) + '/test', {
+            source: $('#dynScript').val(),
+            host: host,
+            headers: parseHeaders($('#dynScriptHeaders').val())
+        }, function (route) {
+            enable();
+            $('#dynScriptResult').show().html(renderRoute(route));
+        }, function (xhr) {
+            enable();
+            let msg = xhr.responseText || ('Request failed (' + xhr.status + ')');
+            try { msg = JSON.parse(msg).error || msg; } catch (e) { /* plain text */ }
+            $('#dynScriptResult').show().html(
+                '<div class="dyn-alert dyn-alert--error"><b>Test failed</b>' + esc(msg) + '</div>');
+        });
+    });
+
+    function renderRoute(r) {
+        if (!r) {
+            return '<div class="dyn-alert"><b>No route</b>The script returned nil, so this request would be refused.</div>';
+        }
+        const rows = [
+            ['upstream', r.upstream || '—'],
+            ['scheme', (r.scheme || 'http').toUpperCase()],
+            ['auth', r.auth ? 'TinyAuth required' : 'no auth']
+        ];
+        const chips = [];
+        if (r.tlsSkipVerify) chips.push('tlsSkipVerify');
+        if (r.forceHttp11 || r.http11) chips.push('http11');
+        if (r.websocket) chips.push('websocket' + (r.websocketTimeout ? ' ' + r.websocketTimeout + 's' : ''));
+        if (r.responseTimeout) chips.push('timeout ' + r.responseTimeout + 's');
+        if (r.preserveHostHeader || r.preserveHost) chips.push('preserveHost');
+        if (r.disableCompression) chips.push('disableCompression');
+        if (r.maxRequestBytes) chips.push('maxBody ' + r.maxRequestBytes);
+        if (r.realIp) chips.push('realIp');
+        if (r.interceptErrors) chips.push('intercept ' + (r.errorStatus || 502));
+        if (r.cookieDomain) chips.push('cookieDomain ' + r.cookieDomain);
+        if (r.cookiePath) chips.push('cookiePath ' + r.cookiePath);
+        if (r.redirect) chips.push('redirect → ' + r.redirect.to);
+        if (r.tinyauth && r.tinyauth.endpoint) chips.push('tinyauth override');
+        if (r.headers) Object.keys(r.headers).forEach(function (k) { chips.push('↑ ' + k); });
+        if (r.requestRemove && r.requestRemove.length) chips.push('strip ' + r.requestRemove.join(','));
+        if (r.responseHeaders) Object.keys(r.responseHeaders).forEach(function (k) { chips.push('↓ ' + k); });
+        if (r.responseRemove && r.responseRemove.length) chips.push('drop ' + r.responseRemove.join(','));
+
+        let html = '<dl class="dyn-kv">';
+        rows.forEach(function (row) {
+            html += '<div><dt>' + esc(row[0]) + '</dt><dd>' + esc(row[1]) + '</dd></div>';
+        });
+        html += '</dl>';
+        if (chips.length) {
+            html += '<div class="dyn-chips">' + chips.map(function (c) {
+                return '<span class="dyn-chip">' + esc(c) + '</span>';
+            }).join('') + '</div>';
+        }
+        return html;
+    }
+
+    /* ---------- boot ---------- */
+    tabSwitchEventBind['dynroute'] = function () { loadConfig(); };
+    showView('list');
+    renderEditorHeader();
+    renderGutter(true);
+    loadConfig();
+})();
+</script>

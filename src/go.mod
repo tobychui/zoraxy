@@ -18,6 +18,7 @@ require (
 	github.com/moby/moby/client v0.3.0
 	github.com/pires/go-proxyproto v0.8.1
 	github.com/quic-go/quic-go v0.61.0
+	github.com/yuin/gopher-lua v1.1.2
 	github.com/shirou/gopsutil/v4 v4.25.1
 	github.com/stretchr/testify v1.12.1
 	github.com/syndtr/goleveldb v1.0.0

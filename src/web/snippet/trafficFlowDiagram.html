@@ -186,6 +186,12 @@
             stroke-dasharray: 4 3;
         }
 
+        .upstream-node.child-host rect {
+            fill: var(--node-proxy-bg, #eef3ff);
+            stroke: var(--node-proxy-border, #9db4e0);
+            stroke-dasharray: 3 3;
+        }
+
         .node-title {
             font-size: 12px;
             font-weight: 600;
@@ -436,7 +442,7 @@
     }
 
     function buildUpstreamNode(upstream, x, y) {
-        const g = svgEl("g", { class: "upstream-node" + (upstream.inactive ? " inactive" : "") });
+        const g = svgEl("g", { class: "upstream-node" + (upstream.inactive ? " inactive" : "") + (upstream.child ? " child-host" : "") });
         const rx = 8;
         g.appendChild(svgEl("rect", {
             x, y, width: UPSTREAM_W, height: UPSTREAM_H,
@@ -454,6 +460,10 @@
         if (upstream.inactive) {
             const badge = svgEl("text", { x: x + UPSTREAM_W - 10, y: y + 17, class: "node-subtitle", "text-anchor": "end" });
             badge.textContent = "inactive";
+            g.appendChild(badge);
+        } else if (upstream.child) {
+            const badge = svgEl("text", { x: x + UPSTREAM_W - 10, y: y + 17, class: "node-subtitle", "text-anchor": "end" });
+            badge.textContent = "host";
             g.appendChild(badge);
         } else if (upstream.requireTLS) {
             const badge = svgEl("text", { x: x + UPSTREAM_W - 10, y: y + 17, class: "node-subtitle", "text-anchor": "end" });
@@ -616,11 +626,13 @@
                     // upstream.requestCount is a global stat (not per-proxy), so take the max, not the sum
                     existing.requestCount = Math.max(existing.requestCount, us.requestCount);
                     if (!us.inactive) existing.inactive = false;
+                    if (!us.child) existing.child = false;
                 } else {
                     upstreamMap.set(us.origin, {
                         origin:       us.origin,
                         requireTLS:   us.requireTLS,
                         inactive:     us.inactive,
+                        child:        us.child,
                         requestCount: us.requestCount,
                         rowIndex:     -1, // assigned below
                     });

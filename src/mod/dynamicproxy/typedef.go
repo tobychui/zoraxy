@@ -123,6 +123,11 @@ type Router struct {
 	Running        bool           //If the router is running
 	Root           *ProxyEndpoint //Root proxy endpoint, default site
 
+	// DynamicRouteResolver resolves the upstream of ProxyEndpoints that are
+	// marked DynamicRoute. nil = feature disabled.
+	// Never serialised: it holds live runtime objects.
+	DynamicRouteResolver DynamicRouteResolver `json:"-"`
+
 	/* Internals */
 	mux          http.Handler              //HTTP handler
 	server       *http.Server              //HTTP server
@@ -321,6 +326,13 @@ type ProxyEndpoint struct {
 	// Chunked Transfer Encoding
 	DisableChunkedTransferEncoding bool //Disable chunked transfer encoding for this endpoint
 	ForceHTTP11                    bool //Force use HTTP/1.1 for upstream connection
+
+	//Dynamic Route (upstream resolved per request by a Lua script)
+	//When enabled this endpoint has no fixed upstream; the script returns the
+	//IP:port to proxy to. All other ProxyEndpoint features (access control,
+	//rate limit, CAPTCHA, auth, logging, statistics) keep working normally.
+	DynamicRoute       bool   `json:"dynamicRoute,omitempty"`
+	DynamicRouteRuleID string `json:"dynamicRouteRuleId,omitempty"`
 
 	//Access Control
 	AccessFilterUUID string //Access filter ID

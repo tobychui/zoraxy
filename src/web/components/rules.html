@@ -22,6 +22,27 @@
 
         }
     }
+
+    /* Mobile / narrow screens: avoid squeezed two-column layout and overflow */
+    @media (max-width: 991px) {
+        .rulesInstructions { margin-top: 1em; }
+        #advanceProxyRules .title { line-height: 1.4; }
+        .ui.form .field > label { line-height: 1.4; }
+    }
+    @media (max-width: 767px) {
+        .standardContainer .ui.stackable.grid { margin: 0 !important; }
+        .standardContainer .ui.stackable.grid > .column { padding-left: .25em !important; padding-right: .25em !important; }
+        .standardContainer .ui.basic.segment { padding: .75em .5em !important; }
+        .ui.form .field .ui.checkbox label { line-height: 1.35; }
+        .ui.form .field input,
+        .ui.form .field select,
+        .ui.form .field textarea { width: 100% !important; }
+        .ui.form .field .ui.dropdown { width: 100% !important; }
+        #advanceProxyRules .content { padding-left: 0 !important; }
+        #advanceProxyRules .content .ui.divider { margin: .75em 0; }
+        .ui.form .sub.field { padding: .75em !important; }
+        .ui.basic.button { white-space: normal; }
+    }
 </style>
 <div class="standardContainer">
     <div class="ui stackable grid">
@@ -35,10 +56,21 @@
                         <input type="text" id="rootname" placeholder="mydomain.com">
                         <small>Support subdomain and wildcard, e.g. s1.mydomain.com or *.test.mydomain.com. Use comma (,) for alias hostnames. </small>
                     </div>
-                    <div class="field" tourstep="targetdomain">
+                    <div class="field" tourstep="targetdomain" id="staticTargetField">
                         <label>Target IP Address or Domain Name with port</label>
                             <input type="text" id="proxyDomain" onchange="autoFillTargetTLS(this);">
                         <small>e.g. 192.168.0.101:8000 or example.com</small>
+                    </div>
+                    <div class="field" tourstep="dynamicroute">
+                        <div class="ui checkbox">
+                            <input type="checkbox" id="useDynamicRoute">
+                            <label>Dynamic Route (upstream resolved by Lua script)</label>
+                        </div>
+                    </div>
+                    <div class="field" id="dynamicRouteRuleField" style="display:none;">
+                        <label>Dynamic routing rule</label>
+                        <select id="dynamicRouteRule" class="ui dropdown"></select>
+                        <small>The script returns the IP:port per request. Access control, rate limit, auth, logging and statistics still apply.</small>
                     </div>
                     <div class="field dockerOptimizations" style="display:none;">
                         <button style="margin-top: -2em;" class="ui basic small button" onclick="openDockerContainersList();"><i class="blue docker icon"></i> Pick from Docker Containers</button>
@@ -370,11 +402,18 @@
             $("#rootname").parent().removeClass("error");
         }
 
-        if (proxyDomain.trim() == ""){
+        let useDynamicRoute = $("#useDynamicRoute")[0].checked;
+        let dynamicRouteRule = $("#dynamicRouteRule").val() || "";
+
+        if (!useDynamicRoute && proxyDomain.trim() == ""){
             $("#proxyDomain").parent().addClass("error");
             return
         }else{
             $("#proxyDomain").parent().removeClass("error");
+        }
+        if (useDynamicRoute && dynamicRouteRule.trim() == ""){
+            alert("Please pick a dynamic routing rule.");
+            return
         }
 
         //Create the endpoint by calling add
@@ -386,6 +425,8 @@
                 rootname: rootname, 
                 tls: useTLS, 
                 ep: proxyDomain,
+                dynamicRoute: useDynamicRoute,
+                dynamicRouteRule: dynamicRouteRule,
                 tlsval: skipTLSValidation,
                 bpwsorg: skipWebSocketOriginCheck,
                 bypassGlobalTLS: bypassGlobalTLS,
@@ -660,10 +701,44 @@
     }
     initNewProxyRuleAccessDropdownList();
 
+    //Dynamic Route: hide the fixed target and load available routing rules
+    function initDynamicRouteSelector(){
+        $("#useDynamicRoute").on("change", function(){
+            if (this.checked){
+                $("#staticTargetField").hide();
+                $("#dynamicRouteRuleField").show();
+                loadDynamicRouteRules();
+            }else{
+                $("#staticTargetField").show();
+                $("#dynamicRouteRuleField").hide();
+            }
+        });
+    }
+    function loadDynamicRouteRules(){
+        $.get("/api/dynroute/rules", function(data){
+            let sel = $("#dynamicRouteRule");
+            sel.html("");
+            if (!data || !data.rules || data.rules.length == 0){
+                sel.append('<option value="">No rules - create one in Dynamic Routing</option>');
+                return;
+            }
+            data.rules.forEach(function(r){
+                sel.append('<option value="' + r.id + '">' + r.name + (r.pattern ? ' (' + r.pattern + ')' : '') + '</option>');
+            });
+            if (!data.enabled){
+                sel.append('<option value="">Warning: dynamic routing is disabled</option>');
+            }
+        });
+    }
+    initDynamicRouteSelector();
+
     //Bind on tab switch events
     tabSwitchEventBind["rules"] = function(){
         //Update the access rule list
         initNewProxyRuleAccessDropdownList();
+        if ($("#useDynamicRoute")[0].checked){
+            loadDynamicRouteRules();
+        }
     }
 
     /* Docker Optimizations */

@@ -1,197 +1,980 @@
-<div class="standardContainer">
-    <div class="ui basic segment">
-        <h2>HTTP Proxy</h2>
-        <p>Proxy HTTP server with HTTP or HTTPS for multiple hosts. If you are only proxying for one host / domain, use Default Site instead.</p>
+<div class="standardContainer hrpp">
+    <div class="hrp-head">
+        <div>
+            <h2>HTTP Proxy</h2>
+            <p>Each rule maps a hostname to one or more upstreams. Dynamic Route hands the upstream choice to a Lua script instead.</p>
+        </div>
+        <div class="hrp-head-actions">
+            <button class="hrp-btn" type="button" onclick="openTabById('rules');">
+                <i class="plus icon"></i>New rule
+            </button>
+            <button class="hrp-btn hrp-btn--icon" type="button" title="Refresh list" aria-label="Refresh list" onclick="listProxyEndpoints(false);">
+                <i class="redo icon"></i>
+            </button>
+        </div>
     </div>
     <style>
-        #httpProxyList .ui.toggle.checkbox input:checked ~ label::before{
-            background-color: #00ca52 !important;
+        /* ==========================================================================
+           HTTP Proxy
+
+           Two surfaces: the rule list (table on desktop, cards on phones) and
+           the rule editor sheet. Everything is scoped under .hrpp or
+           #httprpEditModalWrapper so nothing leaks into other admin pages.
+           ========================================================================== */
+
+        .hrpp,
+        #httprpEditModalWrapper {
+            --hrp-accent: #2f56dd;
+            --hrp-accent-soft: rgba(47, 86, 221, .12);
+            --hrp-danger: #c62839;
+            --hrp-ok: #17804a;
+            --hrp-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+        }
+        body.darkTheme .hrpp,
+        body.darkTheme #httprpEditModalWrapper {
+            --hrp-accent: #8aa8ff;
+            --hrp-accent-soft: rgba(138, 168, 255, .16);
+            --hrp-danger: #ff8b98;
+            --hrp-ok: #5ce0a4;
         }
 
-        .subdEntry td:not(.ignoremw){
-            min-width: 100px;
+        /* ---- Page header -------------------------------------------------- */
+        .hrp-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 1em;
+            padding: .2em 0 1.1em;
+        }
+        .hrp-head h2 {
+            margin: 0;
+            font-size: 1.4em;
+            line-height: 1.25;
+        }
+        .hrp-head p {
+            margin: .35em 0 0;
+            max-width: 62ch;
+            font-size: .84em;
+            line-height: 1.5;
+            color: var(--text_color_secondary);
+        }
+        .hrp-head-actions {
+            display: flex;
+            gap: .45em;
+            flex: 0 0 auto;
         }
 
-        .httpProxyListTools{
+        /* ---- Buttons ------------------------------------------------------ */
+        .hrp-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: .4em;
+            min-height: 38px;
+            padding: .5em .95em;
+            border: 1px solid var(--divider_color);
+            border-radius: .45em;
+            background: var(--theme_bg_primary);
+            color: var(--text_color);
+            font-family: inherit;
+            font-size: .85em;
+            font-weight: 600;
+            line-height: 1.2;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .hrp-btn:hover { border-color: var(--hrp-accent); color: var(--hrp-accent); }
+        .hrp-btn:focus-visible { outline: 2px solid var(--hrp-accent); outline-offset: 2px; }
+        .hrp-btn > i.icon { margin: 0 !important; }
+        .hrp-btn--primary {
+            background: var(--hrp-accent);
+            border-color: var(--hrp-accent);
+            color: #fff;
+        }
+        .hrp-btn--primary:hover {
+            background: var(--hrp-accent);
+            border-color: var(--hrp-accent);
+            color: #fff;
+            filter: brightness(1.07);
+        }
+        .hrp-btn--icon {
+            width: 38px;
+            min-width: 38px;
+            padding: 0;
+        }
+
+        /* ---- Toolbar ------------------------------------------------------ */
+        .httpProxyListTools {
+            display: flex;
+            align-items: center;
+            gap: .5em;
+            margin-bottom: .85em;
+        }
+        .hrp-search {
+            position: relative;
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+        .hrp-search > i.icon {
+            position: absolute !important;
+            left: .7em;
+            top: 50%;
+            transform: translateY(-50%);
+            margin: 0 !important;
+            opacity: .45;
+            pointer-events: none;
+        }
+        .hrp-search > input {
             width: 100%;
+            height: 38px;
+            padding: .45em .7em .45em 2.35em;
+            border: 1px solid var(--divider_color);
+            border-radius: .45em;
+            background: var(--input_color);
+            color: var(--text_color);
+            font-family: inherit;
+            font-size: 15px;
+            line-height: 1.4;
+        }
+        .hrp-search > input::placeholder { color: var(--text_color_secondary); opacity: .75; }
+        .hrp-search > input:focus {
+            outline: none;
+            border-color: var(--hrp-accent);
+            box-shadow: 0 0 0 3px var(--hrp-accent-soft);
         }
 
-        .tag-select{
+        /* Tag filter keeps its Semantic dropdown menu; only the shell changes. */
+        .httpProxyListTools #tagFilterDropdown {
+            flex: 0 0 auto;
+            margin: 0 !important;
+            min-height: 38px;
+            border-radius: .45em;
+            font-size: .85em;
+        }
+
+        /* Details toggle: aria-pressed carries the state, not the label. */
+        .hrp-view-toggle {
+            flex: 0 0 auto;
+            display: inline-flex;
+            align-items: center;
+            gap: .4em;
+            min-height: 38px;
+            padding: .5em .8em;
+            border: 1px solid var(--divider_color);
+            border-radius: .45em;
+            background: var(--theme_bg_primary);
+            color: var(--text_color_secondary);
+            font-family: inherit;
+            font-size: .85em;
+            font-weight: 600;
             cursor: pointer;
         }
-
-        th.no-sort{
-            cursor: default !important;
+        .hrp-view-toggle > i.icon { margin: 0 !important; }
+        .hrp-view-toggle:hover { border-color: var(--hrp-accent); color: var(--hrp-accent); }
+        .hrp-view-toggle[aria-pressed="true"] {
+            background: var(--hrp-accent-soft);
+            border-color: var(--hrp-accent);
+            color: var(--hrp-accent);
         }
 
-        .tag-select:hover{
-            text-decoration: underline;
-            opacity: 0.8;
+        .hrp-count {
+            flex: 0 0 auto;
+            font-size: .78em;
+            color: var(--text_color_secondary);
+            padding: 0 .2em;
+            white-space: nowrap;
         }
 
-        .inlineEditActionBtn{
-            border: 0px solid transparent !important;
-            box-shadow: none !important;
-            background-color: transparent !important;
-        }
-
-        body.darkTheme .ui.basic.small.icon.circular.button.inlineEditActionBtn{
-            border: 0px solid transparent !important;
-        }
-
-        /* Detail view toggle - hide by default */
+        /* Detail columns start hidden; initDetailView() restores the saved state. */
         th.details-view,
         td.details-view {
             display: none;
         }
 
-        /* Table wrapper styling for detail view */
+        /* Tag chips are clickable filters in the list. */
+        #httpProxyListTable .tag-select {
+            cursor: pointer;
+        }
+        #httpProxyListTable .tag-select:hover {
+            text-decoration: underline;
+            opacity: .85;
+        }
+
+        /* ---- Rule list (desktop) ------------------------------------------ */
+        /* Enabled/disabled switch: green when on, neutral when off. */
+        #httpProxyList .ui.toggle.checkbox input:checked ~ label::before {
+            background-color: var(--hrp-ok) !important;
+        }
+        #httpProxyList .ui.toggle.checkbox > label::before {
+            background-color: var(--divider_color) !important;
+        }
+        #httpProxyList .ui.toggle.checkbox > label {
+            min-height: 1.15em;
+        }
+
         #httpProxyTableWrapper {
             width: 100%;
             overflow-x: auto;
         }
-
         #httpProxyTableWrapper.detail-view-enabled {
-            width: calc(100vw - 280px); /* Account for sidebar width */
+            width: calc(100vw - 280px);
             max-width: none;
         }
+        #httpProxyTableWrapper.detail-view-enabled table { min-width: 1200px; }
 
-        #httpProxyTableWrapper.detail-view-enabled table {
-            min-width: 1400px; /* Ensure table expands to accommodate all detail columns */
+        #httpProxyListTable.ui.table {
+            width: 100%;
+            margin: 0;
+            border: 1px solid var(--divider_color);
+            border-radius: .6em;
+            box-shadow: none;
+            background: var(--theme_bg_primary);
+            color: var(--text_color);
+            overflow: hidden;
+        }
+        #httpProxyListTable > thead > tr > th {
+            padding: .6em .8em !important;
+            border-bottom: 1px solid var(--divider_color) !important;
+            background: var(--theme_advance) !important;
+            color: var(--text_color_secondary) !important;
+            font-size: .72em !important;
+            font-weight: 700;
+            letter-spacing: .04em;
+            text-transform: uppercase;
+            vertical-align: middle !important;
+        }
+        #httpProxyListTable > tbody > tr > td {
+            padding: .7em .8em !important;
+            border-top: 1px solid var(--divider_color) !important;
+            border-left: none !important;
+            border-right: none !important;
+            vertical-align: middle !important;
+            background: transparent !important;
+            font-size: .88em;
+            line-height: 1.45;
+        }
+        #httpProxyListTable > tbody > tr:first-child > td { border-top: none !important; }
+        #httpProxyListTable > tbody > tr:hover > td { background: var(--theme_bg_active) !important; }
+
+        #httpProxyListTable .proxy-col-enable { width: 1%; white-space: nowrap; }
+        #httpProxyListTable .proxy-col-host { min-width: 200px; }
+        #httpProxyListTable .proxy-col-dest { min-width: 170px; }
+        #httpProxyListTable .proxy-col-vdir,
+        #httpProxyListTable .proxy-col-tags { min-width: 95px; }
+        #httpProxyListTable .proxy-col-actions { width: 1%; white-space: nowrap; }
+
+        /* Host cell: bold name, quiet metadata underneath. */
+        #httpProxyListTable td[datatype="inbound"] > a {
+            font-weight: 600;
+            font-size: 1.02em;
+            color: var(--text_color);
+            text-decoration: none;
+        }
+        #httpProxyListTable td[datatype="inbound"] > a:hover { color: var(--hrp-accent); }
+        #httpProxyListTable td[datatype="inbound"] > i.icon {
+            margin: 0 .1em 0 .25em !important;
+            font-size: .9em;
+        }
+        #httpProxyListTable .aliasDomains {
+            display: block;
+            margin-top: .15em;
+            font-size: .8em;
+            color: var(--text_color_secondary);
+        }
+        #httpProxyListTable .aliasDomains a { color: var(--text_color_secondary); }
+        #httpProxyListTable .accessRuleNameUnderHost {
+            display: block;
+            margin-top: .15em;
+            font-size: .78em;
+            color: var(--text_color_secondary);
+        }
+        #httpProxyListTable .accessRuleNameUnderHost:empty { display: none; }
+
+        /* Destination: monospace, one line per upstream. */
+        #httpProxyListTable .upstreamList {
+            font-family: var(--hrp-mono);
+            font-size: .92em;
+            word-break: break-all;
+        }
+        #httpProxyListTable .upstreamList a {
+            color: var(--text_color);
+            text-decoration: none;
+        }
+        #httpProxyListTable .upstreamList a:hover { color: var(--hrp-accent); }
+        #httpProxyListTable .upstreamList br:last-of-type { display: none; }
+
+        /* Virtual directories and tags stay compact. */
+        #httpProxyListTable td[datatype="vdir"] .ui.list .item {
+            margin: .1em 0;
+            font-size: .86em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 22em;
+        }
+        #httpProxyListTable td[datatype="vdir"] .ui.list .item > i.icon {
+            margin: 0 .2em 0 0 !important;
+        }
+        #httpProxyListTable .tags-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .2em;
+        }
+        #httpProxyListTable .tags-list .ui.label {
+            margin: 0 !important;
+            font-size: .72em !important;
+            padding: .25em .45em !important;
+            border-radius: .3em;
         }
 
-        /* Custom, non overlaying modal for proxy rule editing */
-        #httprpEditModal{
+        /* Dynamic-route binding shown where a static upstream would be. */
+        #httpProxyListTable .hrp-dyn-route {
+            display: inline-flex;
+            align-items: center;
+            gap: .3em;
+            padding: .15em .45em;
+            border-radius: .3em;
+            background: var(--hrp-accent-soft);
+            color: var(--hrp-accent);
+            font-family: inherit;
+            font-size: .86em;
+            font-weight: 600;
+        }
+        #httpProxyListTable .hrp-dyn-route > i.icon {
+            margin: 0 !important;
+            font-size: .95em;
+        }
+
+        .hrp-muted {
+            color: var(--text_color_secondary);
+            opacity: .5;
+            font-size: .9em;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        /* Row actions: two icon buttons with a legal hit area. */
+        #httpProxyListTable td[datatype="action"] {
+            display: table-cell;
+            white-space: nowrap;
+            text-align: right;
+        }
+        #httpProxyListTable .inlineEditActionBtn {
+            margin: 0 0 0 .2em !important;
+            vertical-align: middle;
+        }
+        #httpProxyListTable td[datatype="action"] .ui.button {
+            min-width: 34px;
+            min-height: 34px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: .4em !important;
+            border: 1px solid transparent !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            color: var(--text_color_secondary) !important;
+        }
+        #httpProxyListTable td[datatype="action"] .ui.button:hover {
+            background: var(--theme_bg_active) !important;
+            color: var(--hrp-accent) !important;
+        }
+        #httpProxyListTable td[datatype="action"] .ui.button.hrp-del:hover {
+            color: var(--hrp-danger) !important;
+        }
+        #httpProxyListTable td[datatype="action"] .ui.button > i.icon { margin: 0 !important; }
+
+        /* Empty / error row. */
+        #httpProxyListTable .hrp-empty-row > td {
+            padding: 3.2em 1.4em !important;
+            text-align: center;
+            color: var(--text_color_secondary);
+        }
+        #httpProxyListTable .hrp-empty-row i.big.icon {
+            display: block;
+            margin: 0 auto .5em !important;
+            opacity: .35;
+        }
+        #httpProxyListTable .hrp-empty-row .hrp-empty-title {
+            display: block;
+            margin-bottom: .3em;
+            font-weight: 600;
+            font-size: 1em;
+            color: var(--text_color);
+        }
+        #httpProxyListTable .hrp-empty-row p {
+            margin: 0 auto .9em;
+            max-width: 40ch;
+            font-size: .85em;
+            line-height: 1.5;
+        }
+
+        .httpProxyListFooter {
+            display: flex;
+            justify-content: flex-end;
+            margin: .8em 0 1.5em;
+        }
+
+        /* ---- Rule editor sheet -------------------------------------------- */
+        #httprpEditModalWrapper { display: none; }
+
+        /* Above the fixed menubar (z-index 10) and the message boxes (999). */
+        #httprpEditDarkenLayer {
+            position: fixed;
+            inset: 0;
+            background-color: rgba(0, 0, 0, .5);
+            z-index: 1000;
+            backdrop-filter: blur(3px);
+        }
+
+        #httprpEditModal {
             position: fixed;
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
-            width: 68vw;
-            height: 75vh;
+            width: min(94vw, 980px);
+            height: min(88vh, 860px);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
             background-color: var(--theme_bg_primary);
-            padding: 1.4em;
-            border-radius: .6em;
-            box-shadow: 0px 4px 8px rgba(0, 0, 0, 0.2), 0px 8px 16px rgba(0, 0, 0, 0.2);
-            z-index: 8;
-            max-width: 840px;
+            border: 1px solid var(--divider_color);
+            border-radius: .7em;
+            box-shadow: 0 18px 48px rgba(0, 0, 0, .28);
+            z-index: 1001;
         }
 
-        #httprpEditModal .rpconfig_content{
-            height: 100%;
+        /* Header never scrolls and never overlaps the content. */
+        .hrp-ed-head {
+            display: flex;
+            align-items: center;
+            gap: .8em;
+            padding: .85em 1.1em;
+            border-bottom: 1px solid var(--divider_color);
+            flex: 0 0 auto;
+        }
+        .hrp-ed-head-main { flex: 1 1 auto; min-width: 0; }
+        .hrp-ed-title {
+            font-size: 1.02em;
+            font-weight: 600;
+            line-height: 1.3;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .hrp-ed-sub {
+            margin-top: .1em;
+            font-size: .78em;
+            color: var(--text_color_secondary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        /* Close sits at the end of the header row, as part of the sheet's own
+           layout. No floating, no fixed positioning: it simply belongs here. */
+        .hrp-ed-close {
+            flex: 0 0 auto;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 34px;
+            height: 34px;
+            padding: 0;
+            border: 1px solid var(--divider_color);
+            border-radius: .45em;
+            background: transparent;
+            color: var(--text_color_secondary);
+            font-family: inherit;
+            font-size: .95em;
+            line-height: 1;
+            cursor: pointer;
+        }
+        .hrp-ed-close:hover {
+            background: var(--theme_bg_active);
+            color: var(--text_color);
+        }
+        .hrp-ed-close:focus-visible {
+            outline: 2px solid var(--hrp-accent);
+            outline-offset: 2px;
+        }
+        .hrp-ed-close > i.icon { margin: 0 !important; font-size: 1em; }
+
+        .hrp-ed-head-main { flex: 1 1 auto; min-width: 0; }
+
+        /* ---- Dynamic route destination panel --------------------------- */
+        .hrp-dyn-panel {
+            padding: .9em 1em;
+            border: 1px solid var(--divider_color);
+            border-radius: .55em;
+            background: var(--theme_advance);
+        }
+        .hrp-dyn-panel[hidden] { display: none; }
+        .hrp-dyn-head {
+            display: flex;
+            align-items: flex-start;
+            gap: .6em;
+        }
+        .hrp-dyn-head > i.icon {
+            margin: .05em 0 0 !important;
+            font-size: 1.3em;
+            color: var(--hrp-accent);
+        }
+        .hrp-dyn-title {
+            font-size: .92em;
+            font-weight: 600;
+            line-height: 1.35;
+            color: var(--text_color);
+        }
+        .hrp-dyn-rule {
+            margin-top: .15em;
+            font-family: var(--hrp-mono);
+            font-size: .82em;
+            line-height: 1.4;
+            color: var(--hrp-accent);
+            word-break: break-all;
+        }
+        .hrp-dyn-panel.is-unbound .hrp-dyn-rule { color: var(--hrp-danger); }
+        .hrp-dyn-panel.is-unbound .hrp-dyn-head > i.icon { color: var(--hrp-danger); }
+        .hrp-dyn-help {
+            margin: .7em 0 0;
+            font-size: .82em;
+            line-height: 1.55;
+            color: var(--text_color_secondary);
+        }
+        .hrp-dyn-help code {
+            font-family: var(--hrp-mono);
+            font-size: .95em;
+        }
+        .hrp-dyn-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .5em;
+            margin-top: .8em;
+        }
+        .hrp-static-upstreams[hidden] { display: none; }
+
+        .hrp-ed-head .hrp-btn--icon { flex: 0 0 auto; }
+
+        .hrp-ed-body {
+            flex: 1 1 auto;
+            display: flex;
+            min-height: 0;
+        }
+
+        /* Left navigation (desktop). */
+        #httprpEditModalSideMenu {
+            flex: 0 0 190px;
+            overflow-y: auto;
+            padding: .7em .55em;
+            border-right: 1px solid var(--divider_color);
+            background: var(--theme_advance);
+        }
+        #httprpEditModalSideMenu .ui.vertical.menu {
+            width: 100%;
+            margin: 0 !important;
+            border: none;
+            box-shadow: none;
+            background: transparent;
+        }
+        #httprpEditModalSideMenu .ui.vertical.menu > .item {
+            display: flex;
+            align-items: center;
+            gap: .55em;
+            margin: 0 0 .15em !important;
+            padding: .6em .7em !important;
+            border: 0 !important;
+            border-radius: .4em !important;
+            background: transparent !important;
+            color: var(--text_color_secondary) !important;
+            font-size: .85em;
+            font-weight: 500;
+            line-height: 1.3;
+        }
+        #httprpEditModalSideMenu .ui.vertical.menu > .item:hover {
+            background: var(--theme_bg_active) !important;
+            color: var(--text_color) !important;
+        }
+        #httprpEditModalSideMenu .ui.vertical.menu > .item.active {
+            background: var(--hrp-accent-soft) !important;
+            color: var(--hrp-accent) !important;
+            font-weight: 600;
+        }
+        #httprpEditModalSideMenu .ui.vertical.menu > .item > i.icon {
+            margin: 0 !important;
+            width: 1.1em;
+            text-align: center;
+            font-size: 1em;
+        }
+        .editorSideMenuText { white-space: nowrap; }
+
+        /* Only the content column scrolls. */
+        #httprpEditModalContentWindow {
+            flex: 1 1 auto;
+            min-width: 0;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+        .hrp-ed-content {
+            flex: 1 1 auto;
+            min-height: 0;
             overflow-y: auto;
             overflow-x: hidden;
-            padding-right: 0.5em;
+            padding: 1em 1.1em 1.4em;
         }
 
-        #httprpEditModal .editor_side_wrapper{
-            position: absolute;
-            top: 0;
-            right: 0;
-            height:100%;
-            width: 100%;
-            background-color: var(--theme_bg_primary);
+        /* Sections are toggled by the tab JS; only their inner card is reset. */
+        .rpconfig_content > .ui.segment {
+            margin: 0 !important;
+            padding: 0 !important;
+            border: none !important;
+            box-shadow: none !important;
+            background: transparent !important;
+        }
+        .rpconfig_content h3 {
+            margin: 0 0 .6em;
+            font-size: 1.05em;
+        }
+        .rpconfig_content h4 {
+            margin: 1.4em 0 .5em;
+            font-size: .8em;
+            font-weight: 700;
+            letter-spacing: .05em;
+            text-transform: uppercase;
+            color: var(--text_color_secondary);
+        }
+        .rpconfig_content .ui.segment > b {
+            display: block;
+            margin-top: 1.1em;
+            margin-bottom: .35em;
+            font-size: .8em;
+            font-weight: 700;
+            letter-spacing: .04em;
+            text-transform: uppercase;
+            color: var(--text_color_secondary);
+        }
+        .rpconfig_content .ui.divider {
+            margin: 1.1em 0 !important;
+            border-top: 1px solid var(--divider_color);
+            border-bottom: 0;
         }
 
-        #httprpEditModal .wrapper_frame{
-            width: 100%;
-            border: 1px solid var(--divider_color);
-            border-radius: 0.5em;
-            height: calc(99%);
+        /* Checkbox rows: consistent rhythm instead of scattered inline margins.
+           Do not touch display/position: Semantic needs its own box layout. */
+        .rpconfig_content .ui.checkbox {
+            margin: .55em 0 !important;
+            min-height: 1.4em;
         }
-
-        #httprpEditModal .editor_side_wrapper .wrapper_frame{
-            height: calc(100% - 30px);
-        }
-
-        #httprpEditModal .editor_back_button {
-            border: none;
-            background-color: transparent;
-            box-shadow: none;
+        .rpconfig_content .ui.checkbox > label {
+            font-size: .88em;
+            line-height: 1.45;
             color: var(--text_color);
-            font-size: 2.2em;
+        }
+        .rpconfig_content .ui.checkbox > label > small {
+            display: block;
+            margin-top: .1em;
+            font-size: .92em;
+            line-height: 1.45;
+            color: var(--text_color_secondary);
+            opacity: 1;
+        }
+        .rpconfig_content .ui.checkbox + br { display: none; }
+
+        .rpconfig_content input[type="text"],
+        .rpconfig_content input[type="number"],
+        .rpconfig_content select,
+        .rpconfig_content textarea {
+            font-size: 15px;
+        }
+
+        /* Side sheet: upstreams / alias / headers / access / tags editors. */
+        #httprpEditModal .editor_side_wrapper {
+            position: absolute;
+            inset: 0;
+            background-color: var(--theme_bg_primary);
+            display: flex;
+            flex-direction: column;
+            z-index: 3;
+        }
+        #httprpEditModal .editor_back_button {
+            display: inline-flex;
+            align-items: center;
+            gap: .4em;
+            align-self: flex-start;
+            margin: .5em .8em 0;
+            padding: .35em .6em;
+            border: 1px solid var(--divider_color);
+            border-radius: .45em;
+            background: var(--theme_bg_primary);
+            color: var(--text_color);
+            font-size: .82em;
+            font-weight: 600;
             cursor: pointer;
-            padding-top: 20px;
+        }
+        #httprpEditModal .editor_back_button > i.icon { margin: 0 !important; font-size: 1.1em; }
+        #httprpEditModal .editor_back_button:hover {
+            border-color: var(--hrp-accent);
+            color: var(--hrp-accent);
         }
 
-        #httprpEditModal .editor_back_button:hover{
-            opacity: 0.5;
+        #httprpEditModal .wrapper_frame {
+            flex: 1 1 auto;
+            width: calc(100% - 1.6em);
+            margin: .5em .8em .8em;
+            border: 1px solid var(--divider_color);
+            border-radius: .5em;
+            min-height: 0;
+        }
+        #httprpEditModal .rpconfig_content[rpcfg="alias"] > .wrapper_frame,
+        #httprpEditModal .rpconfig_content[rpcfg="headers"] > .wrapper_frame,
+        #httprpEditModal .rpconfig_content[rpcfg="accessrule"] > .wrapper_frame,
+        #httprpEditModal .rpconfig_content[rpcfg="tags"] > .wrapper_frame {
+            height: calc(100vh - 230px);
+            flex: 0 0 auto;
         }
 
-        @media screen and (max-width: 1024px) {
-            #httprpEditModal {
-                width: 85vw;
+        .rpconfig_content .listening_ports_list .ui.list .item {
+            padding: .2em 0;
+            font-size: .88em;
+        }
+        .rpconfig_content .Tls_resolve_list.ui.table { font-size: .85em; }
+
+        /* Two-column control rows inside the editor (buttons, cert actions). */
+        .rpconfig_content .hrp-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .5em;
+            margin-top: .8em;
+        }
+        .rpconfig_content .hrp-row .ui.button { margin: 0 !important; }
+
+        /* ---- Phone layout ------------------------------------------------- */
+        @media screen and (max-width: 767px) {
+            .hrp-head { flex-direction: column; gap: .7em; padding-bottom: .8em; }
+            .hrp-head h2 { font-size: 1.2em; }
+            .hrp-head p { font-size: .8em; }
+            .hrp-head-actions { width: 100%; }
+            .hrp-head-actions .hrp-btn { flex: 1 1 auto; }
+
+            /* One toolbar row: search grows, the other two collapse to icons. */
+            .httpProxyListTools { gap: .4em; margin-bottom: .7em; }
+            .hrp-search > input { font-size: 16px; }
+            .httpProxyListTools #tagFilterDropdown {
+                width: 40px;
+                min-width: 40px;
+                padding: 0 !important;
             }
-        }
+            .httpProxyListTools #tagFilterDropdown > .text,
+            .httpProxyListTools #tagFilterDropdown > i.dropdown.icon { display: none !important; }
+            .hrp-view-toggle {
+                width: 40px;
+                min-width: 40px;
+                padding: 0;
+                justify-content: center;
+            }
+            .hrp-view-toggle > span { display: none; }
+            .hrp-count { display: none; }
 
-        @media screen and (max-width: 768px) {
-            #httprpEditModal {
-                height: 80vh;
+            /* Table becomes a card list. */
+            #httpProxyTableWrapper,
+            #httpProxyTableWrapper.detail-view-enabled {
+                width: 100% !important;
+                overflow-x: visible !important;
+            }
+            /* The desktop min-width above must not survive into the card layout. */
+            #httpProxyTableWrapper.detail-view-enabled table { min-width: 0 !important; }
+            #httpProxyListTable.ui.table,
+            #httpProxyListTable.ui.table > tbody,
+            #httpProxyListTable.ui.table > thead { display: block !important; min-width: 0 !important; }
+            #httpProxyListTable.ui.table {
+                border: none !important;
                 border-radius: 0;
-                overflow-y: scroll;
-                overflow-x: hidden;
-                width: 100%;
+                background: transparent;
+                overflow: visible;
+            }
+            #httpProxyListTable.ui.table > thead { display: none !important; }
+
+            #httpProxyListTable.ui.table > tbody {
+                border: 1px solid var(--divider_color);
+                border-radius: .55em;
+                overflow: hidden;
+                background: var(--theme_bg_primary);
             }
 
-            /* Override the ui grid */
-            #httprpEditModalSideMenu{
-                width: 16% !important;
+            #httpProxyListTable.ui.table > tbody > tr {
+                display: grid !important;
+                grid-template-columns: auto minmax(0, 1fr) auto;
+                grid-template-areas:
+                    "enable host    actions"
+                    "dest   dest    dest"
+                    "vdir   vdir    vdir"
+                    "tags   tags    tags";
+                align-items: center;
+                gap: .25em .5em;
+                padding: .75em .8em;
+                border-top: 1px solid var(--divider_color) !important;
+            }
+            #httpProxyListTable.ui.table > tbody > tr:first-child { border-top: none !important; }
+            #httpProxyListTable.ui.table > tbody > tr:hover > td { background: transparent !important; }
+            #httpProxyListTable.ui.table > tbody > tr > td {
+                display: block !important;
+                padding: 0 !important;
+                border: none !important;
+                background: transparent !important;
+            }
+            #httpProxyListTable td.details-view { display: none !important; }
+
+            #httpProxyListTable td[datatype="enable"]  { grid-area: enable; }
+            #httpProxyListTable td[datatype="action"]  {
+                grid-area: actions;
+                justify-self: end;
+                text-align: right;
+            }
+            #httpProxyListTable td[datatype="inbound"] { grid-area: host; min-width: 0; }
+            #httpProxyListTable td[datatype="domain"]  { grid-area: dest; min-width: 0; }
+            #httpProxyListTable td[datatype="vdir"]    { grid-area: vdir; }
+            #httpProxyListTable td[datatype="tags"]    { grid-area: tags; }
+
+            #httpProxyListTable td[datatype="inbound"] > a {
+                display: inline;
+                font-size: .95em;
+                overflow-wrap: anywhere;
+            }
+            #httpProxyListTable .aliasDomains { font-size: .74em; }
+            #httpProxyListTable .accessRuleNameUnderHost { font-size: .74em; }
+
+            /* Inline labels keep each card to four short lines. */
+            #httpProxyListTable td[datatype="dest"]::before,
+            #httpProxyListTable td[datatype="vdir"]::before,
+            #httpProxyListTable td[datatype="tags"]::before {
+                font-size: .7em;
+                font-weight: 600;
+                text-transform: uppercase;
+                letter-spacing: .04em;
+                color: var(--text_color_secondary);
+                opacity: .7;
+            }
+            #httpProxyListTable td[datatype="dest"]::before { content: "to · "; }
+            #httpProxyListTable td[datatype="vdir"]::before { content: "vdir · "; }
+            #httpProxyListTable td[datatype="tags"]::before { content: "tags · "; }
+
+            #httpProxyListTable td[datatype="dest"] .upstreamList { display: inline; }
+            #httpProxyListTable td[datatype="dest"] .upstreamList br { display: none; }
+            #httpProxyListTable td[datatype="dest"] .upstreamList a + a::before {
+                content: " · ";
+                color: var(--text_color_secondary);
+            }
+            #httpProxyListTable td[datatype="vdir"] .ui.list,
+            #httpProxyListTable td[datatype="vdir"] .ui.list .item { display: inline; }
+            #httpProxyListTable td[datatype="vdir"] .ui.list .item {
+                max-width: none;
+                white-space: normal;
+            }
+            #httpProxyListTable .tags-list { display: inline-flex; vertical-align: middle; }
+
+            #httpProxyListTable td[datatype="action"] .ui.button { min-width: 36px; min-height: 36px; }
+
+            #httpProxyListTable .hrp-empty-row > td { padding: 2.4em 1.2em !important; }
+
+            /* The empty/error row is not a rule card: keep it as one block. */
+            #httpProxyListTable.ui.table > tbody > tr.hrp-empty-row {
+                display: block !important;
+                padding: 0;
+                border-top: none !important;
+            }
+            #httpProxyListTable.ui.table > tbody > tr.hrp-empty-row > td {
+                display: block !important;
+                text-align: center;
+            }
+            .httpProxyListFooter { justify-content: stretch; }
+            .httpProxyListFooter .hrp-btn { width: 100%; }
+
+            /* Editor becomes a full-screen sheet. */
+            #httprpEditModal {
+                top: 0;
+                left: 0;
+                transform: none;
+                width: 100vw;
+                height: 100vh;
+                height: 100dvh;
+                max-height: none;
+                border: none;
+                border-radius: 0;
+            }
+            .hrp-ed-head {
+                /* Respect the notch / status bar. */
+                padding: calc(.6em + env(safe-area-inset-top, 0px)) .7em .6em;
+                gap: .55em;
+            }
+            .hrp-ed-close {
+                /* Comfortable touch target on a phone. */
+                width: 40px;
+                height: 40px;
+            }
+            .hrp-ed-body { flex-direction: column; }
+
+            /* Navigation becomes a horizontal strip under the header. */
+            #httprpEditModalSideMenu {
+                flex: 0 0 auto;
+                padding: 0;
+                border-right: none;
+                border-bottom: 1px solid var(--divider_color);
+                overflow-x: auto;
+                overflow-y: hidden;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: none;
+            }
+            #httprpEditModalSideMenu::-webkit-scrollbar { display: none; }
+            #httprpEditModalSideMenu .ui.vertical.menu {
+                display: flex !important;
+                flex-direction: row !important;
+                flex-wrap: nowrap !important;
+                padding: 0 .4em;
+            }
+            #httprpEditModalSideMenu .ui.vertical.menu > .item {
+                flex: 0 0 auto;
+                margin: 0 !important;
+                padding: .85em .7em !important;
+                border-radius: 0 !important;
+                border-bottom: 2px solid transparent !important;
+                white-space: nowrap;
+                font-size: .82em;
+            }
+            #httprpEditModalSideMenu .ui.vertical.menu > .item.active {
+                background: transparent !important;
+                border-bottom-color: var(--hrp-accent) !important;
             }
 
-            #httprpEditModalContentWindow{
-                height: 100% !important;
-                width: 84% !important;
+            .hrp-ed-content {
+                padding: .9em .85em calc(1.2em + env(safe-area-inset-bottom, 0px));
             }
 
-            #httprpEditModal{
-                padding-left: 0;
-                padding-right: 0;
+            .rpconfig_content input[type="text"],
+            .rpconfig_content input[type="number"],
+            .rpconfig_content select,
+            .rpconfig_content textarea { font-size: 16px; }
+
+            #httprpEditModal .wrapper_frame {
+                width: calc(100% - 1.2em);
+                margin: .4em .6em calc(.6em + env(safe-area-inset-bottom, 0px));
+            }
+            #httprpEditModal .rpconfig_content[rpcfg="alias"] > .wrapper_frame,
+            #httprpEditModal .rpconfig_content[rpcfg="headers"] > .wrapper_frame,
+            #httprpEditModal .rpconfig_content[rpcfg="accessrule"] > .wrapper_frame,
+            #httprpEditModal .rpconfig_content[rpcfg="tags"] > .wrapper_frame {
+                height: calc(100dvh - 200px);
             }
 
-            .editorSideMenuText{
-                display:none;
-            }
-
-            .hrpedit_menu_item{
-                height: 2.4em;
-            }
-            
-            .httpProxyEditClosePC{
-                display:none !important;
-            }
-            .httpProxyEditCloseMobile{
-                display:block !important;
-                position: absolute;
-                left: 1.25em !important;
-                bottom: 1em;
-            }
+            .rpconfig_content .Tls_resolve_list.ui.table { display: block; overflow-x: auto; }
         }
 
-        @media screen and (min-width: 769px) {
-            .httpProxyEditClosePC{
-                display:block !important;
-            }
-            .httpProxyEditCloseMobile{
-                display:none !important;
-            }
-        }
-
-        #httprpEditDarkenLayer {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-color: rgba(0, 0, 0, 0.5);
-            z-index: 7;
-            backdrop-filter: blur(3px);
-        }
-
-        #httprpEditModalWrapper {
-            display: none; /* Hidden by default */
+        @media (prefers-reduced-motion: reduce) {
+            .hrpp *,
+            #httprpEditModalWrapper * { transition-duration: .01ms !important; }
         }
     </style>
-    <div class="httpProxyListTools" style="margin-bottom: 1em;">
-        <div id="tagFilterDropdown" class="ui floating basic dropdown labeled icon button" style="min-width: 150px;">
+    <div class="httpProxyListTools">
+        <div id="tagFilterDropdown" class="ui floating basic dropdown labeled icon button" style="min-width: 150px;" title="Filter by tag">
             <i class="filter icon"></i>
             <span class="text">Filter by tags</span>
             <div class="menu">
@@ -201,56 +984,68 @@
               </div>
               <div class="divider"></div>
                 <div class="scrolling menu tagList">
-                    <!--
-                    Example: 
-                    <div class="item">
-                        <div class="ui red empty circular label"></div>
-                        Important
-                    </div>
-                    -->
-                    <!-- Add more tag options dynamically -->
                 </div>
             </div>
         </div>
-        <div class="ui small input"  style="width: 300px; height: 38px;">
-            <!-- Prevent the browser from filling the saved Zoraxy login account into the  input searchInput below -->
-            <input type="password"  autocomplete="off" hidden/>
-            <input type="text" id="searchInput"  placeholder="Quick Search" onkeydown="handleSearchInput(event);" onchange="handleSearchInput(event);" onblur="handleSearchInput(event);">
+
+        <div class="hrp-search">
+            <i class="search icon"></i>
+            <!-- Decoy field: stops the browser from autofilling the admin login. -->
+            <input type="password" autocomplete="off" hidden>
+            <input type="text" id="searchInput" placeholder="Search hosts, upstreams, tags"
+                   autocomplete="off" autocapitalize="off" spellcheck="false"
+                   oninput="handleSearchInput(event);" onkeydown="handleSearchInput(event);">
         </div>
-        <button class="ui basic button" id="detailViewToggle" onclick="toggleDetailViewButton();" style="float: right;">
-            Basics View
+
+        <button class="hrp-view-toggle" id="detailViewToggle" type="button"
+                aria-pressed="false" title="Toggle extra columns"
+                onclick="toggleDetailViewButton();">
+            <i class="columns icon"></i><span>Details</span>
         </button>
+        <span class="hrp-count" id="hrpCount"></span>
     </div>
-    
-    <div id="httpProxyTableWrapper" style="width: 100%; overflow-x: auto; margin-bottom: 1em; min-height: 300px;">
-        <table class="ui unstackable sortable compact celled definition table">
+
+    <div id="httpProxyTableWrapper">
+        <table id="httpProxyListTable" class="ui sortable compact celled definition table">
             <thead>
                 <tr>
-                    <th></th>
-                    <th>Host</th>
-                    <th class="details-view">Alt. Listening Addr</th>
-                    <th>Destination</th>
-                    <th class="details-view">Authentication</th>
-                    <th>Virtual Directory</th>
-                    <th class="no-sort">Tags</th>
-                    <th class="no-sort" style="width:100px; cursor: default !important;"></th>
+                    <th class="proxy-col-enable"></th>
+                    <th class="proxy-col-host">Host</th>
+                    <th class="details-view proxy-col-ports">Alt. Listening Addr</th>
+                    <th class="proxy-col-dest">Destination</th>
+                    <th class="details-view proxy-col-auth">Authentication</th>
+                    <th class="proxy-col-vdir">Virtual Directory</th>
+                    <th class="proxy-col-tags no-sort">Tags</th>
+                    <th class="proxy-col-actions no-sort"></th>
                 </tr>
             </thead>
             <tbody id="httpProxyList">
-            
             </tbody>
         </table>
     </div>
 
-    <button class="ui icon right floated basic button" onclick="listProxyEndpoints();"><i class="green refresh icon"></i> Refresh</button>
-    <br><br>
+    <div class="httpProxyListFooter">
+        <button class="hrp-btn" type="button" onclick="listProxyEndpoints(false);">
+            <i class="redo icon"></i>Refresh
+        </button>
+    </div>
 </div>
 
 <!-- Modal for editing a HTTP Proxy Rule -->
 <div id="httprpEditModalWrapper">
     <div id="httprpEditModal" editing-host="">
-        <div class="ui grid" style="height:100%;">
-            <div id="httprpEditModalSideMenu" class="four wide column">
+        <div class="hrp-ed-head">
+            <div class="hrp-ed-head-main">
+                <div class="hrp-ed-title" id="hrpEdTitle">Proxy rule</div>
+                <div class="hrp-ed-sub" id="hrpEdSub"></div>
+            </div>
+            <button class="hrp-ed-close" type="button" title="Close editor (Esc)"
+                    aria-label="Close editor" onclick="closeHttpRuleEditor();">
+                <i class="times icon"></i>
+            </button>
+        </div>
+        <div class="hrp-ed-body">
+            <div id="httprpEditModalSideMenu">
                 <div class="ui secondary fluid vertical menu">
                     <a class="active item hrpedit_menu_item" cfgpage="downstream">
                         <i class="home icon"></i> <span class="editorSideMenuText">Host</span>
@@ -284,11 +1079,9 @@
                     </a>
                 </div>
 
-                <button class="ui basic fluid button httpProxyEditClosePC" onclick="closeHttpRuleEditor();">Close</button>
-                <button class="ui basic icon circular button httpProxyEditCloseMobile"  onclick="closeHttpRuleEditor();"><i class="ui times icon"></i></button>
             </div>
-            <div id="httprpEditModalContentWindow" class="twelve wide column" style="height: 100%">
-                <div style="height:100%;">
+            <div id="httprpEditModalContentWindow">
+                <div class="hrp-ed-content">
                     <!-- Host -->
                     <div class="rpconfig_content" rpcfg="downstream">
                         <div class="ui segment">
@@ -298,7 +1091,7 @@
                                 </button>
                                 <span class="downstream_primary_hostname"></span>
                             </h3>
-                            <div class="ui action small fluid input downstream_primary_hostname_edit_input" style="margin-bottom: 0.4em;">
+                            <div class="ui action small fluid input downstream_primary_hostname_edit_input" >
                                 <input type="text" placeholder="new.example.com">
                                 <button class="ui green basic icon button saveDownstreamHostnameBtn">
                                     <i class="ui save icon"></i>
@@ -312,26 +1105,26 @@
                             </div>
                             <div class="ui divider"></div>
                             <div class="downstream_action_list">
-                                <div class="ui checkbox" style="margin-top: 0.4em;">
+                                <div class="ui checkbox">
                                     <input type="checkbox" class="BypassGlobalTLS">
                                     <label>Allow plain HTTP access<br>
                                         <small>Allow inbound connections without TLS/SSL</small></label>
                                 </div>
                                 <br>
-                                <div class="ui basic segment hostAdvancedSettingsWrapper" style="margin: 0.4em 0 0 0; padding: 0;">
+                                <div class="ui basic segment hostAdvancedSettingsWrapper" >
                                     <div class="ui hostDownstreamAdvancedSettings accordion">
                                         <div class="title" style="color: inherit; padding: 0.4em 0;">
                                             <i class="dropdown icon"></i>
                                             Advanced Settings
                                         </div>
                                         <div class="content">
-                                            <div class="ui checkbox" style="margin-top: 0.4em;">
+                                            <div class="ui checkbox">
                                                 <input type="checkbox" class="EnableConnectSupport">
                                                 <label>Enable HTTP CONNECT tunneling<br>
                                                     <small>Allow CONNECT method only to this route's configured upstream. Leave disabled unless you specifically need forward-proxy tunneling.</small></label>
                                             </div>
                                             <br>
-                                            <div class="ui checkbox" style="margin-top: 0.4em;">
+                                            <div class="ui checkbox">
                                                 <input type="checkbox" class="EnableUpgradeForwarding">
                                                 <label>Enable protocol upgrade forwarding<br>
                                                     <small>Forward non-WebSocket Upgrade requests (e.g. Tailscale / Headscale TS2021) to the upstream as a raw tunnel. WebSocket is handled separately in the WebSocket tab.</small></label>
@@ -340,13 +1133,13 @@
                                     </div>
                                 </div>
                                 <div class="ui divider"></div>
-                                <div class="ui checkbox" style="margin-top: 0.4em;">
+                                <div class="ui checkbox">
                                     <input type="checkbox" class="DisableLogging">
                                     <label>Disable Requests Logging<br>
                                         <small>Disable logging for all incoming requests for this hostname</small></label>
                                 </div>
                                 <br>
-                                <div class="ui checkbox" style="margin-top: 0.4em;">
+                                <div class="ui checkbox">
                                     <input type="checkbox" class="DisableStatisticCollection">
                                     <label>Disable Statistic Collection<br>
                                         <small>Disable collecting statistics for this hostname but keep request logging</small></label>
@@ -355,11 +1148,11 @@
                             </div>
                             <div class="ui divider"></div>
                             <b>Alternative Listening Ports</b>
-                            <p style="margin-top: 0.4em;"><small>Define additional ports this proxy rule should listen on (e.g., :8080, 192.168.1.1:8080)</small></p>
-                            <div class="listening_ports_list" style="margin-top:0.4em;">
+                            <p><small>Define additional ports this proxy rule should listen on (e.g., :8080, 192.168.1.1:8080)</small></p>
+                            <div class="listening_ports_list">
                                 <!-- Listening ports will be populated here -->
                             </div>
-                            <div class="ui action small fluid input" style="margin-top: 0.4em;">
+                            <div class="ui action small fluid input">
                                 <input type="text" class="new_listening_port_input" placeholder=":8080 or 192.168.1.1:8080">
                                 <button class="ui green basic icon button addListeningPortBtn">
                                     <i class="ui plus icon"></i>
@@ -371,25 +1164,47 @@
                     <!-- Destinations -->
                     <div class="rpconfig_content" rpcfg="upstream">
                         <div class="ui segment">
-                            <b>Enabled Upstreams</b>
-                            <div class="upstream_list" style="margin-top: 0.4em;">
-
+                            <div class="hrp-dyn-panel" id="hrpDynPanel" hidden>
+                                <div class="hrp-dyn-head">
+                                    <i class="random icon"></i>
+                                    <div>
+                                        <div class="hrp-dyn-title">Upstream is resolved by a Lua script</div>
+                                        <div class="hrp-dyn-rule" id="hrpDynRule">—</div>
+                                    </div>
+                                </div>
+                                <p class="hrp-dyn-help">
+                                    This host has no static upstream list. On every request the bound script receives the
+                                    Host and returns the <code>ip:port</code> to forward to. Access control, rate limit,
+                                    auth, logging and statistics still run on this Proxy Host.
+                                </p>
+                                <div class="hrp-dyn-actions">
+                                    <button class="hrp-btn" type="button" onclick="openTabById('dynroute');">
+                                        <i class="code icon"></i>Open script in Dynamic Routing
+                                    </button>
+                                </div>
                             </div>
-                            <button class="ui basic compact button editUpstreamButton" style="margin-left: 0.4em; margin-top: 1em;"><i class="grey server icon"></i> Edit Upstreams</button>
+
+                            <div class="hrp-static-upstreams" id="hrpStaticUpstreams">
+                                <b>Enabled Upstreams</b>
+                                <div class="upstream_list">
+
+                                </div>
+                                <button class="ui basic compact button editUpstreamButton"><i class="grey server icon"></i> Edit Upstreams</button>
+                            </div>
                             <div class="ui divider"></div>
-                            <div class="ui checkbox" style="margin-top: 0.4em;">
+                            <div class="ui checkbox">
                                 <input type="checkbox" class="EnableUptimeMonitor">
                                 <label>Monitor Uptime<br>
                                     <small>Enable active uptime monitor and auto disable upstreams that are offline</small></label>
                             </div>
                             <br>
-                            <b>Health-check URI <span style="opacity:0.6; font-weight:normal;">(optional)</span></b>
-                            <div class="ui small fluid input" style="margin-top: 0.4em;">
+                            <b>Health-check URI <span>(optional)</span></b>
+                            <div class="ui small fluid input">
                                 <input type="text" class="UptimeMonitorURI" placeholder="/" autocomplete="off">
                             </div>
-                            <small style="opacity:0.7;">Path appended to the upstream URL when the uptime monitor performs its check (e.g. <code>/identity</code> for Plex, <code>/healthz</code>). Leave empty to use <code>/</code>.</small>
+                            <small>Path appended to the upstream URL when the uptime monitor performs its check (e.g. <code>/identity</code> for Plex, <code>/healthz</code>). Leave empty to use <code>/</code>.</small>
                             <br>
-                            <div class="ui checkbox" style="margin-top: 0.4em;">
+                            <div class="ui checkbox">
                                 <input type="checkbox" class="UseStickySession">
                                 <label>Use Sticky Session<br>
                                     <small>Enable stick session on load balancing</small></label>
@@ -397,14 +1212,14 @@
                             
                             <!-- Compatibility Settings -->
                             <div class="ui divider"></div>
-                            <h4 style="margin-top: 0px;">Compatibility</h4>
-                            <div class="ui checkbox" style="margin-top: 0.4em;">
+                            <h4>Compatibility</h4>
+                            <div class="ui checkbox">
                                 <input type="checkbox" class="DisableChunkedTransferEncoding">
                                 <label>Disable Chunked Transfer Encoding<br>
                                     <small>Enable this option if your upstream uses a legacy HTTP server implementation (e.g. Proxmox / opencloud)</small></label>
                             </div>
                             <br>
-                            <div class="ui checkbox" style="margin-top: 0.4em;">
+                            <div class="ui checkbox">
                                 <input type="checkbox" class="ForceHTTP11">
                                 <label>Force HTTP/1.1<br>
                                     <small>Force the proxy to use HTTP/1.1 for upstream connections, disabling HTTP/2</small></label>
@@ -418,20 +1233,20 @@
                             <div class="ui visible message">
                                 <p><i class="exchange icon"></i> WebSocket connections are detected and forwarded automatically in Zoraxy, but you can optionally disable it.</p>
                             </div>
-                            <div class="ui checkbox" style="margin-top: 0.4em;">
+                            <div class="ui checkbox">
                                 <input type="checkbox" class="EnableWebSocket" checked>
                                 <label>Enable WebSocket<br>
                                     <small>Allow WebSocket upgrade requests to be proxied to this endpoint</small></label>
                             </div>
                             <br><br>
                             <b>Connection Timeout</b>
-                            <div class="ui small right labeled fluid input" style="margin-top: 0.8em;">
+                            <div class="ui small right labeled fluid input">
                                 <input type="number" class="WebsocketTimeout" value="0" min="0">
                                 <label class="ui basic label">seconds</label>
                             </div>
-                            <small style="opacity:0.7;">WebSocket connection timeout in seconds. Set to 0 to use the default (300 seconds).</small>
+                            <small>WebSocket connection timeout in seconds. Set to 0 to use the default (300 seconds).</small>
                             <br><br>
-                            <div class="ui checkbox" style="margin-top: 0.4em;">
+                            <div class="ui checkbox">
                                 <input type="checkbox" class="EnableTimeoutRefreshOnActivity">
                                 <label>Refresh timeout on activity<br>
                                     <small>Reset the WebSocket deadline each time a message is received (idle timeout instead of max lifetime)</small></label>
@@ -442,11 +1257,11 @@
                     <div class="rpconfig_content" rpcfg="vdirs">
                         <div class="ui segment">
                             <b>List of Virtual Directories</b>
-                            <div class="vdir_list" style="margin-top:0.4em;">
+                            <div class="vdir_list">
 
                             </div>
                             <div class="ui divider"></div>
-                            <button class="ui basic tiny button editVdirBtn" style="margin-left: 0.4em; margin-top: 0.4em;">
+                            <button class="ui basic tiny button editVdirBtn">
                                 <i class="ui yellow folder icon"></i> Edit Virtual Directories
                             </button>
                         </div>
@@ -476,19 +1291,19 @@
                                     <!-- Rows will be dynamically populated -->
                                 </tbody>
                             </table>
-                            <div class="ui checkbox" style="margin-top: 0.4em;">
+                            <div class="ui checkbox">
                                 <input type="checkbox" class="Tls_EnableSNI">
                                 <label>Enable SNI<br>
                                     <small>Resolve Server Name Indication (SNI) and automatically select a certificate</small>
                                 </label>
                             </div>
-                            <div class="ui checkbox" style="margin-top: 0.4em;">
+                            <div class="ui checkbox">
                                 <input type="checkbox" class="Tls_EnableLegacyCertificateMatching">
                                 <label>Enable Legacy Certificate Matching<br>
                                     <small>Use filename for hostname matching, faster but less accurate</small>
                                 </label>
                             </div>
-                            <div class="ui disabled checkbox" style="margin-top: 0.4em;">
+                            <div class="ui disabled checkbox">
                                 <input type="checkbox" class="Tls_EnableAutoHTTPS">
                                 <label>Enable Auto HTTPS (WIP)<br>
                                     <small>Automatically request a certificate for the domain</small>
@@ -497,8 +1312,8 @@
                             
                             <br>
                             <div class="ui divider"></div>
-                            <button class="ui basic small button getCertificateBtn" style="margin-left: 0.4em; margin-top: 0.4em;"><i class="green lock icon"></i> Get Certificate</button>
-                            <button class="ui basic small button getSelfSignCertBtn" style="margin-left: 0.4em; margin-top: 0.4em;"><i class="yellow lock icon"></i> Generate Self-Signed Certificate</button>
+                            <button class="ui basic small button getCertificateBtn"><i class="green lock icon"></i> Get Certificate</button>
+                            <button class="ui basic small button getSelfSignCertBtn"><i class="yellow lock icon"></i> Generate Self-Signed Certificate</button>
                         </div>
                     </div>
                     <!-- Custom Headers -->
@@ -551,20 +1366,20 @@
                                 </div>
                             </div>
                             <br>
-                            <button class="ui basic compact small button editBasicAuthCredentialsBtn" style="margin-left: 0.4em; margin-top: 0.4em;"><i class="ui blue user circle icon"></i> Basic Auth Credentials</button>
-                            <button class="ui basic compact small button editZorxAuthExceptionsBtn" style="margin-left: 0.4em; margin-top: 0.4em;"><i class="ui purple shield alternate icon"></i> ZorxAuth Exceptions</button>
+                            <button class="ui basic compact small button editBasicAuthCredentialsBtn"><i class="ui blue user circle icon"></i> Basic Auth Credentials</button>
+                            <button class="ui basic compact small button editZorxAuthExceptionsBtn"><i class="ui purple shield alternate icon"></i> ZorxAuth Exceptions</button>
                             <div class="ui divider"></div>
                             <!-- Block Common Exploits -->
                             <label><b>Exploits Prevention</b></label>
                             <br>
-                            <div class="ui checkbox" style="margin-top: 0.4em;">
+                            <div class="ui checkbox">
                                 <input type="checkbox" class="BlockCommonExploits">
                                 <label>Block Common Exploits<br>
                                     <small>Detect and block common exploit payloads (SQLi, XSS, path traversal, etc.)</small>
                                 </label>
                             </div>
                             <br>
-                            <div class="ui checkbox" style="margin-top: 0.4em;">
+                            <div class="ui checkbox">
                                 <input type="checkbox" class="BlockAICrawlers">
                                 <label>Block AI and Crawlers (Experimental)<br>
                                     <small>Block known crawlers and large-scale automated agents</small>
@@ -572,7 +1387,7 @@
                             </div>
                             <br>
                             <label>Mitigation Action</label>
-                            <div class="ui fluid selection dropdown mitigationActionDropdown" style="margin-top: 0.4em;">
+                            <div class="ui fluid selection dropdown mitigationActionDropdown">
                                 <input type="hidden" value="0" name="mitigationAction">
                                 <i class="dropdown icon"></i>
                                 <div class="default text">Choose action when exploit / crawler detected</div>
@@ -583,15 +1398,15 @@
                                     <div class="item" data-value="3">Drop Connection</div>
                                 </div>
                             </div>
-                             <small style="opacity:0.7;">Select how the system should respond when malicious or automated traffic is detected.</small>
+                             <small>Select how the system should respond when malicious or automated traffic is detected.</small>
                             <div class="ui divider"></div>
                             <!-- Rate Limits-->
-                            <div class="ui checkbox" style="margin-top: 0.4em;">
+                            <div class="ui checkbox">
                                 <input type="checkbox" class="RequireRateLimit">
                                 <label>Require Rate Limit<br>
                                 <small>Check this to enable rate limit on this inbound hostname</small></label>
                             </div><br>
-                            <div class="ui small right labeled fluid input" style="margin-top: 0.4em;">
+                            <div class="ui small right labeled fluid input">
                                 <input type="number" class="RateLimit" value="0" min="1" >
                                 <label class="ui basic label">
                                     req / sec / IP
@@ -599,14 +1414,14 @@
                             </div>
                             <div class="ui divider"></div>
                             <!-- CAPTCHA Gating -->
-                            <div class="ui checkbox" style="margin-top: 0.4em;">
+                            <div class="ui checkbox">
                                 <input type="checkbox" class="RequireCaptcha">
                                 <label>Require CAPTCHA Challenge<br>
                                 <small>Gate access to this endpoint with CAPTCHA verification</small></label>
                             </div>
-                            <div class="captchaSettings" style="margin-top: 1em; padding-left: 1.5em;">
+                            <div class="captchaSettings">
                                 <label>CAPTCHA Provider</label>
-                                <div class="ui fluid selection dropdown captchaProviderDropdown" style="margin-bottom: 0.8em;">
+                                <div class="ui fluid selection dropdown captchaProviderDropdown" >
                                     <input type="hidden" value="0" name="captchaProvider">
                                     <i class="dropdown icon"></i>
                                     <div class="default text">Select CAPTCHA Provider</div>
@@ -615,26 +1430,26 @@
                                         <div class="item" data-value="1"><i class="google icon"></i> Google reCAPTCHA</div>
                                     </div>
                                 </div>
-                                <div class="ui small fluid input" style="margin-bottom: 0.8em;">
+                                <div class="ui small fluid input" >
                                     <input type="text" class="CaptchaSiteKey" placeholder="Site Key / Public Key">
                                 </div>
-                                <div class="ui small fluid input" style="margin-bottom: 0.8em;">
+                                <div class="ui small fluid input" >
                                     <input type="password" class="CaptchaSecretKey" placeholder="Secret Key / Private Key">
                                 </div>
-                                <div class="ui small right labeled fluid input" style="margin-bottom: 0.8em;">
+                                <div class="ui small right labeled fluid input" >
                                     <input type="number" class="CaptchaSessionDuration" value="3600" min="60" max="86400">
                                     <label class="ui basic label">seconds</label>
                                 </div>
-                                <small style="opacity:0.7;">Session duration: how long users can access after solving CAPTCHA</small>
-                                <div style="margin-top: 0.8em;">
+                                <small>Session duration: how long users can access after solving CAPTCHA</small>
+                                <div>
                                     <label>Protected Path Prefixes (Optional)</label>
                                     <textarea class="CaptchaPathPrefixes" rows="3" placeholder="/form&#10;/api" style="width: 100%; resize: vertical;"></textarea>
-                                    <small style="opacity:0.7;">Leave empty to protect all paths on this endpoint. One prefix per line, comma or semicolon is also supported.</small>
+                                    <small>Leave empty to protect all paths on this endpoint. One prefix per line, comma or semicolon is also supported.</small>
                                 </div>
                                 <!-- Google reCAPTCHA specific settings -->
                                 <div class="googleRecaptchaSettings" style="margin-top: 0.8em; display: none;">
                                     <label>reCAPTCHA Version</label>
-                                    <div class="ui fluid selection dropdown recaptchaVersionDropdown" style="margin-bottom: 0.8em;">
+                                    <div class="ui fluid selection dropdown recaptchaVersionDropdown" >
                                         <input type="hidden" value="v2" name="recaptchaVersion">
                                         <i class="dropdown icon"></i>
                                         <div class="default text">Select Version</div>
@@ -646,11 +1461,11 @@
                                     <!-- v3 Score slider -->
                                     <div class="recaptchaV3Settings" style="display: none;">
                                         <label>Minimum Score (0.0 - 1.0)</label>
-                                        <div class="ui small right labeled fluid input" style="margin-bottom: 0.8em;">
+                                        <div class="ui small right labeled fluid input" >
                                             <input type="number" class="RecaptchaScore" value="0.5" min="0" max="1" step="0.1">
                                             <label class="ui basic label">score</label>
                                         </div>
-                                        <small style="opacity:0.7;">Higher score = stricter verification (0.5 recommended)</small>
+                                        <small>Higher score = stricter verification (0.5 recommended)</small>
                                     </div>
                                 </div>
                             </div>
@@ -662,12 +1477,13 @@
 
                         </iframe>
                     </div>
-                </div>
-                <!-- Editor Side Wrapper -->
+                </div><!-- /.hrp-ed-content -->
+
+                <!-- Side sheet used by the upstream / alias / header / access / tag editors -->
                 <div class="editor_side_wrapper" style="display:none;">
-                    <a class="editor_back_button">
-                        <i class="chevron circle left icon" style="margin-top: 22px;"></i>
-                    </a>
+                    <button class="editor_back_button" type="button">
+                        <i class="chevron left icon"></i>Back
+                    </button>
                     <iframe src="snippet/placeholder.html" class="wrapper_frame">
 
                     </iframe>
@@ -681,17 +1497,39 @@
 
 <script>
     var httpProxyList = []; //Proxy list of the current node
+    var dynRouteRulesCache = []; //Dynamic routing rule id -> name, for the list
+
+    // Escape text that is interpolated into HTML strings.
+    function escHtml(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
 
     $('#httprpEditModal .tabular.menu .item').tab();
     $('.hostDownstreamAdvancedSettings.accordion').accordion();
 
     /* Renderers */
     function renderUpstreamList(subd){
+        // A dynamic-route host has no static origin: the Lua script decides per
+        // request, so show the binding instead of an "invalid config" warning.
+        if (subd.dynamicRoute){
+            let ruleName = "";
+            for (let i = 0; i < dynRouteRulesCache.length; i++){
+                if (dynRouteRulesCache[i].id === subd.dynamicRouteRuleId){
+                    ruleName = dynRouteRulesCache[i].name;
+                    break;
+                }
+            }
+            let label = ruleName || subd.dynamicRouteRuleId || "unbound";
+            return `<span class="hrp-dyn-route" title="Upstream is resolved per request by a Lua script">` +
+                   `<i class="random icon"></i>${label}</span><br>`;
+        }
+
         //Build the upstream list
         let upstreams = "";
         if (subd.ActiveOrigins.length == 0){
-            //Invalid config
-            upstreams = `<i class="ui yellow exclamation triangle icon"></i> No Active Upstream Origin<br>`;
+            upstreams = `<span class="hrp-muted">—</span><br>`;
         }else{
             subd.ActiveOrigins.forEach(upstream => {
                 //console.log(upstream);
@@ -719,7 +1557,7 @@
         });
         vdList += `</div>`
         if (subd.VirtualDirectories.length == 0){
-            vdList = `<small style="opacity: 0.3; pointer-events: none; user-select: none;">No Virtual Directory</small>`;
+            vdList = `<span class="hrp-muted">—</span>`;
         }
 
         return vdList;
@@ -730,8 +1568,7 @@
         if (subd.Tags.length > 0){
             tagList = subd.Tags.map(tag => `<span class="ui tiny label tag-select" style="background-color: ${getTagColorByName(tag)}; color: ${getTagTextColor(tag)}">${tag}</span>`).join("");
         }else{
-            tagList = "<small style='opacity: 0.3; pointer-events: none; user-select: none;'>No Tags</small>";
-            tagListEmpty = true;
+            tagList = `<span class="hrp-muted">—</span>`;
         }
         return tagList;
     }
@@ -747,7 +1584,7 @@
             });
             portsList = ports.join("<br>");
         } else {
-            portsList = `<small style="opacity: 0.3; pointer-events: none; user-select: none;">None</small>`;
+            portsList = `<span class="hrp-muted">—</span>`;
         }
         
         return portsList;
@@ -762,16 +1599,54 @@
     /* List all proxy endpoints */
     function listProxyEndpoints(preserveFilters = true){
         let selectedTag = preserveFilters ? ($("#tagFilterDropdown").dropdown('get value') || "") : "";
+        $.get("/api/dynroute/rules", function(rulesData){
+            dynRouteRulesCache = (rulesData && rulesData.rules) ? rulesData.rules : [];
+        }).fail(function(){ dynRouteRulesCache = []; }).always(function(){
+            renderProxyListFromData(selectedTag);
+        });
+    }
+
+    function renderProxyListFromData(selectedTag){
         $.get("/api/proxy/list?type=host", function(data){
             $("#httpProxyList").html(``);
-            if (data.error !== undefined){
-                    $("#httpProxyList").append(`<tr>
-                    <td data-label="" colspan="9"><i class="remove icon"></i> ${data.error}</td>
+
+            // The API normally returns an array, but returns an object when the
+            // session is missing/expired (e.g. {"NodeUUID":"Unauthorized"}) or on
+            // error. Assuming an array there threw "data.forEach is not a function"
+            // and left the list half rendered with no way to recover.
+            if (!Array.isArray(data)) {
+                let reason = "The server returned an unexpected response.";
+                if (data && typeof data === "object") {
+                    if (data.error) reason = data.error;
+                    else if (data.NodeUUID && String(data.NodeUUID).toLowerCase() === "unauthorized")
+                        reason = "Your session is not authorized. Reload the page and log in again.";
+                }
+                $("#httpProxyList").append(`<tr class="hrp-empty-row">
+                    <td data-label="" colspan="8">
+                        <i class="big exclamation triangle icon"></i>
+                        <span class="hrp-empty-title">Could not load proxy rules</span>
+                        <p>${escHtml(reason)}</p>
+                        <button class="hrp-btn hrp-btn--primary" type="button" onclick="listProxyEndpoints(false);">
+                            <i class="redo icon"></i>Retry
+                        </button>
+                    </td>
                 </tr>`);
-            }else if (data.length == 0){
-                $("#httpProxyList").append(`<tr>
-                    <td data-label="" colspan="9"><i class="green check circle icon"></i> No HTTP Proxy Record</td>
+                $("#hrpCount").text("");
+                return;
+            }
+
+            if (data.length == 0){
+                $("#httpProxyList").append(`<tr class="hrp-empty-row">
+                    <td data-label="" colspan="8">
+                        <i class="big sitemap icon"></i>
+                        <span class="hrp-empty-title">No proxy rules yet</span>
+                        <p>A rule maps a hostname to an upstream. Create one from Create Proxy Rule, or hand routing to a Lua script with Dynamic Routing.</p>
+                        <button class="hrp-btn hrp-btn--primary" type="button" onclick="openTabById('rules');">
+                            <i class="plus icon"></i>New proxy rule
+                        </button>
+                    </td>
                 </tr>`);
+                $("#hrpCount").text("");
             }else{
                 //Sort by RootOrMatchingDomain field
                 data.sort((a,b) => (a.RootOrMatchingDomain > b.RootOrMatchingDomain) ? 1 : ((b.RootOrMatchingDomain > a.RootOrMatchingDomain) ? -1 : 0))
@@ -794,7 +1669,6 @@
                     
                     //Build the virtual directory list
                     let vdList = renderVirtualDirectoryList(subd);
-                    let vdIsEmpty = (subd.VirtualDirectories.length == 0);
 
                     //Build the Subdomain enable checkbox
                     let enableChecked = "checked";
@@ -819,12 +1693,12 @@
                     //Generate alias domain list
                     let aliasDomains = ``;
                     if (subd.MatchingDomainAlias != undefined && subd.MatchingDomainAlias.length > 0){
-                        aliasDomains = `<small class="aliasDomains" eptuuid="${subd.RootOrMatchingDomain}" style="color: #636363;">Alias: `;
+                        aliasDomains = `<small class="aliasDomains" eptuuid="${subd.RootOrMatchingDomain}">Alias: `;
                         subd.MatchingDomainAlias.forEach(alias => {
-                            aliasDomains += `<a href="${httpProto}${alias}${hostnameRedirectPort}" target="_blank">${alias}</a>, `;
+                            aliasDomains += `<a href="${httpProto}${alias}${hostnameRedirectPort}" target="_blank" rel="noopener">${alias}</a>, `;
                         });
                         aliasDomains = aliasDomains.substr(0, aliasDomains.length - 2); //Remove the last tailing seperator
-                        aliasDomains += `</small><br>`;
+                        aliasDomains += `</small>`;
                     }
 
                     //Build the sorting value
@@ -851,7 +1725,6 @@
                     
                     //Build tag list
                     let tagList = renderTagList(subd);
-                    let tagListEmpty = (subd.Tags.length == 0);
                     
                     //Build listening ports list
                     let listeningPortsList = renderListeningPortsList(subd);
@@ -870,51 +1743,49 @@
                     } else if (subd.AuthenticationProvider.AuthMethod == 0x4) {
                         authDisplay = `<i class="ui purple key icon"></i> Zoraxy Auth`;
                     } else {
-                        authDisplay = `<small style="opacity: 0.3; pointer-events: none; user-select: none;">None</small>`;
+                        authDisplay = `<span class="hrp-muted">—</span>`;
                     }
-                    let authDisplayEmpty = (subd.AuthenticationProvider.AuthMethod == 0x0);
                     
                     $("#httpProxyList").append(`<tr eptuuid="${subd.RootOrMatchingDomain}" payload="${subdData}" class="subdEntry">
                         <td class="collapsing ignoremw" datatype="enable">
-                            <div class="ui toggle tiny fitted checkbox" style="margin-bottom: -0.5em; margin-right: 0.4em;" title="Enable / Disable Rule">
-                                <input type="checkbox" class="enableToggle" name="active" ${enableChecked} eptuuid="${subd.RootOrMatchingDomain}" onchange="handleProxyRuleToggle(this);">
+                            <div class="ui toggle fitted checkbox" title="Enable / disable this rule">
+                                <input type="checkbox" class="enableToggle" name="active" ${enableChecked}
+                                       eptuuid="${subd.RootOrMatchingDomain}" aria-label="Enable rule"
+                                       onchange="handleProxyRuleToggle(this);">
                                 <label></label>
                             </div>
                         </td>
-                        <td data-label="" editable="true" datatype="inbound">
-                            <a href="${httpProto}${subd.RootOrMatchingDomain}${hostnameRedirectPort}" target="_blank">${subd.RootOrMatchingDomain}</a> ${inboundTlsIcon}<br>
+                        <td data-label="host" datatype="inbound">
+                            <a href="${httpProto}${subd.RootOrMatchingDomain}${hostnameRedirectPort}" target="_blank" rel="noopener">${subd.RootOrMatchingDomain}</a>${inboundTlsIcon}
                             ${aliasDomains}
                             <small class="accessRuleNameUnderHost" ruleid="${subd.AccessFilterUUID}"></small>
                         </td>
                         <td data-label="listening-ports" datatype="ports" class="details-view">
                             ${listeningPortsList}
                         </td>
-                        <td data-label="" editable="true" datatype="domain" data-sort-value="${destSortValue}" style="word-break: break-all;">
+                        <td data-label="dest" datatype="domain" data-sort-value="${destSortValue}">
                             <div class="upstreamList">
                                 ${upstreams}        
                             </div>
                         </td>
-                        <td data-label="auth" datatype="auth" class="details-view" style="${authDisplayEmpty?"text-align: center;":""}">
+                        <td data-label="auth" datatype="auth" class="details-view">
                             ${authDisplay}
                         </td>
-                        <td data-label="" editable="true" datatype="vdir" style="${vdIsEmpty?"text-align: center;":""}">${vdList}</td>
-                        <td data-label="tags" payload="${encodeURIComponent(JSON.stringify(subd.Tags))}" datatype="tags" style="${tagListEmpty?"text-align: center;":""}">
+                        <td data-label="vdir" datatype="vdir">${vdList}</td>
+                        <td data-label="tags" payload="${encodeURIComponent(JSON.stringify(subd.Tags))}" datatype="tags">
                             <div class="tags-list">
                             ${tagList}
                             </div>
                         </td>
-                        <!-- <td data-label="" editable="true" datatype="advanced" style="width: 350px;">
-                            ${subd.AuthenticationProvider.AuthMethod == 0x1?`<i class="ui grey key icon"></i> Basic Auth`:``}
-                            ${subd.AuthenticationProvider.AuthMethod == 0x2?`<i class="ui blue key icon"></i> Forward Auth`:``}
-                            ${subd.AuthenticationProvider.AuthMethod == 0x3?`<i class="ui yellow key icon"></i> OAuth2`:``}
-                            ${subd.AuthenticationProvider.AuthMethod == 0x4?`<i class="ui purple key icon"></i> Zoraxy Auth`:``}
-                            ${subd.AuthenticationProvider.AuthMethod != 0x0 && subd.RequireRateLimit?"<br>":""}
-                            ${subd.RequireRateLimit?`<i class="ui green check icon"></i> Rate Limit @ ${subd.RateLimit} req/s`:``}
-                            ${subd.AuthenticationProvider.AuthMethod == 0x0 && !subd.RequireRateLimit?`<small style="opacity: 0.3; pointer-events: none; user-select: none;">No Special Settings</small>`:""}
-                        </td> -->
-                        <td class="center aligned ignoremw" editable="true" datatype="action" data-label="">
-                            <button title="Edit Proxy Rule" class="ui circular small basic icon button editBtn inlineEditActionBtn" onclick='editEndpoint("${(subd.RootOrMatchingDomain).hexEncode()}")'><i class="ellipsis vertical icon"></i></button>
-                            <button title="Remove Proxy Rule" class="ui circular mini red basic icon button inlineEditActionBtn" onclick='deleteEndpoint("${(subd.RootOrMatchingDomain).hexEncode()}")'><i class="trash icon"></i></button>
+                        <td class="ignoremw" datatype="action" data-label="">
+                            <button class="ui button editBtn inlineEditActionBtn" type="button"
+                                    title="Edit rule" aria-label="Edit rule">
+                                <i class="pencil alternate icon"></i>
+                            </button>
+                            <button class="ui button inlineEditActionBtn hrp-del" type="button"
+                                    title="Delete rule" aria-label="Delete rule">
+                                <i class="trash icon"></i>
+                            </button>
                         </td>
                     </tr>`);
                 });
@@ -930,8 +1801,7 @@
 
     //Perform realtime alias update without refreshing the whole page
     function updateAliasListForEndpoint(endpointName, newAliasDomainList){
-        let targetEle = $(`.aliasDomains[eptuuid='${endpointName}']`);
-        console.log(targetEle);
+        let targetEle = $(`.aliasDomains[eptuuid='${CSS.escape ? CSS.escape(endpointName) : endpointName}']`);
         if (targetEle.length == 0){
             return;
         }
@@ -954,7 +1824,6 @@
     function resolveAccessRuleNameOnHostRPlist(){
         //Resolve the access filters
         $.get("/api/access/list", function(data){
-            console.log(data);
             if (data.error == undefined){
                 //Build a map base on the data
                 let accessRuleMap = {};
@@ -1023,13 +1892,26 @@
     */
 
     function editEndpoint(uuid) {
-        uuid = uuid.hexDecode();
-        var row = $('tr[eptuuid="' + uuid + '"]');
-        var payload = $(row).attr("payload");
-        payload = JSON.parse(decodeURIComponent(payload));
-        //Show the HTTP Proxy Rule Editor Modal
-        initHttpProxyRuleEditorModal(payload);
-        return;
+        // Kept for callers that still pass an encoded hostname.
+        if (typeof uuid.hexDecode === "function") uuid = uuid.hexDecode();
+        editEndpointByHost(uuid);
+    }
+
+    function editEndpointByHost(hostname) {
+        let row = $('#httpProxyList tr[eptuuid="' + cssEscapeAttr(hostname) + '"]').first();
+        let payload = row.attr("payload");
+        if (!payload) {
+            msgbox("Proxy rule not found, refreshing list", false);
+            listProxyEndpoints();
+            return;
+        }
+        initHttpProxyRuleEditorModal(JSON.parse(decodeURIComponent(payload)));
+    }
+
+    // Hostnames may contain wildcards, so quote the value for an attribute selector.
+    function cssEscapeAttr(value) {
+        if (window.CSS && window.CSS.escape) return window.CSS.escape(value);
+        return String(value).replace(/(["\\])/g, "\\$1");
     }
 
     function exitProxyInlineEdit(){
@@ -1111,7 +1993,6 @@
 
                     editor.find(".certificateDropdown .ui.dropdown").dropdown({
                         onChange: function(value, text, $selectedItem) {
-                            console.log("Selected certificate for domain:", $(this).parent().attr("domain"), "Value:", value);
                             let domain = $(this).parent().attr("domain");
                             let newCertificateName = value;
                             $.cjax({
@@ -1219,7 +2100,6 @@
                 "captchaPathPrefixes": captchaPathPrefixes,
                 "tags": tags,
             };
-        console.log("updating proxy config:", cfgPayload);
 
         $.cjax({
             url: "/api/proxy/edit",
@@ -1238,8 +2118,13 @@
 
     //Generic functions for delete rp endpoints 
     function deleteEndpoint(epoint){
-        epoint = decodeURIComponent(epoint).hexDecode();
-        if (confirm("Confirm remove proxy for :" + epoint + "?")){
+        // Kept for callers that still pass an encoded hostname.
+        if (typeof epoint.hexDecode === "function") epoint = epoint.hexDecode();
+        deleteEndpointByHost(epoint);
+    }
+
+    function deleteEndpointByHost(epoint){
+        if (confirm("Delete the proxy rule for " + epoint + "?")){
             $.cjax({
                 url: "/api/proxy/del",
                 method: "POST",
@@ -1424,56 +2309,22 @@
 
     /* Tags & Search */
     function toggleDetailViewButton() {
-        // Check current state
-        let currentState = localStorage.getItem("httprp_detailView");
-        let isDetailsView = currentState === "true";
-        
-        // Toggle the state
-        if (isDetailsView) {
-            // Switch to Basics view
-            $(".standardContainer th.details-view, .standardContainer td.details-view").hide();
-            $("#httpProxyTableWrapper").removeClass("detail-view-enabled");
-            localStorage.setItem("httprp_detailView", "false");
-            $("#detailViewToggle").text("Basics View");
-        } else {
-            // Switch to Details view
-            $(".standardContainer th.details-view, .standardContainer td.details-view").show();
-            $("#httpProxyTableWrapper").addClass("detail-view-enabled");
-            localStorage.setItem("httprp_detailView", "true");
-            $("#detailViewToggle").text("Details View");
-        }
+        toggleDetailView($("#detailViewToggle").attr("aria-pressed") !== "true");
+    }
+
+    function applyDetailViewState(isDetailsView) {
+        $(".standardContainer th.details-view, .standardContainer td.details-view").toggle(isDetailsView);
+        $("#httpProxyTableWrapper").toggleClass("detail-view-enabled", isDetailsView);
+        $("#detailViewToggle").attr("aria-pressed", isDetailsView ? "true" : "false");
+        localStorage.setItem("httprp_detailView", isDetailsView ? "true" : "false");
     }
 
     function toggleDetailView(isChecked) {
-        if (isChecked) {
-            // Show detail view columns (only in the proxy list table, not in the editor)
-            $(".standardContainer th.details-view, .standardContainer td.details-view").show();
-            $("#httpProxyTableWrapper").addClass("detail-view-enabled");
-            // Save to localStorage
-            localStorage.setItem("httprp_detailView", "true");
-        } else {
-            // Hide detail view columns
-            $(".standardContainer th.details-view, .standardContainer td.details-view").hide();
-            $("#httpProxyTableWrapper").removeClass("detail-view-enabled");
-            // Save to localStorage
-            localStorage.setItem("httprp_detailView", "false");
-        }
+        applyDetailViewState(!!isChecked);
     }
 
     function initDetailView() {
-        // Load detail view preference from localStorage
-        let detailViewEnabled = localStorage.getItem("httprp_detailView");
-        if (detailViewEnabled === "true") {
-            // Show details view
-            $(".standardContainer th.details-view, .standardContainer td.details-view").show();
-            $("#httpProxyTableWrapper").addClass("detail-view-enabled");
-            $("#detailViewToggle").text("Details View");
-        } else {
-            // Show basics view (default)
-            $(".standardContainer th.details-view, .standardContainer td.details-view").hide();
-            $("#httpProxyTableWrapper").removeClass("detail-view-enabled");
-            $("#detailViewToggle").text("Basics View");
-        }
+        applyDetailViewState(localStorage.getItem("httprp_detailView") === "true");
     }
 
     function handleSearchInput(event){
@@ -1483,21 +2334,39 @@
         filterProxyList();
     }
 
-     // Function to filter the proxy list
+     // Filter the proxy list by free text (host, upstream, tag) and tag dropdown.
      function filterProxyList() {
-        let searchInput = $("#searchInput").val().toLowerCase();
-        let selectedTag = $("#tagFilterDropdown").dropdown('get value');
-        $("#httpProxyList tr").each(function() {
-            let host = $(this).find("td[data-label='']").text().toLowerCase();
-            let tagElements = $(this).find("td[data-label='tags']");
-            let tags = tagElements.attr("payload");
-            tags = JSON.parse(decodeURIComponent(tags));
-            if ((host.includes(searchInput) || searchInput === "") && (tags.includes(selectedTag) || selectedTag === "")) {
-                $(this).show();
+        let searchInput = ($("#searchInput").val() || "").toLowerCase().trim();
+        let selectedTag = $("#tagFilterDropdown").dropdown('get value') || "";
+        let visible = 0;
+        let total = 0;
+
+        $("#httpProxyList tr.subdEntry").each(function() {
+            total++;
+            let row = $(this);
+            let haystack = [
+                row.find("td[datatype='inbound']").text(),
+                row.find(".upstreamList").text(),
+                row.find(".tags-list").text()
+            ].join(" ").toLowerCase();
+
+            let payload = row.find("td[datatype='tags']").attr("payload");
+            let tags = [];
+            try { tags = JSON.parse(decodeURIComponent(payload || "%5B%5D")); } catch (e) { tags = []; }
+
+            let textOk = searchInput === "" || haystack.indexOf(searchInput) !== -1;
+            let tagOk = selectedTag === "" || tags.indexOf(selectedTag) !== -1;
+
+            if (textOk && tagOk) {
+                row.show();
+                visible++;
             } else {
-                $(this).hide();
+                row.hide();
             }
         });
+
+        $("#httpProxyList tr.hrp-empty-row").hide();
+        $("#hrpCount").text(total === 0 ? "" : (visible === total ? total + " rules" : visible + " / " + total));
     }
 
     // Function to generate a color based on a tag name
@@ -1525,9 +2394,11 @@
      // Populate the tag filter dropdown
      function populateTagFilterDropdown(data) {
         let tags = new Set();
-        data.forEach(subd => {
-            subd.Tags.forEach(tag => tags.add(tag));
-        });
+        if (Array.isArray(data)) {
+            data.forEach(subd => {
+                (subd.Tags || []).forEach(tag => tags.add(tag));
+            });
+        }
         tags = Array.from(tags).sort((a, b) => a.localeCompare(b));
         let dropdownMenu = $("#tagFilterDropdown .tagList");
         dropdownMenu.html(`<div class="item tag-select" data-value="">
@@ -1571,6 +2442,26 @@
     
     /* Modal Events */
     $("#httprpEditDarkenLayer").on("click", function() {
+        closeHttpRuleEditor();
+    });
+
+    // Esc exits the editor sheet, matching the visible Close button.
+    // The wrapper's visibility comes from fadeIn's inline display, so check that
+    // directly instead of relying on $().is(':visible').
+    function isEditorOpen() {
+        let el = document.getElementById("httprpEditModalWrapper");
+        if (!el) return false;
+        let style = window.getComputedStyle ? window.getComputedStyle(el) : null;
+        let display = el.style.display || (style && style.display);
+        return display !== "none" && display !== "";
+    }
+
+    $(document).on("keydown.hrpp", function(e) {
+        if (e.key !== "Escape" && e.keyCode !== 27) return;
+        if (!isEditorOpen()) return;
+        // Let the side sheet consume Esc first; it is a nested editor.
+        if ($("#httprpEditModal .editor_side_wrapper").is(":visible")) return;
+        e.preventDefault();
         closeHttpRuleEditor();
     });
 
@@ -1628,7 +2519,30 @@
     //Initialize the http proxy rule editor
     function initHttpProxyRuleEditorModal(rulepayload){
         let subd = JSON.parse(JSON.stringify(rulepayload));
-    
+
+        // Header identifies what is being edited, so the sheet never feels anonymous.
+        $("#hrpEdTitle").text(subd.RootOrMatchingDomain || "Proxy rule");
+        let subBits = [];
+        if (subd.dynamicRoute) {
+            let ruleName = "";
+            for (let i = 0; i < dynRouteRulesCache.length; i++){
+                if (dynRouteRulesCache[i].id === subd.dynamicRouteRuleId){
+                    ruleName = dynRouteRulesCache[i].name;
+                    break;
+                }
+            }
+            subBits.push("dynamic route → " + (ruleName || subd.dynamicRouteRuleId || "unbound"));
+        } else {
+            let upstreamCount = (subd.ActiveOrigins || []).length;
+            subBits.push(upstreamCount + (upstreamCount === 1 ? " upstream" : " upstreams"));
+        }
+        if ((subd.MatchingDomainAlias || []).length) {
+            subBits.push(subd.MatchingDomainAlias.length + " alias");
+        }
+        if (subd.Disabled) subBits.push("disabled");
+        if (subd.DisableLogging) subBits.push("logging off");
+        $("#hrpEdSub").text(subBits.join(" · "));
+
         //Populate all the information in the proxy editor
         populateAndBindEventsToHTTPProxyEditor(subd);
 
@@ -1815,10 +2729,28 @@
         });
 
         /* ------------ Upstreams ------------ */
-        editor.find(".upstream_list").html(renderUpstreamList(subd));
-        editor.find(".editUpstreamButton").off("click").on("click", function(){
-            editUpstreams(uuid);
-        });
+        // A dynamic-route host owns no static origins: showing an empty static
+        // list plus "Edit Upstreams" is a dead end, so swap in the rule panel.
+        let isDynamic = !!subd.dynamicRoute;
+        editor.find("#hrpDynPanel").prop("hidden", !isDynamic);
+        editor.find("#hrpStaticUpstreams").prop("hidden", isDynamic);
+        if (isDynamic) {
+            let ruleName = "";
+            for (let i = 0; i < dynRouteRulesCache.length; i++) {
+                if (dynRouteRulesCache[i].id === subd.dynamicRouteRuleId) {
+                    ruleName = dynRouteRulesCache[i].name;
+                    break;
+                }
+            }
+            let label = ruleName ? ruleName + " (" + subd.dynamicRouteRuleId + ")" : (subd.dynamicRouteRuleId || "no rule bound");
+            editor.find("#hrpDynRule").text(label);
+            editor.find("#hrpDynPanel").toggleClass("is-unbound", !subd.dynamicRouteRuleId);
+        } else {
+            editor.find(".upstream_list").html(renderUpstreamList(subd));
+            editor.find(".editUpstreamButton").off("click").on("click", function(){
+                editUpstreams(uuid);
+            });
+        }
 
         editor.find(".EnableUptimeMonitor").off("change");
         editor.find(".EnableUptimeMonitor").prop("checked", !subd.DisableUptimeMonitor);
@@ -2170,7 +3102,6 @@
             editor.find(".rpconfig_content[rpcfg='tags'] .wrapper_frame").attr('src', frameURL);
         })();
 
-        console.log(subd);
     }
 
     // Pull the latest proxy config from server side again and populate the editor
@@ -2228,12 +3159,22 @@
 
     // Initialize the proxy list on page load
     $(document).ready(function() {
+        // Row actions are delegated: no per-row inline handlers and no dependency
+        // on the hexEncode prototype that rules.html happens to define.
+        $('#httpProxyList').on('click', '.editBtn', function() {
+            editEndpointByHost($(this).closest('tr.subdEntry').attr('eptuuid'));
+        });
+        $('#httpProxyList').on('click', '.hrp-del', function() {
+            deleteEndpointByHost($(this).closest('tr.subdEntry').attr('eptuuid'));
+        });
+
         listProxyEndpoints(false);
 
         // Event listener for clicking on tags
         $(document).on('click', '.tag-select', function() {
             let tag = $(this).text().trim();
             $('#tagFilterDropdown').dropdown('set selected', tag);
+            $('#tagFilterDropdown').dropdown('hide');
             filterProxyList();
         });
     });

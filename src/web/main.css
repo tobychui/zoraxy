@@ -282,7 +282,68 @@ body.darkTheme .menubar{
         padding-top: 0.6em;
         padding-bottom: 0.6em;
     }
-    
+
+    /*
+        Global mobile layout guards.
+
+        Many components put toolbars, action buttons and form controls in one
+        row with fixed px widths and float:right. On a phone that overflows and
+        the buttons overlap each other. These rules normalise the common
+        patterns so individual components do not need their own patches.
+    */
+
+    /* Buttons never keep a hard pixel width on a phone. */
+    .functiontab .ui.button,
+    .functiontab .ui.buttons,
+    .functiontab .ui.labeled.button {
+        max-width: 100%;
+        white-space: normal;
+    }
+
+    /* Toolbar rows wrap instead of overflowing. */
+    .functiontab .toolbar,
+    .functiontab .listTools,
+    .functiontab [class*="Tools"] {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center;
+        gap: .5em;
+    }
+
+    /* Floated buttons become normal wrapping buttons in a flex row. */
+    .functiontab .ui.button[style*="float: right"],
+    .functiontab .ui.button[style*="float:right"] {
+        float: none !important;
+        margin-left: 0 !important;
+    }
+
+    /* Fixed-width inputs/dropdowns shrink to fit. */
+    .functiontab .ui.input[style*="width"],
+    .functiontab .ui.dropdown[style*="min-width"],
+    .functiontab .ui.selection.dropdown[style*="width"] {
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+
+    /* Action columns of tables stay reachable via horizontal scroll. */
+    .functiontab .ui.table {
+        display: block;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    /* Keep table headers/cells readable while scrolling. */
+    .functiontab .ui.table thead,
+    .functiontab .ui.table tbody {
+        display: table;
+        width: 100%;
+    }
+
+    /* Segments and modals get a little breathing room. */
+    .functiontab .ui.segment {
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+    }
 }
 
 .menudivider{
@@ -1040,4 +1101,73 @@ body.darkTheme .menudivider{
     z-index: 199;
     border-radius: 0.6em;
     box-shadow: 0 0 0 max(100vh, 100vw) rgba(0, 0, 0, .3);
+}
+/* ========================================
+   Mobile interaction layer
+
+   Cross-page rules that make the management UI usable on a phone:
+   - 16px form controls so iOS does not zoom on focus
+   - >=24x24 CSS px hit areas (WCAG 2.2 Target Size, minimum)
+   - horizontal tab strips instead of squeezed/ smashed labels
+   - sticky action bars respect the home-indicator safe area
+   ======================================== */
+@media screen and (max-width: 767px) {
+    /* 1. iOS zooms the whole page when a focused input is under 16px. */
+    .functiontab input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+    .functiontab select,
+    .functiontab textarea,
+    .ui.form input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+    .ui.form select,
+    .ui.form textarea {
+        font-size: 16px !important;
+    }
+
+    /* 3. Icon-only controls: keep the glyph small, keep the hit area legal. */
+    .functiontab .ui.button > i.icon {
+        margin: 0 !important;
+    }
+    .functiontab .ui.icon.button {
+        min-width: 32px;
+        min-height: 32px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* 4. Tab menus scroll horizontally; never wrap into two cramped lines. */
+    .functiontab > .ui.tabular.menu,
+    .functiontab .ui.tabular.menu {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        border-bottom: 1px solid var(--divider_color);
+    }
+    .functiontab .ui.tabular.menu::-webkit-scrollbar { display: none; }
+    .functiontab .ui.tabular.menu > .item {
+        flex: 0 0 auto;
+        white-space: nowrap;
+        padding: .9em .85em;
+        margin: 0;
+    }
+
+    /* 5. Sticky footers/CTAs must clear the home indicator. */
+    .functiontab [style*="position: fixed"],
+    .functiontab [style*="position:fixed"] {
+        padding-bottom: calc(env(safe-area-inset-bottom, 0px));
+    }
+
+    /* 6. Long values never force a horizontal scrollbar. */
+    .functiontab code,
+    .functiontab .ui.label {
+        word-break: break-word;
+    }
+
+    /* 7. Dialogs and side sheets use the full width on a phone. */
+    .ui.modal,
+    .sideWrapper {
+        max-width: calc(100vw - 1em) !important;
+    }
 }

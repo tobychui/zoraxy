@@ -9,11 +9,14 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"imuslab.com/zoraxy/mod/auth"
+	"imuslab.com/zoraxy/mod/auth/sso/forward"
 	"imuslab.com/zoraxy/mod/dynamicproxy"
 	"imuslab.com/zoraxy/mod/dynamicproxy/loadbalance"
+	"imuslab.com/zoraxy/mod/dynroute"
 	"imuslab.com/zoraxy/mod/dynamicproxy/permissionpolicy"
 	"imuslab.com/zoraxy/mod/dynamicproxy/rewrite"
 	"imuslab.com/zoraxy/mod/netutils"
@@ -31,6 +34,9 @@ const (
 var (
 	dynamicProxyRouter      *dynamicproxy.Router
 	dynamicProxyRouterReady = make(chan bool, 1)
+	// dynamicRouteEngine is created by ReverseProxyInit and consumed by the
+	// admin API handlers (which may register before the proxy finishes init).
+	dynamicRouteEngine atomic.Pointer[dynroute.Engine]
 )
 
 type globalProxyTimeoutSettings struct {
@@ -252,6 +258,48 @@ func ReverseProxyInit() {
 	}
 
 	dynamicProxyRouter = dprouter
+
+	/*
+		Dynamic Host Routing
+
+		Installed as a HostResolver hook. It is invoked only after the
+		original exact and wildcard Host lookups have both failed, so all
+		existing static proxy hosts keep their behaviour.
+	*/
+	dynEngine, dynErr := dynroute.NewEngine(CONF_FOLDER + "/dynroute.json")
+	if dynErr != nil {
+		SystemWideLogger.PrintAndLog("dynroute", "Dynamic routing disabled: failed to load configuration", dynErr)
+	} else {
+		// Dynamic hosts share Zoraxy's single Forward Auth provider instead of
+		// each configuring their own auth backend. A script's auth=true triggers
+		// this shared check; auth=false (e.g. the -i flag) skips it.
+		if forwardAuthRouter != nil {
+			dynEngine.SetForwardAuthenticator(forwardAuthAdapter{router: forwardAuthRouter})
+		}
+		dprouter.DynamicRouteResolver = &dynamicproxy.DynamicRouteAdapter{
+			Resolve: func(ruleID, host string, r *http.Request) (*dynamicproxy.ResolvedUpstream, error) {
+				target, err := dynEngine.ResolveForEndpoint(ruleID, host, r)
+				if err != nil || target == nil {
+					if err == nil {
+						err = dynroute.ErrNoDynamicTarget
+					}
+					return nil, err
+				}
+				return &dynamicproxy.ResolvedUpstream{
+					Upstream:       target.Upstream,
+					Scheme:         target.Scheme,
+					SkipTLSVerify:  target.SkipTLSVerify,
+					ForceHTTP11:    target.ForceHTTP11,
+					AllowWebSocket: target.AllowWebSocket,
+					Headers:        target.Headers,
+					Handler:        target.Handler,
+				}, nil
+			},
+		}
+		dynamicRouteEngine.Store(dynEngine)
+		SystemWideLogger.Println("Dynamic Host routing loaded")
+	}
+
 	// Signal that the router is ready
 	select {
 	case dynamicProxyRouterReady <- true:
@@ -349,13 +397,23 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	endpoint, err := utils.PostPara(r, "ep")
-	if err != nil {
+	// A Dynamic Route host has no fixed endpoint: the Lua script supplies it.
+	dynamicRoute, _ := utils.PostBool(r, "dynamicRoute")
+
+	// PostPara treats an empty value as an error, which is fine for a dynamic
+	// route host because the script supplies the upstream.
+	endpoint, endpointErr := utils.PostPara(r, "ep")
+	endpoint = strings.TrimSpace(endpoint)
+	if !dynamicRoute && (endpointErr != nil || endpoint == "") {
 		utils.SendErrorResponse(w, "endpoint not defined")
 		return
 	}
-
-	endpoint = strings.TrimSpace(endpoint)
+	dynamicRouteRuleID, _ := utils.PostPara(r, "dynamicRouteRule")
+	dynamicRouteRuleID = strings.TrimSpace(dynamicRouteRuleID)
+	if dynamicRoute && dynamicRouteRuleID == "" {
+		utils.SendErrorResponse(w, "a dynamic route rule must be selected")
+		return
+	}
 
 	useTLS, _ := utils.PostBool(r, "tls")
 
@@ -464,6 +522,8 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Dynamic Route: resolve the upstream per request with a Lua script.
+	// When enabled the fixed endpoint is ignored (no ActiveOrigins entry).
 	tagStr, _ := utils.PostPara(r, "tags")
 	tags := []string{}
 	if tagStr != "" {
@@ -534,22 +594,29 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 		}
 
 		//Generate a proxy endpoint object
+		activeOrigins := []*loadbalance.Upstream{
+			{
+				OriginIpOrDomain:         endpoint,
+				RequireTLS:               useTLS,
+				SkipCertValidations:      skipTlsValidation,
+				SkipWebSocketOriginCheck: bypassWebsocketOriginCheck,
+				Weight:                   1,
+			},
+		}
+		if dynamicRoute {
+			// The upstream comes from the Lua script on every request.
+			activeOrigins = []*loadbalance.Upstream{}
+		}
 		thisProxyEndpoint := dynamicproxy.ProxyEndpoint{
 			//I/O
 			ProxyType:            dynamicproxy.ProxyTypeHost,
 			RootOrMatchingDomain: rootOrMatchingDomain,
 			MatchingDomainAlias:  aliasHostnames,
-			ActiveOrigins: []*loadbalance.Upstream{
-				{
-					OriginIpOrDomain:         endpoint,
-					RequireTLS:               useTLS,
-					SkipCertValidations:      skipTlsValidation,
-					SkipWebSocketOriginCheck: bypassWebsocketOriginCheck,
-					Weight:                   1,
-				},
-			},
-			InactiveOrigins:  []*loadbalance.Upstream{},
-			UseStickySession: useStickySession,
+			ActiveOrigins:        activeOrigins,
+			DynamicRoute:         dynamicRoute,
+			DynamicRouteRuleID:   dynamicRouteRuleID,
+			InactiveOrigins:      []*loadbalance.Upstream{},
+			UseStickySession:     useStickySession,
 
 			//TLS
 			BypassGlobalTLS:      useBypassGlobalTLS,
@@ -1703,9 +1770,26 @@ func RemoveProxyZorxAuthExceptionRule(w http.ResponseWriter, r *http.Request) {
 	utils.SendOK(w)
 }
 
-// Report the current status of the reverse proxy server
+// Report the current status of the reverse proxy server.
+//
+// The Router holds live runtime objects (mutexes, listeners, plugin managers,
+// the dynamic route resolver) that must not be serialised. Only the public
+// snapshot the management UI needs is encoded.
 func ReverseProxyStatus(w http.ResponseWriter, r *http.Request) {
-	js, err := json.Marshal(dynamicProxyRouter)
+	if dynamicProxyRouter == nil {
+		utils.SendErrorResponse(w, "Reverse proxy is not initialised")
+		return
+	}
+	status := struct {
+		Running bool
+		Option  *dynamicproxy.RouterOption
+		Root    *dynamicproxy.ProxyEndpoint
+	}{
+		Running: dynamicProxyRouter.Running,
+		Option:  dynamicProxyRouter.Option,
+		Root:    dynamicProxyRouter.Root,
+	}
+	js, err := json.Marshal(status)
 	if err != nil {
 		SystemWideLogger.PrintAndLog("proxy-config", "Unable to marshal status data", err)
 		utils.SendErrorResponse(w, "Unable to marshal status data")
@@ -2797,4 +2881,15 @@ func HandleListSecondaryListeners(w http.ResponseWriter, r *http.Request) {
 
 	js, _ := json.Marshal(listeners)
 	utils.SendJSONResponse(w, string(js))
+}
+
+// forwardAuthAdapter lets the dynroute engine reuse Zoraxy's shared Forward Auth
+// provider. HandleAuthProviderRouting writes any denial response itself and
+// returns nil when the request may proceed to the upstream.
+type forwardAuthAdapter struct {
+	router *forward.AuthRouter
+}
+
+func (a forwardAuthAdapter) Authenticate(w http.ResponseWriter, r *http.Request) error {
+	return a.router.HandleAuthProviderRouting(w, r)
 }

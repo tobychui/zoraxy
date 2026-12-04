@@ -159,6 +159,30 @@ func (h *ProxyHandler) hostRequest(w http.ResponseWriter, r *http.Request, targe
 	r.Header.Set("X-Forwarded-Server", "zoraxy-"+h.Parent.Option.HostUUID)
 	reqHostname := r.Host
 
+	// A Proxy Host can be configured as "dynamic route": the upstream is
+	// resolved per request by a Lua script, but every other feature of this
+	// ProxyEndpoint (access control, rate limit, CAPTCHA, auth, logging,
+	// statistics) has already run in ServeHTTP just like a static host.
+	if target.DynamicRoute {
+		if h.Parent.DynamicRouteResolver == nil {
+			serveProxyRequestError(w, 503, h.Parent, ErrorTemplateRPError)
+			h.Parent.logRequest(r, false, 503, "dynamic-host", reqHostname, "", target)
+			return
+		}
+		resolved, err := h.Parent.DynamicRouteResolver.ResolveForEndpoint(target.DynamicRouteRuleID, reqHostname, r)
+		if err != nil || resolved == nil || resolved.Handler == nil {
+			h.Parent.Option.Logger.PrintAndLog("dynroute",
+				"Dynamic route resolve failed for "+reqHostname+" (rule "+target.DynamicRouteRuleID+")", err)
+			serveProxyRequestError(w, 502, h.Parent, ErrorTemplateRPError)
+			h.Parent.logRequest(r, false, 502, "dynamic-host", reqHostname, "", target)
+			return
+		}
+		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		resolved.Handler.ServeHTTP(rec, r)
+		h.Parent.logRequest(r, rec.status < 500, rec.status, "dynamic-host", reqHostname, resolved.Upstream, target)
+		return
+	}
+
 	/* Load balancing */
 	selectedUpstream, err := h.Parent.loadBalancer.GetRequestUpstreamTarget(w, r, target.ActiveOrigins, target.UseStickySession, target.DisableAutoFallback)
 	if err != nil {
