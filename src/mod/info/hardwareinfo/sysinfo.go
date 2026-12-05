@@ -51,13 +51,8 @@ func GetUSB(w http.ResponseWriter, r *http.Request) {
 
 	usbDrives := strings.Split(string(usbd), "\n")
 
-	var arr []string
-	for _, info := range usbDrives {
-		arr = append(arr, info)
-	}
-
 	var jsonData []byte
-	jsonData, err = json.Marshal(arr)
+	jsonData, err = json.Marshal(usbDrives)
 	if err != nil {
 		printAndLog(fmt.Sprint(err), nil)
 	}

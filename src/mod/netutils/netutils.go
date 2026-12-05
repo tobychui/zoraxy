@@ -206,18 +206,18 @@ func NormalizeDomain(d string) (string, error) {
 			}
 		}
 		if len(label) == 0 {
-			return "", errors.New("Domain '" + d + "' not valid: Empty label")
+			return "", errors.New("domain '" + d + "' not valid: Empty label")
 		}
 		if len(label) > 63 {
-			return "", errors.New("Domain not valid: label exceeds 63 characters")
+			return "", errors.New("domain not valid: label exceeds 63 characters")
 		}
 
 		for i, r := range label {
 			if !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '-' {
-				return "", errors.New("Domain '" + d + "' not valid: Invalid character '" + string(r) + "' in label")
+				return "", errors.New("domain '" + d + "' not valid: Invalid character '" + string(r) + "' in label")
 			}
 			if (i == 0 || i == len(label)-1) && r == '-' {
-				return "", errors.New("Domain '" + d + "' not valid: label '" + label + "' starts or ends with hyphen")
+				return "", errors.New("domain '" + d + "' not valid: label '" + label + "' starts or ends with hyphen")
 			}
 		}
 	}

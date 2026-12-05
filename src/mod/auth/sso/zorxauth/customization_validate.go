@@ -60,7 +60,7 @@ func validateUploadContent(content []byte, ext string, spec *AssetSpec) error {
 	case ".png", ".jpg", ".jpeg", ".webp":
 		return validateRasterContent(content, ext, spec)
 	}
-	return errors.New("Unsupported file type. Accepted formats: SVG, PNG, JPG, WEBP")
+	return errors.New("unsupported file type. Accepted formats: SVG, PNG, JPG, WEBP")
 }
 
 /* ── SVG ─────────────────────────────────────────────────────────────── */
@@ -237,7 +237,7 @@ func rasterDimensions(content []byte, ext string) (int, int, error) {
 
 	config, _, err := image.DecodeConfig(bytes.NewReader(content))
 	if err != nil {
-		return 0, 0, errors.New("Could not read the image dimensions. Try re-exporting the file as PNG.")
+		return 0, 0, errors.New("could not read the image dimensions. Try re-exporting the file as PNG")
 	}
 
 	return config.Width, config.Height, nil
@@ -278,14 +278,14 @@ func webpDimensions(content []byte) (int, int, error) {
 		return width, height, nil
 	}
 
-	return 0, 0, errors.New("Could not read the WEBP image dimensions. Try re-exporting the file as PNG.")
+	return 0, 0, errors.New("could not read the WEBP image dimensions. Try re-exporting the file as PNG")
 }
 
 // checkAspectRatio rejects images whose width : height ratio differs from the
 // default resource they replace, which would break the login page layout.
 func checkAspectRatio(width int, height int, spec *AssetSpec) error {
 	if width <= 0 || height <= 0 {
-		return errors.New("Uploaded image has invalid dimensions")
+		return errors.New("uploaded image has invalid dimensions")
 	}
 
 	expected := float64(spec.Width) / float64(spec.Height)

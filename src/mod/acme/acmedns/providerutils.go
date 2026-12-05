@@ -60,7 +60,7 @@ func HandleServeProvidersJson(w http.ResponseWriter, r *http.Request) {
 
 		//Parse the provider names into an array
 		providers := []string{}
-		for providerName, _ := range configTemplateMap {
+		for providerName := range configTemplateMap {
 			providers = append(providers, providerName)
 		}
 
