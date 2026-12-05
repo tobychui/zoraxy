@@ -138,6 +138,23 @@
         </div>
       </div>
     </div>
+    <div class="field">
+      <label>Certificate Key Type</label>
+      <div class="ui selection dropdown" id="keyType">
+        <input type="hidden" name="keyType" value="">
+        <i class="dropdown icon"></i>
+        <div class="default text">Default (keep current, or RSA 2048)</div>
+        <div class="menu">
+          <div class="item" data-value="">Default (keep current, or RSA 2048)</div>
+          <div class="item" data-value="rsa2048">RSA 2048</div>
+          <div class="item" data-value="rsa3072">RSA 3072</div>
+          <div class="item" data-value="rsa4096">RSA 4096</div>
+          <div class="item" data-value="ec256">ECDSA P-256</div>
+          <div class="item" data-value="ec384">ECDSA P-384</div>
+        </div>
+      </div>
+      <small>Key of the issued certificate. Renewals keep the key type a certificate was issued with. ECDSA keys are smaller and faster; very old clients may only support RSA.</small>
+    </div>
     <div class="field" id="dnsChallenge">
       <div class="ui checkbox">
         <input type="checkbox" id="useDnsChallenge" onchange="toggleDnsChallenge()">
@@ -795,6 +812,7 @@
       var dnsServers = $("#dnsInput").val();
       var disableRecursiveNss = $("#disableRecursiveNssCheckbox")[0].checked;
       var disableAuthoritativeNss = $("#disableAuthoritativeNssCheckbox")[0].checked;
+      var keyType = $("#keyType").dropdown("get value");
 
       $.ajax({
         url: "/api/acme/obtainCert",
@@ -809,7 +827,8 @@
           dns: dns,
           dnsServers: dnsServers,
           disable_recursive_nss_check: disableRecursiveNss,
-          disable_authoritative_nss_check: disableAuthoritativeNss
+          disable_authoritative_nss_check: disableAuthoritativeNss,
+          key_type: keyType
         },
         success: function(response) {
           $("#obtainButton").removeClass("loading").removeClass("disabled");
