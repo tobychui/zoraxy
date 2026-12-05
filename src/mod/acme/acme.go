@@ -21,7 +21,6 @@ import (
 	"time"
 
 	"github.com/go-acme/lego/v5/acme"
-	"github.com/go-acme/lego/v5/certcrypto"
 	"github.com/go-acme/lego/v5/certificate"
 	"github.com/go-acme/lego/v5/challenge/dns01"
 	"github.com/go-acme/lego/v5/challenge/http01"
@@ -49,6 +48,7 @@ type CertificateInfoJSON struct {
 	DNSServers                   []string `json:"dnsServers"`                      // DNS servers
 	DisableRecursiveNssCheck     bool     `json:"disable_recursive_nss_check"`     // Disable Recursive NSs Propagation Check
 	DisableAuthoritativeNssCheck bool     `json:"disable_authoritative_nss_check"` // Disable Authoritative NSs Propagation Check
+	KeyType                      string   `json:"key_type,omitempty"`              // Certificate key type (see ParseKeyType). Empty means RSA 2048
 }
 
 type EABConfig struct {
@@ -102,8 +102,19 @@ func (a *ACMEHandler) writeFileWithMode(filename string, data []byte, mode os.Fi
 }
 
 // ObtainCert obtains a certificate for the specified domains.
-func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email string, caName string, caUrl string, skipTLS bool, useDNS bool, propagationTimeout int, dnsServers string, disableRecursiveNssCheck bool, disableAuthoritativeNssCheck bool) (bool, error) {
+//
+// keyType selects the key of the issued certificate (see ParseKeyType). When it is
+// empty, the key type saved for this certificate is reused, so a renewal keeps the
+// key the certificate was first issued with; certificates without a saved key type
+// get RSA 2048, as before.
+func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email string, caName string, caUrl string, skipTLS bool, useDNS bool, propagationTimeout int, dnsServers string, disableRecursiveNssCheck bool, disableAuthoritativeNssCheck bool, keyType string) (bool, error) {
 	ctx := context.TODO()
+
+	// Reject an unknown key type before contacting the CA
+	if _, err := ParseKeyType(keyType); err != nil {
+		a.Logf("Invalid certificate key type", err)
+		return false, err
+	}
 
 	a.Logf("Obtaining certificate for: "+strings.Join(domains, ", "), nil)
 
@@ -203,7 +214,19 @@ func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email
 		if certInfo.DisableAuthoritativeNssCheck {
 			disableAuthoritativeNssCheck = certInfo.DisableAuthoritativeNssCheck
 		}
+		if keyType == "" {
+			keyType = certInfo.KeyType
+		}
 	}
+
+	// Resolve the certificate key type (empty means the RSA 2048 default)
+	certKeyType, err := ParseKeyType(keyType)
+	if err != nil {
+		a.Logf("Invalid certificate key type saved for "+certificateName, err)
+		return false, err
+	}
+	keyType = KeyTypeName(certKeyType)
+	a.Logf("Using certificate key type "+keyType, nil)
 
 	// Ensure at least one NSs propagation check is enabled
 	// When disabling authoritative NSs check, recursive NSs check must stay enabled
@@ -358,7 +381,7 @@ func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email
 	request := certificate.ObtainRequest{
 		Domains: domains,
 		Bundle:  true,
-		KeyType: certcrypto.RSA2048,
+		KeyType: certKeyType,
 	}
 
 	certificates, err := client.Certificate.Obtain(ctx, request)
@@ -390,6 +413,7 @@ func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email
 		DNSServers:                   dnsNameservers,
 		DisableRecursiveNssCheck:     disableRecursiveNssCheck,
 		DisableAuthoritativeNssCheck: disableAuthoritativeNssCheck,
+		KeyType:                      keyType,
 	}
 
 	certInfoBytes, err := json.Marshal(certInfo)
@@ -608,7 +632,14 @@ func (a *ACMEHandler) HandleRenewCertificate(w http.ResponseWriter, r *http.Requ
 	disableRecursiveNssCheck, _ := utils.PostBool(r, "disable_recursive_nss_check")
 	disableAuthoritativeNssCheck, _ := utils.PostBool(r, "disable_authoritative_nss_check")
 
-	result, err := a.ObtainCert(cleanedDomains, filename, email, ca, caUrl, skipTLS, dns, propagationTimeout, dnsServersString, disableRecursiveNssCheck, disableAuthoritativeNssCheck)
+	// Optional certificate key type. Empty keeps the saved key type (or RSA 2048)
+	keyType, _ := utils.PostPara(r, "key_type")
+	if _, err := ParseKeyType(keyType); err != nil {
+		utils.SendErrorResponse(w, jsonEscape(err.Error()))
+		return
+	}
+
+	result, err := a.ObtainCert(cleanedDomains, filename, email, ca, caUrl, skipTLS, dns, propagationTimeout, dnsServersString, disableRecursiveNssCheck, disableAuthoritativeNssCheck, keyType)
 	if err != nil {
 		utils.SendErrorResponse(w, jsonEscape(err.Error()))
 		return
