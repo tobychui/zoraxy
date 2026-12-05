@@ -43,6 +43,10 @@ jobs:
         run: go test ./...
         working-directory: src
 
+      - name: Run tests with race detector
+        run: go test -race ./...
+        working-directory: src
+
       - name: install staticcheck
         run: go install honnef.co/go/tools/cmd/staticcheck@latest
         working-directory: src
