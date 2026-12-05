@@ -199,7 +199,7 @@ func BenchmarkRecordRequest(b *testing.B) {
 
 	option := statistic.CollectorOption{Database: db}
 	collector, _ := statistic.NewStatisticCollector(option)
-	var requestInfo statistic.RequestInfo = generateTestRequestInfo(db)
+	var requestInfo = generateTestRequestInfo(db)
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		collector.RecordRequest(requestInfo)

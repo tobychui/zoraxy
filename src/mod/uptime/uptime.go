@@ -76,7 +76,7 @@ func NewUptimeMonitor(config *Config) (*Monitor, error) {
 // list using the offline timeout setting, these will not go into the online status log
 func (m *Monitor) shadowPingTargets() {
 	m.targetMutex.Lock()
-	var targets []*Target = m.offlineTargets
+	var targets = m.offlineTargets
 	m.targetMutex.Unlock()
 	m.pingTargets(time.Duration(m.Config.OfflineCheckTimeout)*time.Second, targets, false)
 }
