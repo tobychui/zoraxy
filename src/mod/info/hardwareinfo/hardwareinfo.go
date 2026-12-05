@@ -114,6 +114,7 @@ func wmicGetinfo(wmicName string, itemName string) []string {
 	var InfoStorage []string
 
 	cmd := exec.Command("chcp", "65001")
+	cmd.CombinedOutput() // execute the command to change code page to UTF-8
 
 	cmd = exec.Command("wmic", wmicName, "list", "full", "/format:list")
 	if wmicName == "os" {
