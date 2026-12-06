@@ -34,6 +34,10 @@ func RegisterHTTPProxyRestAPI(authMiddleware *auth.PluginAuthMiddleware) {
 	authMiddleware.HandleFunc("/api/proxy/vdir/list", ReverseProxyListVdir)
 	/* Reverse proxy user-defined header */
 	authMiddleware.HandleFunc("/api/proxy/header/list", HandleCustomHeaderList)
+	/* Reverse proxy host domains */
+	authMiddleware.HandleFunc("/api/proxy/domain/create", pluginProxyDomainCreate)
+	authMiddleware.HandleFunc("/api/proxy/domain/rename", pluginProxyDomainRename)
+	authMiddleware.HandleFunc("/api/proxy/domain/delete", pluginProxyDomainDelete)
 	/* Reverse proxy auth related */
 	authMiddleware.HandleFunc("/api/proxy/auth/exceptions/list", ListProxyBasicAuthExceptionPaths)
 	/* ZorxAuth SSO per-endpoint exception rules */
