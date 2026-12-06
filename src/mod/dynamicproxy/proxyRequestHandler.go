@@ -239,8 +239,9 @@ func (h *ProxyHandler) hostRequest(w http.ResponseWriter, r *http.Request, targe
 			http.Error(w, "Request canceled", http.StatusRequestTimeout)
 			h.Parent.logRequest(r, false, http.StatusRequestTimeout, "host-http", reqHostname, upstreamHostname, target)
 		} else {
-			serveProxyRequestError(w, 521, h.Parent, errorpage.ActionProxyError)
-			h.Parent.logRequest(r, false, 521, "host-http", reqHostname, upstreamHostname, target)
+			errAction, errStatusCode := upstreamErrorResponse(statusCode, err)
+			serveProxyRequestError(w, errStatusCode, h.Parent, errAction)
+			h.Parent.logRequest(r, false, errStatusCode, "host-http", reqHostname, upstreamHostname, target)
 		}
 		return
 	}
@@ -392,9 +393,10 @@ func (h *ProxyHandler) vdirRequest(w http.ResponseWriter, r *http.Request, targe
 			//log.Println(err.Error())
 			h.Parent.logRequest(r, false, 404, "vdir-http", reqHostname, target.Domain, target.parent)
 		} else {
-			serveProxyRequestError(w, 521, h.Parent, errorpage.ActionProxyError)
+			errAction, errStatusCode := upstreamErrorResponse(statusCode, err)
+			serveProxyRequestError(w, errStatusCode, h.Parent, errAction)
 			//log.Println(err.Error())
-			h.Parent.logRequest(r, false, 521, "vdir-http", reqHostname, target.Domain, target.parent)
+			h.Parent.logRequest(r, false, errStatusCode, "vdir-http", reqHostname, target.Domain, target.parent)
 		}
 		return
 	}
@@ -523,6 +525,29 @@ func (router *Router) errorPages() *errorpage.Manager {
 		return nil
 	}
 	return router.Option.ErrorPageManager
+}
+
+// upstreamErrorResponse returns the error page action and status code used
+// when the request to the upstream failed. An upstream that cannot be reached
+// (connection refused, reset, TLS failure...) is a 502 Bad Gateway and one
+// that does not answer in time is a 504 Gateway Timeout, so clients, monitors
+// and retry logic see the standard gateway errors. Anything else keeps the
+// legacy proxy error action and its 521.
+func upstreamErrorResponse(proxyStatusCode int, err error) (errorpage.Action, int) {
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return errorpage.ActionUpstreamTimeout, http.StatusGatewayTimeout
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return errorpage.ActionUpstreamTimeout, http.StatusGatewayTimeout
+	}
+	switch proxyStatusCode {
+	case http.StatusBadGateway:
+		return errorpage.ActionUpstreamUnreachable, http.StatusBadGateway
+	case http.StatusGatewayTimeout:
+		return errorpage.ActionUpstreamTimeout, http.StatusGatewayTimeout
+	}
+	return errorpage.ActionProxyError, 521
 }
 
 // Serve error page with status code, using the template assigned to the action in the error page manager
