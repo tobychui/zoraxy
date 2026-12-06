@@ -346,6 +346,12 @@
                     $('[name="oldPassword"]').val('');
                     $('[name="newPassword"]').val('');
                     $('[name="confirmNewPassword"]').val('');
+                    //Offer to end this session. No answer keeps the user logged in
+                    confirmBox("Password updated. Log out now?", function(choice){
+                        if (choice === true){
+                            logout();
+                        }
+                    });
                 }
             },
             error: function (xhr, status, error) {

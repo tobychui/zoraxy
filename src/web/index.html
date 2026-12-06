@@ -603,6 +603,9 @@
                 //Just to make sure there are no animation runnings
                 progressBar.stop();
 
+                //Drop the handlers of earlier prompts, or their callbacks fire again with this answer
+                $("#confirmBox .ui.button").off("click");
+
                 // Update the question to confirm
                 questionElement.text(question_to_confirm);
 
