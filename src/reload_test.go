@@ -310,6 +310,34 @@ func TestReloadBeforeStartUpIsRefusedWithoutPanic(t *testing.T) {
 	}
 }
 
+func TestReloadAPI(t *testing.T) {
+	dir := newProxyTestEnv(t)
+	startWithFiles(t, dir, testRule("a.example.net", "127.0.0.1:19001", dynamicproxy.AuthMethodNone))
+	writeRuleFile(t, dir, testRule("a.example.net", "127.0.0.1:19001", dynamicproxy.AuthMethodForward))
+
+	rec := httptest.NewRecorder()
+	ReverseProxyHandleReload(rec, httptest.NewRequest(http.MethodGet, "/api/proxy/reload", nil))
+	if !strings.Contains(rec.Body.String(), "error") {
+		t.Errorf("GET must be refused, got %q", rec.Body.String())
+	}
+	if got := runtimeAuthMethod(t, "a.example.net"); got != dynamicproxy.AuthMethodNone {
+		t.Fatalf("a GET changed the running rule (%d)", got)
+	}
+
+	rec = httptest.NewRecorder()
+	ReverseProxyHandleReload(rec, httptest.NewRequest(http.MethodPost, "/api/proxy/reload", nil))
+	var report ProxyReloadReport
+	if err := json.Unmarshal(rec.Body.Bytes(), &report); err != nil {
+		t.Fatalf("response is not the report: %q", rec.Body.String())
+	}
+	if len(report.Changed) != 1 || report.Changed[0] != "a.example.net" {
+		t.Errorf("report = %+v", report)
+	}
+	if got := runtimeAuthMethod(t, "a.example.net"); got != dynamicproxy.AuthMethodForward {
+		t.Errorf("POST did not apply the file (%d)", got)
+	}
+}
+
 // A restart loads the certificate folder again; a reload has to as well, or a
 // certificate placed next to a new rule is not found until the next restart.
 func TestReloadRefreshesTheLoadedCertificates(t *testing.T) {

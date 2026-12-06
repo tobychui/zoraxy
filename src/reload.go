@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"sync/atomic"
 
 	"imuslab.com/zoraxy/mod/dynamicproxy"
+	"imuslab.com/zoraxy/mod/utils"
 )
 
 /*
@@ -29,7 +31,7 @@ import (
 	and the other settings files, and the binary itself. A change to any of those
 	still needs a restart.
 
-	Trigger: SIGHUP to the process (see reload_signal.go).
+	Triggers: POST /api/proxy/reload (management session) and SIGHUP to the process.
 */
 
 // proxyRulesLoaded is true once start up has read the rule folder. A reload before
@@ -39,17 +41,17 @@ var proxyRulesLoaded atomic.Bool
 var proxyReloadLock sync.Mutex
 
 type ProxyReloadFailure struct {
-	File  string
-	Error string
+	File  string `json:"file"`
+	Error string `json:"error"`
 }
 
 type ProxyReloadReport struct {
-	Loaded      []string //Rules that were not running and are now
-	Changed     []string //Running rules replaced because their file differs
-	Removed     []string //Running rules whose file is gone
-	Unchanged   int      //Running rules left as they were
-	RootChanged bool
-	Failed      []ProxyReloadFailure
+	Loaded      []string             `json:"loaded"`    //Rules that were not running and are now
+	Changed     []string             `json:"changed"`   //Running rules replaced because their file differs
+	Removed     []string             `json:"removed"`   //Running rules whose file is gone
+	Unchanged   int                  `json:"unchanged"` //Running rules left as they were
+	RootChanged bool                 `json:"rootChanged"`
+	Failed      []ProxyReloadFailure `json:"failed"`
 }
 
 func (r *ProxyReloadReport) Summary() string {
@@ -252,4 +254,26 @@ func runProxyReload(trigger string) (*ProxyReloadReport, error) {
 		reloadLog("reload from disk: "+f.File+" not loaded", errors.New(f.Error))
 	}
 	return report, err
+}
+
+// ReverseProxyHandleReload is POST /api/proxy/reload
+func ReverseProxyHandleReload(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		utils.SendErrorResponse(w, "Method not supported")
+		return
+	}
+	report, err := runProxyReload("api")
+	if report == nil {
+		utils.SendErrorResponse(w, err.Error())
+		return
+	}
+	js, _ := json.Marshal(report)
+	if err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		out, _ := json.Marshal(map[string]interface{}{"error": err.Error(), "report": report})
+		w.Write(out)
+		return
+	}
+	utils.SendJSONResponse(w, string(js))
 }

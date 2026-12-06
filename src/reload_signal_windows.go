@@ -2,5 +2,5 @@
 
 package main
 
-// SetupReloadHandler: Windows has no SIGHUP, so no handler is installed there.
+// SetupReloadHandler: Windows has no SIGHUP; POST /api/proxy/reload is the way to reload there.
 func SetupReloadHandler() (stop func()) { return func() {} }

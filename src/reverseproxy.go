@@ -285,7 +285,7 @@ func ReverseProxyInit() {
 		dynamicProxyRouter.SetProxyRouteAsRoot(defaultRootRouter)
 	}
 
-	//The rule folder has been read; a reload from disk (SIGHUP) may run from now on
+	//The rule folder has been read; a reload from disk (POST /api/proxy/reload, SIGHUP) may run from now on
 	proxyRulesLoaded.Store(true)
 
 	//Start Service
