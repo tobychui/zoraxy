@@ -24,6 +24,9 @@ func RegisterHTTPProxyRestAPI(authMiddleware *auth.PluginAuthMiddleware) {
 	authMiddleware.HandleFunc("/api/proxy/list", ReverseProxyList)
 	authMiddleware.HandleFunc("/api/proxy/listTags", ReverseProxyListTags)
 	authMiddleware.HandleFunc("/api/proxy/detail", ReverseProxyListDetail)
+	authMiddleware.HandleFunc("/api/proxy/add", ReverseProxyHandleAddEndpoint)
+	authMiddleware.HandleFunc("/api/proxy/setHostname", ReverseProxyHandleSetHostname)
+	authMiddleware.HandleFunc("/api/proxy/del", DeleteProxyEndpoint)
 	/* Reverse proxy upstream (load balance) */
 	authMiddleware.HandleFunc("/api/proxy/upstream/list", ReverseProxyUpstreamList)
 	authMiddleware.HandleFunc("/api/proxy/upstream/add", ReverseProxyUpstreamAdd)
@@ -34,10 +37,6 @@ func RegisterHTTPProxyRestAPI(authMiddleware *auth.PluginAuthMiddleware) {
 	authMiddleware.HandleFunc("/api/proxy/vdir/list", ReverseProxyListVdir)
 	/* Reverse proxy user-defined header */
 	authMiddleware.HandleFunc("/api/proxy/header/list", HandleCustomHeaderList)
-	/* Reverse proxy host domains */
-	authMiddleware.HandleFunc("/api/proxy/domain/create", pluginProxyDomainCreate)
-	authMiddleware.HandleFunc("/api/proxy/domain/rename", pluginProxyDomainRename)
-	authMiddleware.HandleFunc("/api/proxy/domain/delete", pluginProxyDomainDelete)
 	/* Reverse proxy auth related */
 	authMiddleware.HandleFunc("/api/proxy/auth/exceptions/list", ListProxyBasicAuthExceptionPaths)
 	/* ZorxAuth SSO per-endpoint exception rules */

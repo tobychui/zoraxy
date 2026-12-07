@@ -3,6 +3,7 @@
 package auth
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -12,6 +13,13 @@ import (
 const (
 	PLUGIN_API_PREFIX = "/plugin"
 )
+
+type pluginAPIRequestContextKey struct{}
+
+// IsPluginAPIRequest reports whether the request passed Plugin API key authentication.
+func IsPluginAPIRequest(r *http.Request) bool {
+	return r.Context().Value(pluginAPIRequestContextKey{}) == true
+}
 
 type PluginMiddlewareOptions struct {
 	DeniedHandler http.HandlerFunc //Thing(s) to do when request is rejected
@@ -60,7 +68,8 @@ func (m *PluginAuthMiddleware) HandleAuthCheck(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// Call the original handler
+	// Mark the request only after its API key and endpoint permission are validated.
+	r = r.WithContext(context.WithValue(r.Context(), pluginAPIRequestContextKey{}, true))
 	handler(w, r)
 }
 
