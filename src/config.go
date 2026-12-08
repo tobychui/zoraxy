@@ -43,32 +43,9 @@ type Record struct {
 Load Reverse Proxy Config from file and append it to current runtime proxy router
 */
 func LoadReverseProxyConfig(configFilepath string) error {
-	//Load the config file from disk
-	endpointConfig, err := os.ReadFile(configFilepath)
+	thisConfigEndpoint, err := ParseReverseProxyConfig(configFilepath)
 	if err != nil {
 		return err
-	}
-
-	//Parse it into dynamic proxy endpoint
-	thisConfigEndpoint := dynamicproxy.GetDefaultProxyEndpoint()
-	err = json.Unmarshal(endpointConfig, &thisConfigEndpoint)
-	if err != nil {
-		return err
-	}
-
-	//Make sure the tags are not nil
-	if thisConfigEndpoint.Tags == nil {
-		thisConfigEndpoint.Tags = []string{}
-	}
-
-	//Make sure the TLS options are not nil
-	if thisConfigEndpoint.TlsOptions == nil {
-		thisConfigEndpoint.TlsOptions = tlscert.GetDefaultHostSpecificTlsBehavior()
-	}
-
-	//Matching domain not set. Assume root
-	if thisConfigEndpoint.RootOrMatchingDomain == "" {
-		thisConfigEndpoint.RootOrMatchingDomain = "/"
 	}
 
 	switch thisConfigEndpoint.ProxyType {
@@ -95,6 +72,42 @@ func LoadReverseProxyConfig(configFilepath string) error {
 
 	SystemWideLogger.PrintAndLog("proxy-config", thisConfigEndpoint.RootOrMatchingDomain+" -> "+loadbalance.GetUpstreamsAsString(thisConfigEndpoint.ActiveOrigins)+" routing rule loaded", nil)
 	return nil
+}
+
+/*
+Read a proxy rule file and return it as a proxy endpoint that is not yet prepared
+for routing. Start up and the reload from disk both read rule files through this.
+*/
+func ParseReverseProxyConfig(configFilepath string) (dynamicproxy.ProxyEndpoint, error) {
+	//Load the config file from disk
+	thisConfigEndpoint := dynamicproxy.GetDefaultProxyEndpoint()
+	endpointConfig, err := os.ReadFile(configFilepath)
+	if err != nil {
+		return thisConfigEndpoint, err
+	}
+
+	//Parse it into dynamic proxy endpoint
+	err = json.Unmarshal(endpointConfig, &thisConfigEndpoint)
+	if err != nil {
+		return thisConfigEndpoint, err
+	}
+
+	//Make sure the tags are not nil
+	if thisConfigEndpoint.Tags == nil {
+		thisConfigEndpoint.Tags = []string{}
+	}
+
+	//Make sure the TLS options are not nil
+	if thisConfigEndpoint.TlsOptions == nil {
+		thisConfigEndpoint.TlsOptions = tlscert.GetDefaultHostSpecificTlsBehavior()
+	}
+
+	//Matching domain not set. Assume root
+	if thisConfigEndpoint.RootOrMatchingDomain == "" {
+		thisConfigEndpoint.RootOrMatchingDomain = "/"
+	}
+
+	return thisConfigEndpoint, nil
 }
 
 func filterProxyConfigFilename(filename string) string {
