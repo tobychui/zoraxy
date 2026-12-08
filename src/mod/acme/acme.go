@@ -41,14 +41,15 @@ var defaultNameservers = []string{
 }
 
 type CertificateInfoJSON struct {
-	AcmeName                     string   `json:"acme_name"`                       // ACME provider name
-	AcmeUrl                      string   `json:"acme_url"`                        // Custom ACME URL (if any)
-	SkipTLS                      bool     `json:"skip_tls"`                        // Skip TLS verification of upstream
-	UseDNS                       bool     `json:"dns"`                             // Use DNS challenge
-	PropTimeout                  int      `json:"prop_time"`                       // Propagation timeout
-	DNSServers                   []string `json:"dnsServers"`                      // DNS servers
-	DisableRecursiveNssCheck     bool     `json:"disable_recursive_nss_check"`     // Disable Recursive NSs Propagation Check
-	DisableAuthoritativeNssCheck bool     `json:"disable_authoritative_nss_check"` // Disable Authoritative NSs Propagation Check
+	AcmeName                     string             `json:"acme_name"`                       // ACME provider name
+	AcmeUrl                      string             `json:"acme_url"`                        // Custom ACME URL (if any)
+	SkipTLS                      bool               `json:"skip_tls"`                        // Skip TLS verification of upstream
+	KeyType                      certcrypto.KeyType `json:"keytype"`                         // Certificate KeyType
+	UseDNS                       bool               `json:"dns"`                             // Use DNS challenge
+	PropTimeout                  int                `json:"prop_time"`                       // Propagation timeout
+	DNSServers                   []string           `json:"dnsServers"`                      // DNS servers
+	DisableRecursiveNssCheck     bool               `json:"disable_recursive_nss_check"`     // Disable Recursive NSs Propagation Check
+	DisableAuthoritativeNssCheck bool               `json:"disable_authoritative_nss_check"` // Disable Authoritative NSs Propagation Check
 }
 
 type EABConfig struct {
@@ -102,7 +103,7 @@ func (a *ACMEHandler) writeFileWithMode(filename string, data []byte, mode os.Fi
 }
 
 // ObtainCert obtains a certificate for the specified domains.
-func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email string, caName string, caUrl string, skipTLS bool, useDNS bool, propagationTimeout int, dnsServers string, disableRecursiveNssCheck bool, disableAuthoritativeNssCheck bool) (bool, error) {
+func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email string, caName string, caUrl string, skipTLS bool, keyType certcrypto.KeyType, useDNS bool, propagationTimeout int, dnsServers string, disableRecursiveNssCheck bool, disableAuthoritativeNssCheck bool) (bool, error) {
 	ctx := context.TODO()
 
 	a.Logf("Obtaining certificate for: "+strings.Join(domains, ", "), nil)
@@ -190,6 +191,9 @@ func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email
 	// Load certificate info from JSON file
 	certInfo, err := LoadCertInfoJSON(fmt.Sprintf("./conf/certs/%s.json", certificateName))
 	if err == nil {
+		if certInfo.KeyType != "" {
+			keyType = certInfo.KeyType
+		}
 		useDNS = certInfo.UseDNS
 		if dnsServers == "" && certInfo.DNSServers != nil && len(certInfo.DNSServers) > 0 {
 			dnsServers = strings.Join(certInfo.DNSServers, ",")
@@ -203,6 +207,13 @@ func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email
 		if certInfo.DisableAuthoritativeNssCheck {
 			disableAuthoritativeNssCheck = certInfo.DisableAuthoritativeNssCheck
 		}
+	}
+
+	if keyType == "" {
+		keyType = certcrypto.EC384
+	}
+	if !certcrypto.IsSupported(keyType) {
+		return false, errors.New("Invalid certificate key type: " + keyType.String())
 	}
 
 	// Ensure at least one NSs propagation check is enabled
@@ -358,7 +369,7 @@ func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email
 	request := certificate.ObtainRequest{
 		Domains: domains,
 		Bundle:  true,
-		KeyType: certcrypto.RSA2048,
+		KeyType: keyType,
 	}
 
 	certificates, err := client.Certificate.Obtain(ctx, request)
@@ -385,6 +396,7 @@ func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email
 		AcmeName:                     caName,
 		AcmeUrl:                      caUrl,
 		SkipTLS:                      skipTLS,
+		KeyType:                      keyType,
 		UseDNS:                       useDNS,
 		PropTimeout:                  propagationTimeout,
 		DNSServers:                   dnsNameservers,
@@ -548,6 +560,16 @@ func (a *ACMEHandler) HandleRenewCertificate(w http.ResponseWriter, r *http.Requ
 	}
 
 	skipTLS, _ := utils.PostBool(r, "skipTLS")
+
+	keyTypeString, _ := utils.PostPara(r, "keyType")
+	if keyTypeString == "" {
+		keyTypeString = "EC384"
+	}
+	keyType, err := certcrypto.ToKeyType(keyTypeString)
+	if err != nil {
+		utils.SendErrorResponse(w, "Invalid KeyType: "+keyTypeString)
+	}
+
 	dns, _ := utils.PostBool(r, "dns")
 
 	// Default propagation timeout is 600 seconds (10 minutes)
@@ -608,7 +630,7 @@ func (a *ACMEHandler) HandleRenewCertificate(w http.ResponseWriter, r *http.Requ
 	disableRecursiveNssCheck, _ := utils.PostBool(r, "disable_recursive_nss_check")
 	disableAuthoritativeNssCheck, _ := utils.PostBool(r, "disable_authoritative_nss_check")
 
-	result, err := a.ObtainCert(cleanedDomains, filename, email, ca, caUrl, skipTLS, dns, propagationTimeout, dnsServersString, disableRecursiveNssCheck, disableAuthoritativeNssCheck)
+	result, err := a.ObtainCert(cleanedDomains, filename, email, ca, caUrl, skipTLS, keyType, dns, propagationTimeout, dnsServersString, disableRecursiveNssCheck, disableAuthoritativeNssCheck)
 	if err != nil {
 		utils.SendErrorResponse(w, jsonEscape(err.Error()))
 		return

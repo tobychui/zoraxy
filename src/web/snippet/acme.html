@@ -144,6 +144,44 @@
           </div>
         </div>
       </div>
+      <div class="field" id="caInput" style="display:none;">
+        <label>ACME Server URL</label>
+        <input id="caURL" type="text" placeholder="https://example.com/acme/dictionary">
+      </div>
+      <div class="field" id="kidInput" style="display:none;">
+        <label>EAB Credentials (KID) for current provider</label>
+        <input id="eab_kid" type="text" placeholder="Leave this field blank to keep the current configuration">
+      </div>
+      <div class="field" id="hmacInput" style="display:none;">
+        <label>EAB HMAC Key for current provider</label>
+        <input id="eab_hmac" type="text" placeholder="Leave this field blank to keep the current configuration">
+      </div>
+      <div class="field" id="skipTLS" style="display:none;">
+        <div class="ui checkbox">
+          <input type="checkbox" id="skipTLSCheckbox">
+          <label>Ignore TLS/SSL Verification Error<br><small>E.g. self-signed, expired certificate (Not
+              Recommended)</small></label>
+        </div>
+      </div>
+      <div class="field">
+        <label>Certificate KeyType</label>
+        <div class="ui selection dropdown" id="keyType">
+          <input type="hidden" name="keyType">
+          <i class="dropdown icon"></i>
+          <div class="default text">ECDSA P-384</div>
+          <div class="menu">
+            <div class="item" data-value="RSA2048">RSA-2048</div>
+            <div class="item" data-value="RSA3072">RSA-3072</div>
+            <div class="item" data-value="RSA4096">RSA-4096</div>
+            <div class="item" data-value="RSA8192">RSA-8192</div>
+            <div class="item" data-value="EC256">ECDSA P-256</div>
+            <div class="item" data-value="EC384">ECDSA P-384</div>
+            <div class="item" data-value="MLDSA44">ML-DSA 44</div>
+            <div class="item" data-value="MLDSA65">ML-DSA 65</div>
+            <div class="item" data-value="MLDSA87">ML-DSA 87</div>
+          </div>
+        </div>
+      </div>
       <div class="field" id="dnsChallenge">
         <div class="ui checkbox">
           <input type="checkbox" id="useDnsChallenge" onchange="toggleDnsChallenge()">
@@ -212,25 +250,6 @@
             propagation verification. Disable this if direct outbound DNS traffic to Internet nameservers is blocked and
             all DNS resolution is handled through an internal recursive resolver. When disabled, Recursive NSs
             Propagation Check is automatically enabled to ensure at least one propagation check remains active.</div>
-        </div>
-      </div>
-      <div class="field" id="caInput" style="display:none;">
-        <label>ACME Server URL</label>
-        <input id="caURL" type="text" placeholder="https://example.com/acme/dictionary">
-      </div>
-      <div class="field" id="kidInput" style="display:none;">
-        <label>EAB Credentials (KID) for current provider</label>
-        <input id="eab_kid" type="text" placeholder="Leave this field blank to keep the current configuration">
-      </div>
-      <div class="field" id="hmacInput" style="display:none;">
-        <label>EAB HMAC Key for current provider</label>
-        <input id="eab_hmac" type="text" placeholder="Leave this field blank to keep the current configuration">
-      </div>
-      <div class="field" id="skipTLS" style="display:none;">
-        <div class="ui checkbox">
-          <input type="checkbox" id="skipTLSCheckbox">
-          <label>Ignore TLS/SSL Verification Error<br><small>E.g. self-signed, expired certificate (Not
-              Recommended)</small></label>
         </div>
       </div>
       <button id="obtainButton" class="ui basic button" type="submit"><i class="yellow refresh icon"></i> Get
@@ -813,6 +832,7 @@
       var dnsServers = $("#dnsInput").val();
       var disableRecursiveNss = $("#disableRecursiveNssCheckbox")[0].checked;
       var disableAuthoritativeNss = $("#disableAuthoritativeNssCheckbox")[0].checked;
+      var keyType = $("#keyType").dropdown("get value");
 
       $.ajax({
         url: "/api/acme/obtainCert",
@@ -823,6 +843,7 @@
           email: email,
           ca: ca,
           caURL: caURL,
+          keyType: keyType,
           skipTLS: skipTLSValue,
           dns: dns,
           dnsServers: dnsServers,
