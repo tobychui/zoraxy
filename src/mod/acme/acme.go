@@ -147,7 +147,7 @@ func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email
 		a.Logf("Reusing existing ACME account for "+caUrl, nil)
 	} else {
 		// generate private key
-		privateKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		privateKey, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 		if err != nil {
 			a.Logf("Private key generation failed", err)
 			return false, err
