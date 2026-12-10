@@ -176,8 +176,11 @@ func (p *Plugin) HandleDynamicRoute(w http.ResponseWriter, r *http.Request, clie
 	return true, nil
 }
 
-// sniffBodyMaxKB caps the body prefix a plugin can ask for: the in-memory
-// body size of Coraza's recommended configuration, enough for a WAF.
+// sniffBodyMaxKB caps the body prefix a plugin can ask for. For every request
+// with a body on the plugin's routes, Zoraxy reads the prefix into memory before
+// anything is forwarded, holds it until the body has been passed on and sends
+// it again base64-encoded in the sniff payload. The cap bounds that memory and
+// the wait before forwarding, whatever a plugin declares.
 const sniffBodyMaxKB = 128
 
 // sniffBodyLimit turns the declared KiB into bytes: 0 for none, at most 128 KiB.
