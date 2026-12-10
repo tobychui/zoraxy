@@ -115,8 +115,10 @@ func (p *Plugin) HandleDynamicRoute(w http.ResponseWriter, r *http.Request, clie
 	resp, err := sniff(r, sniffURL.String(), jsonData, uniqueRequestID)
 	if err != nil {
 		if r.Context().Err() != nil {
-			// The request was abandoned (the client left, or the server is
-			// shutting down) while the plugin was deciding: nothing to forward.
+			// The client left while the plugin was deciding: nothing to
+			// forward. Go's HTTP/1 server notices a closed connection only
+			// once the request body has been read, so a request whose body
+			// is still unread ends here like any other failed call.
 			return true, nil
 		}
 		// Plugin not reachable or too slow, let the next plugin handle the request
@@ -197,15 +199,13 @@ func sniff(r *http.Request, sniffURL string, payload []byte, requestID string) (
 	if err != nil {
 		return nil, err
 	}
-	// Read the rest of a short answer of known length so the connection can
-	// be reused; an answer that does not arrive in time is a failed call.
-	// Any other body is closed unread (the connection is dropped), so an
-	// answer body without a length cannot delay the request.
+	// The status and headers are the plugin's answer. The rest of a short
+	// answer of known length is read only so the connection can be reused:
+	// if it does not arrive in time, the answer stands and the connection is
+	// dropped. Any other body is closed unread, so an answer body without a
+	// length cannot delay the request.
 	if resp.ContentLength >= 0 && resp.ContentLength <= sniffDrainMax {
-		if _, err := io.Copy(io.Discard, resp.Body); err != nil {
-			resp.Body.Close()
-			return nil, err
-		}
+		_, _ = io.Copy(io.Discard, resp.Body)
 	}
 	resp.Body.Close()
 	return resp, nil

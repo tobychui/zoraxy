@@ -3,6 +3,7 @@ package plugins
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -315,33 +316,119 @@ func TestSniffSkipsAPluginThatIsNotRunning(t *testing.T) {
 	}
 }
 
-// A short answer that announces its length but does not arrive is a failed
-// call: the plugin is skipped after the timeout and nothing is forwarded.
-func TestSniffSkipsAShortAnswerThatDoesNotArrive(t *testing.T) {
+// The status and headers are the plugin's answer: when the rest of a short
+// answer is cut off or does not arrive in time, a deny still denies and a
+// take still goes to the ingress.
+func TestSniffKeepsTheAnswerWhenItsBodyDoesNotArrive(t *testing.T) {
 	withSniffTimeout(t, 300*time.Millisecond)
-	inIngress := make(chan struct{}, 1)
-	p, _, stop := startCountingSniffer(t, func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Length", "100")
-		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("only a part"))
-		w.(http.Flusher).Flush()
-		<-r.Context().Done()
-	}, func(w http.ResponseWriter, r *http.Request) {
-		inIngress <- struct{}{}
-		w.WriteHeader(http.StatusOK)
-	})
+	stalled := func(status int) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Length", "100")
+			w.WriteHeader(status)
+			w.Write([]byte("only a part"))
+			w.(http.Flusher).Flush()
+			select {
+			case <-r.Context().Done():
+			case <-time.After(3 * time.Second):
+			}
+		}
+	}
+	cut := func(status int) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			conn, buf, err := w.(http.Hijacker).Hijack()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			defer conn.Close()
+			fmt.Fprintf(buf, "HTTP/1.1 %d Answer\r\nContent-Length: 100\r\n\r\nonly a part", status)
+			buf.Flush()
+		}
+	}
+	deny := int(zoraxy_plugin.ControlStatusCode_DENY)
+	for _, tc := range []struct {
+		name  string
+		sniff http.HandlerFunc
+		take  bool
+	}{
+		{"deny, body stalls", stalled(deny), false},
+		{"deny, body cut off", cut(deny), false},
+		{"take, body stalls", stalled(http.StatusOK), true},
+		{"take, body cut off", cut(http.StatusOK), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var ingress atomic.Int64
+			p, _, stop := startCountingSniffer(t, tc.sniff, func(w http.ResponseWriter, r *http.Request) {
+				ingress.Add(1)
+				w.WriteHeader(http.StatusOK)
+			})
+			defer stop()
+			type result struct {
+				handled bool
+				denial  *Denial
+				status  int
+			}
+			done := make(chan result, 1)
+			go func() {
+				rec := httptest.NewRecorder()
+				h, d := p.HandleDynamicRoute(rec, httptest.NewRequest("GET", "http://example.com/", nil), "203.0.113.5")
+				done <- result{h, d, rec.Code}
+			}()
+			select {
+			case r := <-done:
+				if !r.handled {
+					t.Fatal("the plugin's answer was dropped and the request went on upstream")
+				}
+				if tc.take {
+					if r.denial != nil || ingress.Load() != 1 {
+						t.Fatalf("a take must reach the ingress once, got denial=%v ingress=%d", r.denial, ingress.Load())
+					}
+				} else if r.denial == nil || r.status != http.StatusForbidden || ingress.Load() != 0 {
+					t.Fatalf("a deny must be answered by Zoraxy, got denial=%v status=%d ingress=%d", r.denial, r.status, ingress.Load())
+				}
+			case <-time.After(10 * time.Second):
+				t.Fatal("the request still waits for the rest of the answer")
+			}
+		})
+	}
+}
+
+// Over a real HTTP/1 connection: a client that closes the connection while
+// the plugin decides ends the sniff call long before the timeout, and nothing
+// is forwarded. Go notices the close at once for a request without a body.
+func TestSniffStopsWhenAnHTTP1ClientCloses(t *testing.T) {
+	withSniffTimeout(t, 30*time.Second)
+	p, s, stop := startCountingSniffer(t, hang, nil)
 	defer stop()
-	done := make(chan bool, 1)
-	go func() {
-		h, _ := p.HandleDynamicRoute(httptest.NewRecorder(), httptest.NewRequest("GET", "http://example.com/", nil), "203.0.113.5")
-		done <- h
-	}()
+	type result struct {
+		handled bool
+		took    time.Duration
+	}
+	done := make(chan result, 1)
+	front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		h, _ := p.HandleDynamicRoute(w, r, "203.0.113.5")
+		done <- result{h, time.Since(start)}
+	}))
+	defer front.Close()
+	conn, err := net.Dial("tcp", front.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Write([]byte("GET / HTTP/1.1\r\nHost: example.com\r\n\r\n")); err != nil {
+		t.Fatal(err)
+	}
+	s.waitStarted(t)
+	conn.Close()
 	select {
-	case handled := <-done:
-		if handled || len(inIngress) != 0 {
-			t.Fatalf("an answer that does not arrive must be skipped, got handled=%v, ingress reached=%v", handled, len(inIngress) != 0)
+	case r := <-done:
+		if !r.handled {
+			t.Fatal("a request whose client left must not be forwarded")
+		}
+		if r.took > 5*time.Second {
+			t.Fatalf("the closed connection was noticed only after %s", r.took)
 		}
 	case <-time.After(10 * time.Second):
-		t.Fatal("the request still waits for the rest of the answer")
+		t.Fatal("the sniff call does not stop when the HTTP/1 client closes the connection")
 	}
 }
