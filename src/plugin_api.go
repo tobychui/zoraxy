@@ -24,6 +24,9 @@ func RegisterHTTPProxyRestAPI(authMiddleware *auth.PluginAuthMiddleware) {
 	authMiddleware.HandleFunc("/api/proxy/list", ReverseProxyList)
 	authMiddleware.HandleFunc("/api/proxy/listTags", ReverseProxyListTags)
 	authMiddleware.HandleFunc("/api/proxy/detail", ReverseProxyListDetail)
+	authMiddleware.HandleFunc("/api/proxy/add", ReverseProxyHandleAddEndpoint)
+	authMiddleware.HandleFunc("/api/proxy/setHostname", ReverseProxyHandleSetHostname)
+	authMiddleware.HandleFunc("/api/proxy/del", DeleteProxyEndpoint)
 	/* Reverse proxy upstream (load balance) */
 	authMiddleware.HandleFunc("/api/proxy/upstream/list", ReverseProxyUpstreamList)
 	authMiddleware.HandleFunc("/api/proxy/upstream/add", ReverseProxyUpstreamAdd)
