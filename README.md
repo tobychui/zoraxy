@@ -192,7 +192,7 @@ There is a wikipage with [Frequently-Asked-Questions](https://github.com/tobychu
 
 ## Global Area Network Controller
 
-Moved to official plugin repo, see [ztnc](https://github.com/aroz-online/zoraxy-official-plugins/tree/main/src/ztnc) plugin
+The ztnc plugin is maintained in a separate repository; see [ztnc](https://github.com/aroz-online/ztnc).
 
 ## Web SSH
 
