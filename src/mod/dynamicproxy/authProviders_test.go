@@ -147,3 +147,47 @@ func TestHandleBasicAuthHonoursPathException(t *testing.T) {
 		})
 	}
 }
+
+// RFC 2396 backends (Tomcat, Flask) strip ";..." path parameters before resolving
+// dot segments, so "/public/..;/admin" is served as "/admin". A rule matched under
+// RFC 2396 must not exempt such requests, with or without case folding. Under
+// RFC 3986 (the default) the original matching is kept.
+func TestHandleBasicAuthRFC2396PathMatching(t *testing.T) {
+	rfc2396Rule := func(prefix string, caseInsensitive bool) *BasicAuthExceptionRule {
+		rule := pathRule(prefix, caseInsensitive)
+		rule.RFC2396PathMatching = true
+		return rule
+	}
+	targets := []string{
+		"/public/..;/admin/secret.txt",
+		"/public/..;jsessionid=x/admin/secret.txt",
+		"/PUBLIC/..;/admin/secret.txt",
+		"/public/..%5cadmin/secret.txt",
+		"/public/%252e%252e/admin/secret.txt",
+		"/admin%2f..%2fpublic/secret.txt",
+	}
+	for _, caseInsensitive := range []bool{false, true} {
+		for _, target := range targets {
+			pe := newBasicAuthEndpoint(rfc2396Rule("/public", caseInsensitive))
+			r := httptest.NewRequest(http.MethodGet, target, nil)
+			w := httptest.NewRecorder()
+			if err := handleBasicAuth(w, r, pe); err == nil || w.Code != http.StatusUnauthorized {
+				t.Errorf("%s (caseInsensitive=%v) bypassed basic auth under RFC 2396: err=%v status=%d", target, caseInsensitive, err, w.Code)
+			}
+		}
+	}
+
+	//Ordinary requests, including a Java session id, stay exempt under RFC 2396
+	for _, target := range []string{"/public", "/public/logo.png", "/public/index.jsp;jsessionid=ABC"} {
+		pe := newBasicAuthEndpoint(rfc2396Rule("/public", false))
+		if err := handleBasicAuth(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, target, nil), pe); err != nil {
+			t.Errorf("%s should stay exempt under RFC 2396, got %v", target, err)
+		}
+	}
+
+	//RFC 3986 is the default and keeps the original matching
+	pe := newBasicAuthEndpoint(pathRule("/public", false))
+	if !basicAuthExceptionMatched(pe, httptest.NewRequest(http.MethodGet, "/public/..;/admin/secret.txt", nil)) {
+		t.Errorf("under RFC 3986 \"..;\" must be matched as a literal segment")
+	}
+}

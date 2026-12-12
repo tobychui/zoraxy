@@ -1408,11 +1408,20 @@ func AddProxyBasicAuthExceptionPaths(w http.ResponseWriter, r *http.Request) {
 		}
 		// Match the prefix without regard to letter case. Defaults to false (case sensitive).
 		caseInsensitive, _ := utils.PostBool(r, "caseinsensitive")
+		// URI specification of the upstream: rfc3986 (latest, default) or rfc2396 (Tomcat, legacy).
+		// Under rfc2396 paths such as /public/..;/admin do not match the prefix.
+		uriSpec, _ := utils.PostPara(r, "urispec")
+		uriSpec = strings.ToLower(strings.TrimSpace(uriSpec))
+		if uriSpec != "" && uriSpec != "rfc3986" && uriSpec != "rfc2396" {
+			utils.SendErrorResponse(w, "Invalid URI specification given")
+			return
+		}
 
 		targetProxy.AuthenticationProvider.BasicAuthExceptionRules = append(targetProxy.AuthenticationProvider.BasicAuthExceptionRules, &dynamicproxy.BasicAuthExceptionRule{
-			RuleType:        dynamicproxy.AuthExceptionType_Paths,
-			PathPrefix:      strings.TrimSpace(matchingPrefix),
-			CaseInsensitive: caseInsensitive,
+			RuleType:            dynamicproxy.AuthExceptionType_Paths,
+			PathPrefix:          strings.TrimSpace(matchingPrefix),
+			CaseInsensitive:     caseInsensitive,
+			RFC2396PathMatching: uriSpec == "rfc2396",
 		})
 
 	case EXCEPTION_TYPE_IP:

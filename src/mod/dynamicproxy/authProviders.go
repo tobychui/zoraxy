@@ -98,6 +98,11 @@ func basicAuthExceptionMatched(pe *ProxyEndpoint, r *http.Request) bool {
 		exceptionType := exceptionRule.RuleType
 		switch exceptionType {
 		case AuthExceptionType_Paths:
+			if exceptionRule.RFC2396PathMatching && pathmatch.RequestPathIsAmbiguous(requestTarget) {
+				//An RFC 2396 backend may serve a path outside this prefix, e.g. Tomcat
+				//serves "/public/..;/admin" as "/admin", so the exception cannot apply
+				continue
+			}
 			//Path matching is case sensitive unless the rule opts out of it
 			matched := pathmatch.RequestPathWithinPrefix(requestTarget, exceptionRule.PathPrefix)
 			if exceptionRule.CaseInsensitive {

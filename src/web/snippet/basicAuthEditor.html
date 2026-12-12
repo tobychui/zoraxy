@@ -55,12 +55,13 @@
                         <th>Exception Type</th>
                         <th>Path Prefix / CIDR</th>
                         <th>Case Matching</th>
+                        <th>URI Specification</th>
                         <th>Trust Proxy</th>
                         <th>Remove</th>
                     </tr></thead>
                     <tbody id="exclusionPaths">
                     <tr>
-                        <td colspan="5"><i class="ui green circle check icon"></i> No Exclusion Rule</td>
+                        <td colspan="6"><i class="ui green circle check icon"></i> No Exclusion Rule</td>
                     </tr>
                     </tbody>
                 </table>
@@ -85,10 +86,19 @@
                         <input type="checkbox" id="newExclusionCaseSensitive" checked>
                         <label for="newExclusionCaseSensitive">Case sensitive</label>
                     </div>
-                    <div class="ui basic message" style="margin-top: 0.6em;">
-                        <i class="ui info circle icon"></i>
+                    <p><small>
                         Request paths are case sensitive by default, so a rule for <code>/public/</code> will not exclude <code>/Public/</code>. Uncheck this if your upstream service treats those as the same resource.
-                    </div>
+                    </small></p>
+                </div>
+                <div class="field" id="uriSpecField">
+                    <label>URI Specification</label>
+                    <select class="ui basic fluid dropdown" id="newExclusionUriSpec">
+                        <option value="rfc3986">RFC 3986 URI Specification (latest)</option>
+                        <option value="rfc2396">RFC 2396 URI Specification (legacy, e.g. Tomcat)</option>
+                    </select>
+                    <p><small>
+                        Upstreams following RFC 2396, such as Tomcat, read a path like <code>/public/..;/admin</code> as <code>/admin</code>, so a <code>/public/</code> exclusion would expose <code>/admin</code> as well. Choose RFC 2396 if your upstream is one of them: such paths will then require authentication instead of being excluded. Under RFC 3986, followed by most web servers, <code>..;</code> is a normal folder name.
+                    </small></p>
                 </div>
                 <div class="field" id="trustedProxyField" style="display: none;">
                     <div class="ui checkbox">
@@ -144,15 +154,20 @@
                         $('#trustedProxyField').show();
                         $('#caseSensitiveField').hide();
                         $('#newExclusionCaseSensitive').prop('checked', true);
+                        $('#uriSpecField').hide();
+                        $('#newExclusionUriSpec').dropdown('set selected', 'rfc3986');
                     } else {
                         $('#exclusionPathField').show();
                         $('#exclusionIPField').hide();
                         $('#trustedProxyField').hide();
                         $('#caseSensitiveField').show();
+                        $('#uriSpecField').show();
                         $('#newExclusionTrustProxy').prop('checked', false);
                     }
                 }
             });
+            $('#newExclusionUriSpec').dropdown();
+            $('#newExclusionUriSpec').dropdown('set selected', 'rfc3986');
             $('#exceptionTypeDropdown').dropdown('set selected', 'path');
 
             function loadBasicAuthCredentials(uuid){
@@ -223,6 +238,7 @@
                 let trustProxy = exceptionType == 0x1 && $('#newExclusionTrustProxy').is(':checked');
                 //The checkbox states the wanted behavior, the API takes the opposite flag
                 let caseInsensitive = exceptionType == 0x0 && !$('#newExclusionCaseSensitive').is(':checked');
+                let uriSpec = exceptionType == 0x0 ? $('#newExclusionUriSpec').val() : "rfc3986";
                 if (exceptionType == 0x0){
                     //Check if the path is empty
                     
@@ -245,7 +261,8 @@
                         prefix: newExclusionPathMatchingPrefix,
                         cidr: newExclusionIP,
                         trustproxy: trustProxy,
-                        caseinsensitive: caseInsensitive
+                        caseinsensitive: caseInsensitive,
+                        urispec: uriSpec
                     },
                     method: "POST",
                     success: function(data){
@@ -258,6 +275,7 @@
                             $('#newExclusionIP').val("");
                             $('#newExclusionTrustProxy').prop('checked', false);
                             $('#newExclusionCaseSensitive').prop('checked', true);
+                            $('#newExclusionUriSpec').dropdown('set selected', 'rfc3986');
                         }
                     }
                 });
@@ -332,7 +350,7 @@
                     }else{
                         if (data.length == 0){
                             $("#exclusionPaths").html(` <tr>
-                                <td colspan="5"><i class="ui green circle check icon"></i> No Path Excluded</td>
+                                <td colspan="6"><i class="ui green circle check icon"></i> No Path Excluded</td>
                             </tr>`);
                         }else{
                             $("#exclusionPaths").html("");
@@ -346,6 +364,16 @@
                                     }
                                 } else {
                                     caseBadge = notApplicableIcon();
+                                }
+                                let uriSpecBadge = '';
+                                if (rule.RuleType == 0x0) {
+                                    if (rule.RFC2396PathMatching) {
+                                        uriSpecBadge = `<span title="RFC 2396 (Tomcat, Flask). Paths such as /public/..;/admin are not excluded.">RFC 2396</span>`;
+                                    } else {
+                                        uriSpecBadge = `<span title="RFC 3986 (latest). Paths are matched as most web servers read them.">RFC 3986</span>`;
+                                    }
+                                } else {
+                                    uriSpecBadge = notApplicableIcon();
                                 }
                                 let trustProxyBadge = '';
                                 if (rule.RuleType == 0x1) {
@@ -361,6 +389,7 @@
                                     <td>${exceptionTypeToString(rule.RuleType)}</td>
                                     <td>${rule.PathPrefix || rule.CIDR }</td>
                                     <td>${caseBadge}</td>
+                                    <td>${uriSpecBadge}</td>
                                     <td>${trustProxyBadge}</td>
                                     <td><button class="ui red basic mini circular icon button" onclick="removeExceptionPath(this);" etype="${rule.RuleType}" prefix="${rule.PathPrefix || rule.CIDR}"><i class="ui red times icon"></i></button></td>
                                 </tr>`);

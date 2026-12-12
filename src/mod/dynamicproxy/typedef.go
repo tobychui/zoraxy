@@ -28,9 +28,9 @@ import (
 	"imuslab.com/zoraxy/mod/dynamicproxy/permissionpolicy"
 	"imuslab.com/zoraxy/mod/dynamicproxy/redirection"
 	"imuslab.com/zoraxy/mod/dynamicproxy/rewrite"
-	"imuslab.com/zoraxy/mod/mtls"
 	"imuslab.com/zoraxy/mod/geodb"
 	"imuslab.com/zoraxy/mod/info/logger"
+	"imuslab.com/zoraxy/mod/mtls"
 	"imuslab.com/zoraxy/mod/plugins"
 	"imuslab.com/zoraxy/mod/statistic"
 	"imuslab.com/zoraxy/mod/tlscert"
@@ -71,16 +71,16 @@ func (p TlsCipherProfile) IsValid() bool {
 /* Router Object Options */
 type RouterOption struct {
 	/* Basic Settings */
-	HostUUID           string //The UUID of Zoraxy, use for heading mod
-	HostVersion        string //The version of Zoraxy, use for heading mod
-	Port               int    //Incoming port
-	UseTls             bool   //Use TLS to serve incoming requsts
-	MinTLSVersion      uint16 //Minimum TLS version
+	HostUUID           string           //The UUID of Zoraxy, use for heading mod
+	HostVersion        string           //The version of Zoraxy, use for heading mod
+	Port               int              //Incoming port
+	UseTls             bool             //Use TLS to serve incoming requsts
+	MinTLSVersion      uint16           //Minimum TLS version
 	TlsCipherProfile   TlsCipherProfile //TLS cipher profile (see TlsCipherProfile enum and tlscipherprofile.go)
-	NoCache            bool   //Force set Cache-Control: no-store
-	ListenOnPort80     bool   //Enable port 80 http listener
-	ForceHttpsRedirect bool   //Force redirection of http to https endpoint
-	UseProxyProtocol   bool   //Enable PROXY protocol v1/v2 support for TLS listener
+	NoCache            bool             //Force set Cache-Control: no-store
+	ListenOnPort80     bool             //Enable port 80 http listener
+	ForceHttpsRedirect bool             //Force redirection of http to https endpoint
+	UseProxyProtocol   bool             //Enable PROXY protocol v1/v2 support for TLS listener
 
 	/* Routing Service Managers */
 	TlsManager         *tlscert.Manager          //TLS manager for serving SAN certificates
@@ -179,6 +179,12 @@ type BasicAuthExceptionRule struct {
 	CaseInsensitive bool              //If true, the path prefix is matched without regard to letter case
 	CIDR            string            //CIDR to match, e.g. 192.168.1.0/24 or IP address, e.g. 192.168.1.1
 	UseTrustedProxy bool              //If true, trust proxy headers (X-Real-Ip, CF-Connecting-IP, etc.) for CIDR matching. WARNING: enabling this allows header spoofing if the upstream proxy is not trusted.
+
+	//URI specification the path prefix is matched under. False (default) is RFC 3986 (latest),
+	//where ";" is an ordinary path character. True is RFC 2396 (Tomcat, Flask), where each segment
+	//may carry ";" parameters that the backend strips, e.g. Tomcat serves "/public/..;/admin" as
+	//"/admin". Under RFC 2396 the prefix does not match such paths (see pathmatch.RequestPathIsAmbiguous).
+	RFC2396PathMatching bool
 }
 
 // ZorxAuthExceptionRule defines an exception rule for ZorxAuth SSO authentication.
