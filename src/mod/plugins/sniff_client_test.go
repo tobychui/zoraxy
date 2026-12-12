@@ -432,3 +432,32 @@ func TestSniffStopsWhenAnHTTP1ClientCloses(t *testing.T) {
 		t.Fatal("the sniff call does not stop when the HTTP/1 client closes the connection")
 	}
 }
+
+// wrappedTransport stands for a program that replaced http.DefaultTransport,
+// e.g. to add tracing or a proxy. It is not an *http.Transport.
+type wrappedTransport struct{ http.RoundTripper }
+
+// A replaced http.DefaultTransport must carry the sniff calls, as it did when
+// each call used a zero http.Client.
+func TestSniffUsesAReplacedDefaultTransport(t *testing.T) {
+	original := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = original })
+	replaced := &wrappedTransport{RoundTripper: original}
+	http.DefaultTransport = replaced
+	var got http.RoundTripper = sniffTransport()
+	if got != http.RoundTripper(replaced) {
+		t.Fatalf("sniff transport = %T, want the replaced http.DefaultTransport", got)
+	}
+}
+
+// The stock transport keeps its settings and gets the larger idle pool.
+func TestSniffTransportClonesTheStockTransport(t *testing.T) {
+	var rt http.RoundTripper = sniffTransport()
+	got, ok := rt.(*http.Transport)
+	if !ok {
+		t.Fatalf("sniff transport = %T, want *http.Transport", rt)
+	}
+	if got == http.DefaultTransport || got.MaxIdleConnsPerHost != 64 || got.Proxy == nil {
+		t.Fatalf("want a clone with 64 idle connections per host and the stock proxy setting")
+	}
+}

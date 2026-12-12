@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -163,17 +164,27 @@ func (p *Plugin) HandleDynamicRoute(w http.ResponseWriter, r *http.Request, clie
 // that is not running, so a hung plugin cannot hold every request on its routes.
 var sniffTimeout = 3 * time.Second
 
-// sniffClient is shared by all sniff calls. It is http.DefaultTransport with
-// a larger idle pool: the default keeps two idle connections per plugin, so a
-// busy route opened a new connection for about every second request.
-var sniffClient = &http.Client{Transport: sniffTransport()}
+// sniffClient is shared by all sniff calls and built on the first one, so a
+// program that replaces http.DefaultTransport before that is still honoured.
+// It is http.DefaultTransport with a larger idle pool: the default keeps two
+// idle connections per plugin, so a busy route opened a new connection for
+// about every second request.
+var (
+	sniffClientOnce sync.Once
+	sniffClientInst *http.Client
+)
 
-func sniffTransport() *http.Transport {
+func sniffClient() *http.Client {
+	sniffClientOnce.Do(func() { sniffClientInst = &http.Client{Transport: sniffTransport()} })
+	return sniffClientInst
+}
+
+func sniffTransport() http.RoundTripper {
 	base, ok := http.DefaultTransport.(*http.Transport)
 	if !ok {
-		// http.DefaultTransport was replaced, e.g. by a wrapper: start from a
-		// plain transport, the sniff call is bounded by sniffTimeout anyway.
-		base = &http.Transport{Proxy: http.ProxyFromEnvironment, IdleConnTimeout: 90 * time.Second}
+		// http.DefaultTransport was replaced, e.g. by a wrapper: use it as is,
+		// like a zero http.Client would, only without the larger idle pool.
+		return http.DefaultTransport
 	}
 	t := base.Clone()
 	t.MaxIdleConnsPerHost = 64
@@ -195,7 +206,7 @@ func sniff(r *http.Request, sniffURL string, payload []byte, requestID string) (
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Zoraxy-RequestID", requestID)
-	resp, err := sniffClient.Do(req)
+	resp, err := sniffClient().Do(req)
 	if err != nil {
 		return nil, err
 	}
