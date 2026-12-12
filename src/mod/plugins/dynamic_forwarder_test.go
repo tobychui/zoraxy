@@ -1,6 +1,7 @@
 package plugins
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"io"
@@ -10,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"imuslab.com/zoraxy/mod/plugins/zoraxy_plugin"
 )
@@ -328,5 +330,244 @@ func TestHandleDynamicRoute_AbortedUploadIsAnsweredNotForwarded(t *testing.T) {
 	}
 	if rec.Code != http.StatusBadRequest || sniffed != 0 || *ingressHits != 0 {
 		t.Fatalf("want 400 without sniff or ingress, got %d / %d / %d", rec.Code, sniffed, *ingressHits)
+	}
+}
+
+// shortBodyWaits makes the prefix read give up quickly for a test.
+func shortBodyWaits(t *testing.T, idle, total time.Duration) {
+	t.Helper()
+	oldIdle, oldTotal := sniffBodyIdle, sniffBodyWait
+	sniffBodyIdle, sniffBodyWait = idle, total
+	t.Cleanup(func() { sniffBodyIdle, sniffBodyWait = oldIdle, oldTotal })
+}
+
+// A client that sends the start of a body and then waits for an answer
+// (request streaming) must still get its sniff call. What arrived goes to the
+// sniffer marked as truncated, so a pause cannot make an incomplete prefix look
+// complete; the rest still reaches the upstream unchanged and in order.
+func TestHandleDynamicRoute_PausedUploadIsSniffedAsTruncated(t *testing.T) {
+	shortBodyWaits(t, 150*time.Millisecond, 5*time.Second)
+	sniffed := make(chan zoraxy_plugin.DynamicSniffForwardRequest, 1)
+	p, _, stop := startSniffPlugin(t, func(w http.ResponseWriter, r *http.Request) {
+		sniffed <- decodeSniff(t, r)
+		w.WriteHeader(http.StatusNotImplemented) // skip: the test reads the body itself
+	})
+	defer stop()
+	p.Spec.DynamicCaptureSniffBodyKB = 64
+
+	first, rest := strings.Repeat("a", 1024), strings.Repeat("b", 2048)
+	pr, pw := io.Pipe()
+	defer pw.Close()
+	go func() { pw.Write([]byte(first)) }() // then nothing until the test sends the rest
+	req := httptest.NewRequest("POST", "http://example.com/stream", pr)
+	req.ContentLength = -1
+	done := make(chan bool, 1)
+	go func() {
+		handled, _ := p.HandleDynamicRoute(httptest.NewRecorder(), req, "203.0.113.5")
+		done <- handled
+	}()
+	var got zoraxy_plugin.DynamicSniffForwardRequest
+	select {
+	case got = <-sniffed:
+	case <-time.After(3 * time.Second):
+		pw.Write([]byte(rest)) // let the old code finish, then fail
+		pw.Close()
+		<-done
+		t.Fatal("3 s after the first 1 KiB the sniffer has not been called")
+	}
+	if !got.BodyIncluded || !got.BodyTruncated || string(got.Body) != first {
+		t.Fatalf("want the 1024 bytes that arrived, marked truncated; got included=%v truncated=%v len=%d", got.BodyIncluded, got.BodyTruncated, len(got.Body))
+	}
+	if <-done {
+		t.Fatal("skip must not be handled")
+	}
+	go func() { pw.Write([]byte(rest)); pw.Close() }()
+	all, err := io.ReadAll(req.Body)
+	if err != nil || string(all) != first+rest {
+		t.Fatalf("upstream must read the whole body in order, got %d bytes err=%v", len(all), err)
+	}
+}
+
+// A slow but steady upload is not cut short: every pause is below the idle
+// limit, so the sniffer sees the whole (short) body as complete.
+func TestHandleDynamicRoute_SteadySlowUploadKeepsTheFullPrefix(t *testing.T) {
+	shortBodyWaits(t, 300*time.Millisecond, 5*time.Second)
+	var got zoraxy_plugin.DynamicSniffForwardRequest
+	p, _, stop := startSniffPlugin(t, func(w http.ResponseWriter, r *http.Request) {
+		got = decodeSniff(t, r)
+		w.WriteHeader(http.StatusNotImplemented)
+	})
+	defer stop()
+	p.Spec.DynamicCaptureSniffBodyKB = 1
+
+	pr, pw := io.Pipe()
+	go func() {
+		for i := 0; i < 9; i++ { // 900 bytes, one piece every 50 ms
+			pw.Write([]byte(strings.Repeat(strconv.Itoa(i), 100)))
+			time.Sleep(50 * time.Millisecond)
+		}
+		pw.Close()
+	}()
+	req := httptest.NewRequest("POST", "http://example.com/upload", pr)
+	req.ContentLength = -1
+	p.HandleDynamicRoute(httptest.NewRecorder(), req, "203.0.113.5")
+	if !got.BodyIncluded || got.BodyTruncated || len(got.Body) != 900 {
+		t.Fatalf("want all 900 bytes, not truncated; got len=%d truncated=%v", len(got.Body), got.BodyTruncated)
+	}
+	if all, err := io.ReadAll(req.Body); err != nil || len(all) != 900 || string(all[:100]) != strings.Repeat("0", 100) {
+		t.Fatalf("upstream must read the whole body, got %d bytes err=%v", len(all), err)
+	}
+}
+
+// A client that trickles bytes just often enough to never pause long is cut
+// off by the overall wait, also marked truncated.
+func TestHandleDynamicRoute_TrickleStopsAtTheOverallWait(t *testing.T) {
+	shortBodyWaits(t, 200*time.Millisecond, 600*time.Millisecond)
+	sniffed := make(chan zoraxy_plugin.DynamicSniffForwardRequest, 1)
+	p, _, stop := startSniffPlugin(t, func(w http.ResponseWriter, r *http.Request) {
+		sniffed <- decodeSniff(t, r)
+		w.WriteHeader(http.StatusNotImplemented)
+	})
+	defer stop()
+	p.Spec.DynamicCaptureSniffBodyKB = 64
+
+	pr, pw := io.Pipe()
+	stopTrickle := make(chan struct{})
+	go func() {
+		for {
+			select {
+			case <-stopTrickle:
+				pw.Close()
+				return
+			case <-time.After(50 * time.Millisecond):
+				pw.Write([]byte("0123456789"))
+			}
+		}
+	}()
+	req := httptest.NewRequest("POST", "http://example.com/stream", pr)
+	req.ContentLength = -1
+	start := time.Now()
+	go p.HandleDynamicRoute(httptest.NewRecorder(), req, "203.0.113.5")
+	select {
+	case got := <-sniffed:
+		if !got.BodyTruncated || len(got.Body) == 0 || len(got.Body) >= 64*1024 {
+			t.Fatalf("want a partial prefix marked truncated, got len=%d truncated=%v", len(got.Body), got.BodyTruncated)
+		}
+		if waited := time.Since(start); waited > 2*time.Second {
+			t.Fatalf("the overall wait must stop the prefix read, took %v", waited)
+		}
+	case <-time.After(3 * time.Second):
+		close(stopTrickle)
+		t.Fatal("sniffer not called while the client kept trickling")
+	}
+	close(stopTrickle)
+}
+
+// A client that breaks off after the prefix read gave up reaches the upstream
+// as the same error, after the bytes that did arrive.
+func TestHandleDynamicRoute_ClientErrorAfterThePauseReachesTheUpstream(t *testing.T) {
+	shortBodyWaits(t, 100*time.Millisecond, 5*time.Second)
+	p, _, stop := startSniffPlugin(t, func(w http.ResponseWriter, r *http.Request) {
+		decodeSniff(t, r)
+		w.WriteHeader(http.StatusNotImplemented)
+	})
+	defer stop()
+	p.Spec.DynamicCaptureSniffBodyKB = 64
+
+	pr, pw := io.Pipe()
+	go func() { pw.Write([]byte("user=admin")) }()
+	req := httptest.NewRequest("POST", "http://example.com/stream", pr)
+	req.ContentLength = -1
+	done := make(chan struct{})
+	go func() { p.HandleDynamicRoute(httptest.NewRecorder(), req, "203.0.113.5"); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		pw.CloseWithError(io.ErrUnexpectedEOF)
+		<-done
+		t.Fatal("the prefix read must give up on a paused client")
+	}
+	pw.CloseWithError(io.ErrUnexpectedEOF)
+	all, err := io.ReadAll(req.Body)
+	if string(all) != "user=admin" || err != io.ErrUnexpectedEOF {
+		t.Fatalf("want the 10 bytes and then the client's error, got %q err=%v", all, err)
+	}
+}
+
+// pausedClient starts a real HTTP/1 front server that hands every request to
+// the plugin, opens a connection and sends the headers and a first chunk.
+func pausedClient(t *testing.T, p *Plugin) (net.Conn, func()) {
+	t.Helper()
+	front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if handled, _ := p.HandleDynamicRoute(w, r, "203.0.113.5"); !handled {
+			w.WriteHeader(http.StatusTeapot)
+		}
+	}))
+	conn, err := net.Dial("tcp", front.Listener.Addr().String())
+	if err != nil {
+		front.Close()
+		t.Fatal(err)
+	}
+	io.WriteString(conn, "POST /stream HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\na\r\nfirst-part\r\n")
+	return conn, func() { conn.Close(); front.Close() }
+}
+
+// Over a real connection: the client sends the first chunk and waits until
+// the sniffer was called before it sends the rest. The request must be sniffed
+// and then reach the ingress complete.
+func TestHandleDynamicRoute_PausedUploadOverARealConnection(t *testing.T) {
+	shortBodyWaits(t, 150*time.Millisecond, 5*time.Second)
+	sniffed := make(chan bool, 1)
+	p, ingressHits, stop := startSniffPlugin(t, func(w http.ResponseWriter, r *http.Request) {
+		got := decodeSniff(t, r)
+		sniffed <- got.BodyTruncated && string(got.Body) == "first-part"
+		w.WriteHeader(http.StatusOK) // accept: Zoraxy forwards to the ingress
+	})
+	defer stop()
+	p.Spec.DynamicCaptureSniffBodyKB = 64
+	conn, done := pausedClient(t, p)
+	defer done()
+
+	select {
+	case ok := <-sniffed:
+		if !ok {
+			t.Fatal("the sniffer must get the 10 bytes that arrived, marked truncated")
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("3 s after the first chunk the sniffer has not been called")
+	}
+	io.WriteString(conn, "c\r\n-second-part\r\n0\r\n\r\n")
+	conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("X-Ingress-Body-Len") != "22" || *ingressHits != 1 {
+		t.Fatalf("want the complete 22-byte body at the ingress once, got %d len=%s hits=%d", resp.StatusCode, resp.Header.Get("X-Ingress-Body-Len"), *ingressHits)
+	}
+}
+
+// A plugin that denies a paused upload answers the client at once: the client
+// that waits for an answer must not have to send more before it gets the 403.
+func TestHandleDynamicRoute_DenyOfAPausedUploadIsAnsweredAtOnce(t *testing.T) {
+	shortBodyWaits(t, 150*time.Millisecond, 5*time.Second)
+	p, ingressHits, stop := startSniffPlugin(t, func(w http.ResponseWriter, r *http.Request) {
+		decodeSniff(t, r)
+		w.WriteHeader(int(zoraxy_plugin.ControlStatusCode_DENY))
+	})
+	defer stop()
+	p.Spec.DynamicCaptureSniffBodyKB = 64
+	conn, done := pausedClient(t, p)
+	defer done()
+
+	conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if err != nil {
+		t.Fatalf("no answer to the paused client within 3 s: %v", err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden || *ingressHits != 0 {
+		t.Fatalf("want 403 without ingress, got %d hits=%d", resp.StatusCode, *ingressHits)
 	}
 }

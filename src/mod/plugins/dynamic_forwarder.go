@@ -2,6 +2,7 @@ package plugins
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"imuslab.com/zoraxy/mod/dynamicproxy/dpcore"
@@ -108,13 +110,16 @@ func (p *Plugin) HandleDynamicRoute(w http.ResponseWriter, r *http.Request, clie
 
 	// A plugin that declared dynamic_capture_sniff_body_kb gets a bounded
 	// prefix of the request body with its one sniff call.
+	bodyPending := false
 	if limit := sniffBodyLimit(p.Spec.DynamicCaptureSniffBodyKB); limit > 0 && requestHasBody(r) {
-		if err := attachSniffBody(r, &forwardReq, limit); err != nil {
+		pending, err := attachSniffBody(r, &forwardReq, limit)
+		if err != nil {
 			// The client broke off the upload. The request cannot complete,
 			// and forwarding the part read so far would skip the sniffer.
 			http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
 			return true, nil
 		}
+		bodyPending = pending
 	}
 
 	// Encode the custom request object into JSON
@@ -149,6 +154,13 @@ func (p *Plugin) HandleDynamicRoute(w http.ResponseWriter, r *http.Request, clie
 		status := http.StatusForbidden
 		if v, err := strconv.Atoi(resp.Header.Get("X-Zoraxy-Deny-Status")); err == nil && v >= 400 && v <= 599 {
 			status = v
+		}
+		if bodyPending {
+			// The read of a paused upload still waits for the client and holds
+			// the request body, which an HTTP/1 server needs before it can
+			// write the answer. A read deadline in the past ends that read, so
+			// the client gets the answer now; the connection closes after it.
+			http.NewResponseController(w).SetReadDeadline(time.Now())
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -199,24 +211,142 @@ func requestHasBody(r *http.Request) bool {
 	return r.Body != nil && r.Body != http.NoBody && r.ContentLength != 0
 }
 
+// sniffBodyIdle and sniffBodyWait bound how long the prefix read waits for the
+// client: it stops once the client has sent nothing for sniffBodyIdle, and
+// after sniffBodyWait in total. Without them, a client that sends the start of
+// a body and waits for an answer (request streaming) would hold its request in
+// front of the sniff call forever. What arrived by then goes to the sniffer
+// marked as truncated, like a body longer than the prefix: a pause must not
+// make an incomplete prefix look complete, or it would carry the rest past an
+// inspecting plugin. A slow but steady upload still delivers the full prefix.
+var (
+	sniffBodyIdle = 2 * time.Second
+	sniffBodyWait = 30 * time.Second
+)
+
 // attachSniffBody reads at most limit bytes of the request body into the
 // sniff payload and puts them back in front of the remaining body, so the
 // upstream (or the plugin ingress) still sees the complete, unchanged request.
-func attachSniffBody(r *http.Request, payload *zoraxy_plugin.DynamicSniffForwardRequest, limit int) error {
+// pending reports that the client paused and the read still waits for it.
+func attachSniffBody(r *http.Request, payload *zoraxy_plugin.DynamicSniffForwardRequest, limit int) (pending bool, err error) {
 	original := r.Body
 	// One byte more than the limit tells whether the body is longer.
-	buf, err := io.ReadAll(io.LimitReader(original, int64(limit)+1))
+	prefix := startPrefixRead(r.Context(), original, limit+1)
+	buf, complete, err := prefix.collect(r.Context(), sniffBodyIdle, sniffBodyWait)
 	if err != nil {
-		return err
+		return false, err
 	}
-	r.Body = &replayBody{Reader: io.MultiReader(bytes.NewReader(buf), original), Closer: original}
+	rest := io.Reader(original)
+	if !complete {
+		// The background read goes on; what it gets comes before the rest.
+		rest = prefix
+	}
+	r.Body = &replayBody{Reader: io.MultiReader(bytes.NewReader(buf), rest), Closer: original}
+	pending = !complete
 	payload.BodyIncluded = true
 	if len(buf) > limit {
-		payload.BodyTruncated = true
 		buf = buf[:limit]
+		complete = false
 	}
+	payload.BodyTruncated = !complete
 	payload.Body = buf
-	return nil
+	return pending, nil
+}
+
+// prefixRead reads up to n bytes of a body in the background, so waiting for
+// them can stop on a pause while the read itself goes on and nothing is lost.
+type prefixRead struct {
+	src    io.Reader
+	ctx    context.Context
+	chunks chan []byte // what the background read got, in order; closed when it stops
+	err    error       // why it stopped, nil after n bytes; set before chunks is closed
+	cur    []byte      // rest of the chunk being replayed
+	done   bool        // chunks is drained: the body itself follows
+}
+
+func startPrefixRead(ctx context.Context, src io.Reader, n int) *prefixRead {
+	p := &prefixRead{src: src, ctx: ctx, chunks: make(chan []byte)}
+	go func() {
+		defer close(p.chunks)
+		for n > 0 {
+			b := make([]byte, min(n, 32<<10))
+			k, err := src.Read(b)
+			if k > 0 {
+				select {
+				case p.chunks <- b[:k]:
+				case <-ctx.Done(): // the request is over, nobody reads this any more
+					p.err = ctx.Err()
+					return
+				}
+				n -= k
+			}
+			if err != nil {
+				p.err = err
+				return
+			}
+		}
+	}()
+	return p
+}
+
+// collect waits for the background read until it stops, the client pauses for
+// idle, or total has passed. complete reports that the read stopped by itself
+// (n bytes or the end of the body), so buf is all of the body up to n bytes.
+func (p *prefixRead) collect(ctx context.Context, idle, total time.Duration) (buf []byte, complete bool, err error) {
+	deadline := time.Now().Add(total)
+	for {
+		wait := min(idle, time.Until(deadline))
+		if wait <= 0 {
+			return buf, false, nil
+		}
+		pause := time.NewTimer(wait)
+		select {
+		case b, ok := <-p.chunks:
+			pause.Stop()
+			if !ok {
+				p.done = true
+				if p.err != nil && p.err != io.EOF {
+					return nil, false, p.err // the client broke off the upload
+				}
+				return buf, true, nil
+			}
+			buf = append(buf, b...)
+		case <-pause.C:
+			return buf, false, nil
+		case <-ctx.Done():
+			pause.Stop()
+			return nil, false, ctx.Err()
+		}
+	}
+}
+
+// Read replays what the background read gets after collect stopped waiting,
+// then continues with the body itself once that read has ended.
+func (p *prefixRead) Read(b []byte) (int, error) {
+	for !p.done {
+		if len(p.cur) > 0 {
+			n := copy(b, p.cur)
+			p.cur = p.cur[n:]
+			return n, nil
+		}
+		select {
+		case c, ok := <-p.chunks:
+			if !ok {
+				p.done = true
+				if p.err != nil {
+					return 0, p.err // the end of the body or the client's error
+				}
+				break // n bytes read: the rest of the body follows directly
+			}
+			p.cur = c
+		case <-p.ctx.Done():
+			return 0, p.ctx.Err()
+		}
+	}
+	if p.err != nil {
+		return 0, p.err
+	}
+	return p.src.Read(b)
 }
 
 type replayBody struct {
