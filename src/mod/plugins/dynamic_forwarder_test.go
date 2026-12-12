@@ -3,6 +3,7 @@ package plugins
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net"
@@ -444,10 +445,20 @@ func TestHandleDynamicRoute_TrickleStopsAtTheOverallWait(t *testing.T) {
 			}
 		}
 	}()
-	req := httptest.NewRequest("POST", "http://example.com/stream", pr)
+	ctx, cancel := context.WithCancel(context.Background())
+	req := httptest.NewRequest("POST", "http://example.com/stream", pr).WithContext(ctx)
 	req.ContentLength = -1
+	handled := make(chan struct{})
+	defer func() {
+		// End the writer, the background read and the handler, as a server
+		// would when the request is over.
+		close(stopTrickle)
+		pr.Close()
+		cancel()
+		<-handled
+	}()
 	start := time.Now()
-	go p.HandleDynamicRoute(httptest.NewRecorder(), req, "203.0.113.5")
+	go func() { p.HandleDynamicRoute(httptest.NewRecorder(), req, "203.0.113.5"); close(handled) }()
 	select {
 	case got := <-sniffed:
 		if !got.BodyTruncated || len(got.Body) == 0 || len(got.Body) >= 64*1024 {
@@ -457,10 +468,8 @@ func TestHandleDynamicRoute_TrickleStopsAtTheOverallWait(t *testing.T) {
 			t.Fatalf("the overall wait must stop the prefix read, took %v", waited)
 		}
 	case <-time.After(3 * time.Second):
-		close(stopTrickle)
 		t.Fatal("sniffer not called while the client kept trickling")
 	}
-	close(stopTrickle)
 }
 
 // A client that breaks off after the prefix read gave up reaches the upstream
@@ -494,22 +503,53 @@ func TestHandleDynamicRoute_ClientErrorAfterThePauseReachesTheUpstream(t *testin
 	}
 }
 
-// pausedClient starts a real HTTP/1 front server that hands every request to
-// the plugin, opens a connection and sends the headers and a first chunk.
-func pausedClient(t *testing.T, p *Plugin) (net.Conn, func()) {
+// pausedChunk is a chunked upload whose client sends the first 10 bytes and
+// then waits.
+const pausedChunk = "POST /stream HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\na\r\nfirst-part\r\n"
+
+// frontConn starts a real HTTP/1 front server with handler h, opens a
+// connection to it and sends raw, then nothing more.
+func frontConn(t *testing.T, h http.HandlerFunc, raw string) (net.Conn, func()) {
 	t.Helper()
-	front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if handled, _ := p.HandleDynamicRoute(w, r, "203.0.113.5"); !handled {
-			w.WriteHeader(http.StatusTeapot)
-		}
-	}))
+	front := httptest.NewServer(h)
 	conn, err := net.Dial("tcp", front.Listener.Addr().String())
 	if err != nil {
 		front.Close()
 		t.Fatal(err)
 	}
-	io.WriteString(conn, "POST /stream HTTP/1.1\r\nHost: example.com\r\nTransfer-Encoding: chunked\r\n\r\na\r\nfirst-part\r\n")
+	io.WriteString(conn, raw)
 	return conn, func() { conn.Close(); front.Close() }
+}
+
+// pausedClient hands every request to plugin p and sends pausedChunk.
+func pausedClient(t *testing.T, p *Plugin) (net.Conn, func()) {
+	t.Helper()
+	return frontConn(t, func(w http.ResponseWriter, r *http.Request) {
+		if handled, _ := p.HandleDynamicRoute(w, r, "203.0.113.5"); !handled {
+			w.WriteHeader(http.StatusTeapot)
+		}
+	}, pausedChunk)
+}
+
+// expectDenyAtOnce reads the answer to a client that sends nothing more: a 403
+// within 3 s, and the connection closes after it, so the unread rest of the
+// body can never be read as a next request.
+func expectDenyAtOnce(t *testing.T, conn net.Conn) {
+	t.Helper()
+	conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+	br := bufio.NewReader(conn)
+	resp, err := http.ReadResponse(br, nil)
+	if err != nil {
+		t.Fatalf("no answer to the paused client within 3 s: %v", err)
+	}
+	io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden || !resp.Close {
+		t.Fatalf("want 403 with Connection: close, got %d close=%v", resp.StatusCode, resp.Close)
+	}
+	if n, err := br.Read(make([]byte, 1)); err != io.EOF {
+		t.Fatalf("want the connection closed after the deny, got %d bytes err=%v", n, err)
+	}
 }
 
 // Over a real connection: the client sends the first chunk and waits until
@@ -561,13 +601,65 @@ func TestHandleDynamicRoute_DenyOfAPausedUploadIsAnsweredAtOnce(t *testing.T) {
 	conn, done := pausedClient(t, p)
 	defer done()
 
-	conn.SetReadDeadline(time.Now().Add(3 * time.Second))
-	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
-	if err != nil {
-		t.Fatalf("no answer to the paused client within 3 s: %v", err)
+	expectDenyAtOnce(t, conn)
+	if *ingressHits != 0 {
+		t.Fatalf("a denied request must not reach the ingress, got %d hits", *ingressHits)
 	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusForbidden || *ingressHits != 0 {
-		t.Fatalf("want 403 without ingress, got %d hits=%d", resp.StatusCode, *ingressHits)
+}
+
+// The same when the client pauses only after the full prefix arrived (here
+// with a declared Content-Length): the deny must not wait for the rest.
+func TestHandleDynamicRoute_DenyAfterAFullPrefixDoesNotWaitForTheRest(t *testing.T) {
+	shortBodyWaits(t, 150*time.Millisecond, 5*time.Second)
+	p, ingressHits, stop := startSniffPlugin(t, func(w http.ResponseWriter, r *http.Request) {
+		if got := decodeSniff(t, r); !got.BodyTruncated || len(got.Body) != 1024 {
+			t.Errorf("want the 1024-byte prefix marked truncated, got len=%d truncated=%v", len(got.Body), got.BodyTruncated)
+		}
+		w.WriteHeader(int(zoraxy_plugin.ControlStatusCode_DENY))
+	})
+	defer stop()
+	p.Spec.DynamicCaptureSniffBodyKB = 1
+	conn, done := frontConn(t, func(w http.ResponseWriter, r *http.Request) {
+		if handled, _ := p.HandleDynamicRoute(w, r, "203.0.113.5"); !handled {
+			w.WriteHeader(http.StatusTeapot)
+		}
+	}, "POST /upload HTTP/1.1\r\nHost: example.com\r\nContent-Length: 5000\r\n\r\n"+strings.Repeat("a", 2000))
+	defer done()
+
+	expectDenyAtOnce(t, conn)
+	if *ingressHits != 0 {
+		t.Fatalf("a denied request must not reach the ingress, got %d hits", *ingressHits)
+	}
+}
+
+// With two plugins on a route, the first reads the prefix of a paused upload
+// and skips; the second has no body prefix and denies. Its deny must reach the
+// client at once, although its own call read nothing.
+func TestHandleDynamicRoute_DenyByALaterPluginAfterAPausedPrefixRead(t *testing.T) {
+	shortBodyWaits(t, 150*time.Millisecond, 5*time.Second)
+	first, firstIngress, stopFirst := startSniffPlugin(t, func(w http.ResponseWriter, r *http.Request) {
+		decodeSniff(t, r)
+		w.WriteHeader(http.StatusNotImplemented) // skip
+	})
+	defer stopFirst()
+	first.Spec.DynamicCaptureSniffBodyKB = 64
+	second, secondIngress, stopSecond := startSniffPlugin(t, func(w http.ResponseWriter, r *http.Request) {
+		decodeSniff(t, r)
+		w.WriteHeader(int(zoraxy_plugin.ControlStatusCode_DENY))
+	})
+	defer stopSecond()
+	conn, done := frontConn(t, func(w http.ResponseWriter, r *http.Request) {
+		for _, p := range []*Plugin{first, second} { // as PluginManager.HandleRoute does
+			if handled, _ := p.HandleDynamicRoute(w, r, "203.0.113.5"); handled {
+				return
+			}
+		}
+		w.WriteHeader(http.StatusTeapot)
+	}, pausedChunk)
+	defer done()
+
+	expectDenyAtOnce(t, conn)
+	if *firstIngress+*secondIngress != 0 {
+		t.Fatalf("a denied request must not reach an ingress, got %d+%d hits", *firstIngress, *secondIngress)
 	}
 }

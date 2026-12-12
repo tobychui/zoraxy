@@ -110,16 +110,15 @@ func (p *Plugin) HandleDynamicRoute(w http.ResponseWriter, r *http.Request, clie
 
 	// A plugin that declared dynamic_capture_sniff_body_kb gets a bounded
 	// prefix of the request body with its one sniff call.
-	bodyPending := false
 	if limit := sniffBodyLimit(p.Spec.DynamicCaptureSniffBodyKB); limit > 0 && requestHasBody(r) {
-		pending, err := attachSniffBody(r, &forwardReq, limit)
-		if err != nil {
-			// The client broke off the upload. The request cannot complete,
-			// and forwarding the part read so far would skip the sniffer.
+		if err := attachSniffBody(r, &forwardReq, limit); err != nil {
+			// The client broke off the upload or the request was cancelled.
+			// The request cannot complete, and forwarding the part read so
+			// far would skip the sniffer.
+			stopReadingBody(w, r)
 			http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
 			return true, nil
 		}
-		bodyPending = pending
 	}
 
 	// Encode the custom request object into JSON
@@ -155,13 +154,7 @@ func (p *Plugin) HandleDynamicRoute(w http.ResponseWriter, r *http.Request, clie
 		if v, err := strconv.Atoi(resp.Header.Get("X-Zoraxy-Deny-Status")); err == nil && v >= 400 && v <= 599 {
 			status = v
 		}
-		if bodyPending {
-			// The read of a paused upload still waits for the client and holds
-			// the request body, which an HTTP/1 server needs before it can
-			// write the answer. A read deadline in the past ends that read, so
-			// the client gets the answer now; the connection closes after it.
-			http.NewResponseController(w).SetReadDeadline(time.Now())
-		}
+		stopReadingBody(w, r)
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.WriteHeader(status)
@@ -211,6 +204,24 @@ func requestHasBody(r *http.Request) bool {
 	return r.Body != nil && r.Body != http.NoBody && r.ContentLength != 0
 }
 
+// stopReadingBody lets an answer that does not pass the request body on reach
+// the client at once. On HTTP/1, net/http writes an answer only after it could
+// take the request body: a read that waits for a paused client (started for
+// this plugin or an earlier one on the route) holds it, and the server itself
+// first reads up to 256 KiB of the unread rest. Both wait for the client. A
+// read deadline long past ends them; the connection then closes after the
+// answer, so the unread rest is never parsed as a next request. HTTP/2 writes
+// the answer without waiting for the body and keeps its connection.
+// SetReadDeadline fails only for a ResponseWriter without it (a wrapper with
+// no Unwrap); Connection: close still holds then.
+func stopReadingBody(w http.ResponseWriter, r *http.Request) {
+	if r.ProtoMajor != 1 || !requestHasBody(r) {
+		return
+	}
+	w.Header().Set("Connection", "close")
+	http.NewResponseController(w).SetReadDeadline(time.Unix(1, 0))
+}
+
 // sniffBodyIdle and sniffBodyWait bound how long the prefix read waits for the
 // client: it stops once the client has sent nothing for sniffBodyIdle, and
 // after sniffBodyWait in total. Without them, a client that sends the start of
@@ -218,7 +229,8 @@ func requestHasBody(r *http.Request) bool {
 // front of the sniff call forever. What arrived by then goes to the sniffer
 // marked as truncated, like a body longer than the prefix: a pause must not
 // make an incomplete prefix look complete, or it would carry the rest past an
-// inspecting plugin. A slow but steady upload still delivers the full prefix.
+// inspecting plugin. A slow but steady upload still delivers the full prefix
+// if it arrives within sniffBodyWait (128 KiB needs about 4.4 KB/s).
 var (
 	sniffBodyIdle = 2 * time.Second
 	sniffBodyWait = 30 * time.Second
@@ -227,14 +239,13 @@ var (
 // attachSniffBody reads at most limit bytes of the request body into the
 // sniff payload and puts them back in front of the remaining body, so the
 // upstream (or the plugin ingress) still sees the complete, unchanged request.
-// pending reports that the client paused and the read still waits for it.
-func attachSniffBody(r *http.Request, payload *zoraxy_plugin.DynamicSniffForwardRequest, limit int) (pending bool, err error) {
+func attachSniffBody(r *http.Request, payload *zoraxy_plugin.DynamicSniffForwardRequest, limit int) error {
 	original := r.Body
 	// One byte more than the limit tells whether the body is longer.
 	prefix := startPrefixRead(r.Context(), original, limit+1)
 	buf, complete, err := prefix.collect(r.Context(), sniffBodyIdle, sniffBodyWait)
 	if err != nil {
-		return false, err
+		return err
 	}
 	rest := io.Reader(original)
 	if !complete {
@@ -242,7 +253,6 @@ func attachSniffBody(r *http.Request, payload *zoraxy_plugin.DynamicSniffForward
 		rest = prefix
 	}
 	r.Body = &replayBody{Reader: io.MultiReader(bytes.NewReader(buf), rest), Closer: original}
-	pending = !complete
 	payload.BodyIncluded = true
 	if len(buf) > limit {
 		buf = buf[:limit]
@@ -250,7 +260,7 @@ func attachSniffBody(r *http.Request, payload *zoraxy_plugin.DynamicSniffForward
 	}
 	payload.BodyTruncated = !complete
 	payload.Body = buf
-	return pending, nil
+	return nil
 }
 
 // prefixRead reads up to n bytes of a body in the background, so waiting for
