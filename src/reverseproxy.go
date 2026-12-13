@@ -1063,12 +1063,7 @@ func ReverseProxyHandleAlias(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	targetProxyEntry.Remove()
 	if err := dynamicProxyRouter.AddProxyRouteToRuntime(readyRoutingRule); err != nil {
-		_ = SaveReverseProxyConfig(targetProxyEntry)
-		if previousRoute, prepareErr := dynamicProxyRouter.PrepareProxyRoute(targetProxyEntry); prepareErr == nil {
-			_ = dynamicProxyRouter.AddProxyRouteToRuntime(previousRoute)
-		}
 		utils.SendErrorResponse(w, "Alias update failed")
 		if SystemWideLogger != nil {
 			SystemWideLogger.PrintAndLog("proxy-config", "Unable to activate alias update", err)
