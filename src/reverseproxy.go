@@ -776,7 +776,6 @@ func persistAndAddProxyEndpoint(endpoint, prepared *dynamicproxy.ProxyEndpoint) 
 		err = dynamicProxyRouter.AddProxyRouteToRuntime(prepared)
 	}
 	if err != nil {
-		_ = RemoveReverseProxyConfig(endpoint.RootOrMatchingDomain)
 		return err
 	}
 	return nil
@@ -1233,22 +1232,14 @@ func ReverseProxyHandleSetHostname(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := RemoveReverseProxyConfig(originalRootnameOrMatchingDomain); err != nil {
-		_ = RemoveReverseProxyConfig(newHostname)
-		utils.SendErrorResponse(w, err.Error())
-		return
-	}
-	if err := dynamicProxyRouter.RemoveProxyEndpointByRootname(originalRootnameOrMatchingDomain); err != nil {
-		_ = SaveReverseProxyConfig(ept)
-		_ = RemoveReverseProxyConfig(newHostname)
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 	if err := dynamicProxyRouter.AddProxyRouteToRuntime(readyRoutingRule); err != nil {
-		_ = SaveReverseProxyConfig(ept)
-		if previousRoute, prepareErr := dynamicProxyRouter.PrepareProxyRoute(ept); prepareErr == nil {
-			_ = dynamicProxyRouter.AddProxyRouteToRuntime(previousRoute)
-		}
-		_ = RemoveReverseProxyConfig(newHostname)
+		utils.SendErrorResponse(w, err.Error())
+		return
+	}
+	if err := dynamicProxyRouter.RemoveProxyEndpointByRootname(originalRootnameOrMatchingDomain); err != nil {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
@@ -1287,7 +1278,6 @@ func DeleteProxyEndpoint(w http.ResponseWriter, r *http.Request) {
 
 	err = dynamicProxyRouter.RemoveProxyEndpointByRootname(ep)
 	if err != nil {
-		_ = SaveReverseProxyConfig(target)
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
