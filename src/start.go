@@ -453,6 +453,10 @@ func startupSequence() {
 /* Finalize Startup Sequence */
 // This sequence start after everything is initialized
 func finalSequence() {
+	if dynamicProxyRouter == nil {
+		SystemWideLogger.Println("Reverse proxy failed to initialize; skipping final startup sequence")
+		return
+	}
 	// Start ACME renew agent
 	acmeRegisterSpecialRoutingRule()
 
@@ -461,6 +465,10 @@ func finalSequence() {
 
 	// Set the host specific TLS behavior resolver for resolving TLS behavior for each hostname
 	tlsCertManager.SetHostSpecificTlsBehavior(dynamicProxyRouter.ResolveHostSpecificTlsBehaviorForHostname)
+
+	if acmeAutoRenewer.RenewerConfig.Enabled {
+		go acmeAutoRenewer.CheckAndRenewCertificates()
+	}
 }
 
 /* Shutdown Sequence */

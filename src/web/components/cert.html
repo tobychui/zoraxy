@@ -299,6 +299,14 @@
           },
           error: function (error) {
             console.log("Failed to install certificate:", error);
+            let msg = "Failed to install certificate";
+            if (error.responseJSON && error.responseJSON.error) {
+              msg = error.responseJSON.error;
+            }
+            msgbox(msg, false, 12000);
+            if (callback != undefined) {
+              callback(false);
+            }
           }
         });
       }

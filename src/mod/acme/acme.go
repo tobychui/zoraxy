@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-acme/lego/v5/acme"
@@ -65,6 +66,16 @@ type ACMEHandler struct {
 	TestMode       bool
 	KeyFileMode    os.FileMode
 	PublicFileMode os.FileMode
+
+	// HTTP01Prepare makes the reverse proxy ready for HTTP-01 challenges
+	// (temporarily enabling the port 80 listener and HTTP->HTTPS redirect when
+	// needed) and returns a function that restores the previous settings.
+	// Nil skips preparation.
+	HTTP01Prepare func() (restore func(), err error)
+
+	// obtainMu serializes certificate orders so concurrent renewals cannot
+	// fight over the shared HTTP-01 challenge port or the ACME account state.
+	obtainMu sync.Mutex
 }
 
 // NewACME creates a new ACMEHandler instance.
@@ -104,7 +115,8 @@ func (a *ACMEHandler) writeFileWithMode(filename string, data []byte, mode os.Fi
 
 // ObtainCert obtains a certificate for the specified domains.
 func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email string, caName string, caUrl string, skipTLS bool, keyType certcrypto.KeyType, useDNS bool, propagationTimeout int, dnsServers string, disableRecursiveNssCheck bool, disableAuthoritativeNssCheck bool) (bool, error) {
-	ctx := context.TODO()
+	// Callers must hold obtainMu. HandleRenewCertificate and
+	// CheckAndRenewCertificates take it around one order or a whole batch.
 
 	a.Logf("Obtaining certificate for: "+strings.Join(domains, ", "), nil)
 
@@ -222,6 +234,15 @@ func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email
 		a.Logf("DisableAuthoritativeNssCheck requires recursive NSs check to be enabled; forcing DisableRecursiveNssCheck = false", nil)
 		disableRecursiveNssCheck = false
 	}
+
+	// Bound the whole order (registration included). Without a deadline a
+	// stalled CA keeps the HTTP-01 listener bound and blocks later renewals.
+	orderTimeout := 10 * time.Minute
+	if useDNS && propagationTimeout > 0 {
+		orderTimeout += time.Duration(propagationTimeout) * time.Second
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), orderTimeout)
+	defer cancel()
 
 	// Clean DNS servers
 	dnsNameservers := strings.Split(dnsServers, ",")
@@ -503,6 +524,9 @@ func (a *ACMEHandler) HandleGetExpiredDomains(w http.ResponseWriter, r *http.Req
 // It retrieves the domains and filename parameters from the request, calls the ObtainCert method
 // to renew the certificate, and sends a JSON response indicating the result of the renewal process.
 func (a *ACMEHandler) HandleRenewCertificate(w http.ResponseWriter, r *http.Request) {
+	a.obtainMu.Lock()
+	defer a.obtainMu.Unlock()
+
 	domainPara, err := utils.PostPara(r, "domains")
 
 	// Clean each domain
@@ -629,6 +653,17 @@ func (a *ACMEHandler) HandleRenewCertificate(w http.ResponseWriter, r *http.Requ
 	// PostBool returns false if the key is missing or not a valid bool
 	disableRecursiveNssCheck, _ := utils.PostBool(r, "disable_recursive_nss_check")
 	disableAuthoritativeNssCheck, _ := utils.PostBool(r, "disable_authoritative_nss_check")
+
+	if !dns && a.HTTP01Prepare != nil {
+		restore, err := a.HTTP01Prepare()
+		if err != nil {
+			utils.SendErrorResponse(w, jsonEscape(err.Error()))
+			return
+		}
+		if restore != nil {
+			defer restore()
+		}
+	}
 
 	result, err := a.ObtainCert(cleanedDomains, filename, email, ca, caUrl, skipTLS, keyType, dns, propagationTimeout, dnsServersString, disableRecursiveNssCheck, disableAuthoritativeNssCheck)
 	if err != nil {

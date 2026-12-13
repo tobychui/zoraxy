@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math/rand"
@@ -36,7 +37,6 @@ func getRandomPort(minPort int) int {
 // init the new ACME instance
 func initACME() *acme.ACMEHandler {
 	SystemWideLogger.Println("Starting ACME handler")
-	rand.Seed(time.Now().UnixNano())
 	// Generate a random port above 30000
 	port := getRandomPort(30000)
 
@@ -48,7 +48,73 @@ func initACME() *acme.ACMEHandler {
 	keyFileMode := parseACMEFileMode(*acmeKeyFileMode, 0o600, "acmekeymode")
 	publicFileMode := parseACMEFileMode(*acmePublicFileMode, 0o644, "acmepublicmode")
 
-	return acme.NewACME(strconv.Itoa(port), sysdb, SystemWideLogger, *acmeTestMode, keyFileMode, publicFileMode)
+	handler := acme.NewACME(strconv.Itoa(port), sysdb, SystemWideLogger, *acmeTestMode, keyFileMode, publicFileMode)
+	handler.HTTP01Prepare = http01Prepare
+	return handler
+}
+
+// http01Prepare makes the reverse proxy ready for HTTP-01 challenges.
+// Temporarily enables the port 80 listener and HTTP-to-HTTPS redirect when needed.
+// The returned function restores only the settings that were changed.
+func http01Prepare() (func(), error) {
+	if dynamicProxyRouter == nil {
+		return nil, errors.New("reverse proxy is not initialized")
+	}
+	if !dynamicProxyRouter.Running {
+		return nil, errors.New("reverse proxy is not running")
+	}
+	if _, err := dynamicProxyRouter.GetRoutingRuleById("acme-autorenew"); err != nil {
+		return nil, errors.New("ACME routing rule is not registered")
+	}
+
+	switch dynamicProxyRouter.Option.Port {
+	case 80:
+		return nil, nil
+	case 443:
+		if !dynamicProxyRouter.Option.UseTls {
+			return nil, errors.New("HTTP-01 requires TLS mode when listening on port 443")
+		}
+
+		restorePort80 := false
+		restoreRedirect := false
+
+		if !dynamicProxyRouter.Option.ListenOnPort80 {
+			dynamicProxyRouter.UpdatePort80ListenerState(true)
+			restorePort80 = true
+		}
+		if !dynamicProxyRouter.Option.ForceHttpsRedirect {
+			dynamicProxyRouter.UpdateHttpToHttpsRedirectSetting(true)
+			restoreRedirect = true
+		}
+
+		if restorePort80 || restoreRedirect {
+			// Add a 2 second delay to make sure everything is settle down
+			time.Sleep(2 * time.Second)
+		}
+
+		// Restart is synchronous; if port 80 is already taken the listener is
+		// not started and the state check below fails.
+		if !dynamicProxyRouter.GetPort80ListenerState() {
+			if restoreRedirect && dynamicProxyRouter.Option.ForceHttpsRedirect {
+				dynamicProxyRouter.UpdateHttpToHttpsRedirectSetting(false)
+			}
+			if restorePort80 && dynamicProxyRouter.Option.ListenOnPort80 {
+				dynamicProxyRouter.UpdatePort80ListenerState(false)
+			}
+			return nil, errors.New("port 80 listener could not be started")
+		}
+
+		return func() {
+			if restoreRedirect && dynamicProxyRouter.Option.ForceHttpsRedirect {
+				dynamicProxyRouter.UpdateHttpToHttpsRedirectSetting(false)
+			}
+			if restorePort80 && dynamicProxyRouter.Option.ListenOnPort80 {
+				dynamicProxyRouter.UpdatePort80ListenerState(false)
+			}
+		}, nil
+	default:
+		return nil, fmt.Errorf("ACME HTTP-01 requires the proxy to listen on port 80 or 443 (current: %d)", dynamicProxyRouter.Option.Port)
+	}
 }
 
 func parseACMEFileMode(raw string, fallback os.FileMode, flagName string) os.FileMode {
@@ -151,62 +217,13 @@ func acmeDeregisterSpecialRoutingRule() {
 	dynamicProxyRouter.RemoveRoutingRule("acme-autorenew")
 }
 
-// This function check if the renew setup is satisfied. If not, toggle them automatically
+// Handle a manual certificate obtain/renew request from the web UI.
 func AcmeCheckAndHandleRenewCertificate(w http.ResponseWriter, r *http.Request) {
-	requireRestoreHttpsRedirect := false
-	requireRestorePort80 := false
-	dnsPara, _ := utils.PostBool(r, "dns")
-	if !dnsPara {
-		// HTTP-01 challenge
-		switch dynamicProxyRouter.Option.Port {
-		case 443:
-			// Check if port 80 is enabled
-			if !dynamicProxyRouter.Option.ListenOnPort80 {
-				// Enable port 80 temporarily
-				SystemWideLogger.PrintAndLog("ACME", "Temporarily enabling port 80 listener to handle ACME request ", nil)
-				dynamicProxyRouter.UpdatePort80ListenerState(true)
-				requireRestorePort80 = true
-				time.Sleep(2 * time.Second)
-			}
-
-			// Enable port 80 to 443 redirect
-			if !dynamicProxyRouter.Option.ForceHttpsRedirect {
-				SystemWideLogger.Println("Temporary enabling HTTP to HTTPS redirect for ACME certificate renew requests")
-				dynamicProxyRouter.UpdateHttpToHttpsRedirectSetting(true)
-				// Mark that we need to restore this setting after renewal
-				requireRestoreHttpsRedirect = true
-			}
-
-		case 80:
-			// Go ahead
-
-		default:
-			// This port do not support ACME
-			utils.SendErrorResponse(w, "ACME renew only support web server listening on port 80 (http) or 443 (https)")
-			return
-		}
-	}
-
-	// Add a 2 second delay to make sure everything is settle down
-	time.Sleep(2 * time.Second)
-
 	// Pass over to the acmeHandler to deal with the communication
 	acmeHandler.HandleRenewCertificate(w, r)
 
 	// Update the TLS cert store buffer
 	tlsCertManager.UpdateLoadedCertList()
-
-	// Restore original settings only if they were changed
-	if requireRestorePort80 {
-		// Restore port 80 listener
-		SystemWideLogger.PrintAndLog("ACME", "Restoring previous port 80 listener settings", nil)
-		dynamicProxyRouter.UpdatePort80ListenerState(false)
-	}
-	if requireRestoreHttpsRedirect {
-		// Restore HTTP to HTTPS redirect setting that was temporarily enabled
-		SystemWideLogger.PrintAndLog("ACME", "Restoring HTTP to HTTPS redirect settings", nil)
-		dynamicProxyRouter.UpdateHttpToHttpsRedirectSetting(false)
-	}
 }
 
 // HandleACMEPreferredCA return the user preferred / default CA for new subdomain auto creation

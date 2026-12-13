@@ -28,10 +28,7 @@ const (
 	EXCEPTION_TYPE_IP   = 0x01
 )
 
-var (
-	dynamicProxyRouter      *dynamicproxy.Router
-	dynamicProxyRouterReady = make(chan bool, 1)
-)
+var dynamicProxyRouter *dynamicproxy.Router
 
 type globalProxyTimeoutSettings struct {
 	ReadHeaderTimeout int `json:"readHeaderTimeout"`
@@ -247,19 +244,12 @@ func ReverseProxyInit() {
 		DevelopmentMode: *development_build,
 		Logger:          SystemWideLogger,
 	})
-
 	if err != nil {
 		SystemWideLogger.PrintAndLog("proxy-config", "Unable to create dynamic proxy router", err)
 		return
 	}
 
 	dynamicProxyRouter = dprouter
-	// Signal that the router is ready
-	select {
-	case dynamicProxyRouterReady <- true:
-	default:
-		// Channel already has a value, skip
-	}
 
 	/*
 

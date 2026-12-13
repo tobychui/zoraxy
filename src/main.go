@@ -145,16 +145,10 @@ func main() {
 	entryMux.Handle("/plugin/", pluginAPIMux)            // For plugins API access
 	entryMux.Handle("/", csrfMiddleware(webminPanelMux)) // For webmin UI access, require csrf token
 
-	// Start the reverse proxy server in go routine
-	go func() {
-		ReverseProxyInit()
-	}()
+	// Start the reverse proxy server
+	ReverseProxyInit()
 
-	// Wait for dynamicProxyRouter to be initialized before proceeding
-	// See ReverseProxyInit() in reverseproxy.go
-	<-dynamicProxyRouterReady
-
-	//Start the finalize sequences
+	// Start the finalize sequences
 	finalSequence()
 
 	if strings.HasPrefix(*webUIPort, ":") {
