@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
@@ -453,25 +452,13 @@ func (gs *GatewayServer) handlePasskeyAuthComplete(w http.ResponseWriter, r *htt
 	_ = gs.router.saveUser(foundUser, foundUser.Username)
 
 	// Validate host access using the redirect target.
-	redirectTarget := pending.RedirectTarget
-	parsedTarget, parseErr := url.Parse(redirectTarget)
-	if parseErr != nil {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]interface{}{
-			"success": false,
-			"error":   "Invalid redirect target",
-		})
+	target, err := gs.resolveRedirect(r, pending.RedirectTarget)
+	if err != nil {
+		writeInvalidRedirect(w)
 		return
 	}
-	host := parsedTarget.Hostname()
-	port := parsedTarget.Port()
-	targetProtocol := parsedTarget.Scheme
-	if targetProtocol == "" {
-		targetProtocol = "http"
-	}
 
-	if !gs.router.ValidateUserAccessToHost(foundUser.Username, host) && r.Host != host {
+	if !target.isGateway && !gs.router.ValidateUserAccessToHost(foundUser.Username, target.host) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
 		json.NewEncoder(w).Encode(map[string]interface{}{
@@ -506,31 +493,5 @@ func (gs *GatewayServer) handlePasskeyAuthComplete(w http.ResponseWriter, r *htt
 		MaxAge:   cookieDuration,
 	})
 
-	// Direct login: user accessed the gateway domain directly with no redirect target.
-	// Issue the session cookie and send them to the user-management panel.
-	if pending.IsDirectLogin {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(map[string]interface{}{
-			"success":        true,
-			"redirectTarget": "/user",
-		})
-		return
-	}
-
-	sessionId := gs.router.generateValidationCodeForUser(foundUser)
-	hostWithPort := host
-	if port != "" {
-		hostWithPort = host + ":" + port
-	}
-	sessionSetURL := fmt.Sprintf("%s://%s/%s", targetProtocol, hostWithPort, strings.TrimPrefix(gs.router.Options.SSOSessionSetURL, "/"))
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"success":        true,
-		"sessionId":      sessionId,
-		"redirectTarget": redirectTarget,
-		"sessionSetURL":  sessionSetURL,
-	})
+	gs.writeLoginSuccess(w, foundUser, target, pending.IsDirectLogin, false)
 }

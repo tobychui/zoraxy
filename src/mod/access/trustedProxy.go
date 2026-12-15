@@ -185,12 +185,43 @@ func (c *Controller) SaveTrustedProxies() error {
 	return err
 }
 
+// The default trusted proxies are the published Cloudflare ranges
+var cloudflareCIDRs = func() []*net.IPNet {
+	var cidrs []*net.IPNet
+	for _, proxy := range loadDefaultTrustedProxiesFromCSV() {
+		if _, cidr, err := net.ParseCIDR(proxy.IP); err == nil {
+			cidrs = append(cidrs, cidr)
+		}
+	}
+	return cidrs
+}()
+
+// CloudflareClientIP returns the client IP reported by Cloudflare, or an empty
+// string if the request was not sent by Cloudflare. Other proxies may pass on a
+// CF-Connecting-IP header set by the client.
+func CloudflareClientIP(r *http.Request) string {
+	remoteIP := net.ParseIP(netutils.GetRequesterIPUntrusted(r))
+	clientIP := strings.TrimSpace(r.Header.Get("CF-Connecting-IP"))
+	if remoteIP == nil || net.ParseIP(clientIP) == nil {
+		return ""
+	}
+	for _, cidr := range cloudflareCIDRs {
+		if cidr.Contains(remoteIP) {
+			return clientIP
+		}
+	}
+	return ""
+}
+
 // GetClientIP returns the client IP based on the access rule's trusted proxy config.
 // When TrustProxyHeadersOnly is enabled, proxy headers (X-Forwarded-For, X-Real-IP, etc.)
 // are only trusted if the direct connection comes from an IP in the trusted proxy list.
 func (s *AccessRule) GetClientIP(r *http.Request) string {
 	remoteIP := netutils.GetRequesterIPUntrusted(r)
 	if s.TrustProxyHeadersOnly && s.parent != nil && s.parent.IsTrustedProxy(remoteIP) {
+		if clientIP := CloudflareClientIP(r); clientIP != "" {
+			return clientIP
+		}
 		return netutils.GetRequesterIP(r)
 	}
 	return remoteIP

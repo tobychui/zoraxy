@@ -251,6 +251,9 @@ func ReverseProxyInit() {
 
 	dynamicProxyRouter = dprouter
 
+	// Let the ZorxAuth gateway check that a login redirect points to a protected host
+	zorxAuthRouter.SetHostResolver(dynamicProxyRouter.IsZorxAuthProtectedHost)
+
 	/*
 
 		Load all conf from files

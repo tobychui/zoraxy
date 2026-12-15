@@ -29,7 +29,7 @@ func (ar *AuthRouter) RequestIsAuthenticatedInHost(w http.ResponseWriter, r *htt
 
 	// Check if session has expired
 	browserSession, ok := sessionData.(*BrowserSession)
-	if !ok {
+	if !ok || !browserSession.isValidOnHost(r.Host) {
 		return false
 	}
 
@@ -120,10 +120,8 @@ func (ar *AuthRouter) handleSessionSetCallback(w http.ResponseWriter, r *http.Re
 		return errors.New("missing session_id in callback")
 	}
 
-	redirectURL := r.URL.Query().Get("redirect")
-	if redirectURL == "" {
-		redirectURL = "/" // default to home page if redirect URL is missing
-	}
+	// Falls back to the home page if the redirect URL is missing or leaves this host
+	redirectURL := safeCallbackRedirect(r.URL.Query().Get("redirect"), r.Host)
 
 	// One-time use validation code
 	handoffObj, exists := ar.sessionIdStore.LoadAndDelete(sessionID)
@@ -140,6 +138,14 @@ func (ar *AuthRouter) handleSessionSetCallback(w http.ResponseWriter, r *http.Re
 		w.WriteHeader(http.StatusUnauthorized)
 		w.Write(invalidHTML)
 		return errors.New("validation session is invalid")
+	}
+
+	// The code is already consumed at this point, so a mismatch also burns it
+	if handoff.Host == "" || handoff.Host != normalizeHostname(r.Host) {
+		w.Header().Set("Content-Type", "text/html")
+		w.WriteHeader(http.StatusUnauthorized)
+		w.Write(invalidHTML)
+		return errors.New("validation session was issued for another host")
 	}
 
 	user, err := ar.resolveSessionUser(handoff.Username, handoff.UserID)
@@ -170,6 +176,7 @@ func (ar *AuthRouter) handleSessionSetCallback(w http.ResponseWriter, r *http.Re
 	browserSession := &BrowserSession{
 		Username: user.Username,
 		UserID:   user.ID,
+		Host:     handoff.Host,
 		Expiry:   expiryTime,
 	}
 	ar.storeBrowserSession(browserSessionID, browserSession)

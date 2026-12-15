@@ -13,6 +13,7 @@ import (
 
 // newTestGateway creates an AuthRouter backed by a temporary database with the
 // auth gateway enabled and a single user that is allowed to access all hosts.
+// app-a.example.com and app-b.example.com are the hosts protected by ZorxAuth.
 func newTestGateway(t *testing.T) (*AuthRouter, *GatewayServer) {
 	t.Helper()
 	db, err := database.NewDatabase(filepath.Join(t.TempDir(), "zorxauth_test.db"), database.GetRecommendedBackendType())
@@ -28,6 +29,9 @@ func newTestGateway(t *testing.T) (*AuthRouter, *GatewayServer) {
 		Database: db,
 		Options:  options,
 	}
+	ar.SetHostResolver(func(hostname string) bool {
+		return hostname == "app-a.example.com" || hostname == "app-b.example.com"
+	})
 	if err := db.Write(DB_USERS_TABLE, ar.userDbKey("alice"), &User{ID: "alice-id", Username: "alice"}); err != nil {
 		t.Fatalf("unable to write test user: %v", err)
 	}

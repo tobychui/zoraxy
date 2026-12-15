@@ -49,7 +49,7 @@ func sessionIDs(store interface{ Range(func(any, any) bool) }) map[string]bool {
 // same helpers the login handlers use
 func loginSessions(ar *AuthRouter, user *User, browserID, gatewayID string) {
 	expiry := time.Now().Add(time.Hour)
-	ar.storeBrowserSession(browserID, &BrowserSession{Username: user.Username, UserID: user.ID, Expiry: expiry})
+	ar.storeBrowserSession(browserID, &BrowserSession{Username: user.Username, UserID: user.ID, Host: "app.example.com", Expiry: expiry})
 	ar.storeGatewaySession(gatewayID, &GatewaySession{Username: user.Username, UserID: user.ID, Expiry: expiry})
 }
 
@@ -151,7 +151,7 @@ func requestWithBrowserSession(ar *AuthRouter, sessionID string, session *Browse
 func TestBrowserSessionFollowsRename(t *testing.T) {
 	ar := newTestAuthRouter(t)
 	user := mustCreateUser(t, ar, "alice")
-	r := requestWithBrowserSession(ar, "s1", &BrowserSession{Username: "alice", UserID: user.ID, Expiry: time.Now().Add(time.Hour)})
+	r := requestWithBrowserSession(ar, "s1", &BrowserSession{Username: "alice", UserID: user.ID, Host: "app.example.com", Expiry: time.Now().Add(time.Hour)})
 
 	user.Username = "alice2"
 	if err := ar.saveUser(user, "alice"); err != nil {
@@ -177,7 +177,7 @@ func TestSessionOfDeletedUserRejectedWhenUsernameReused(t *testing.T) {
 	ar := newTestAuthRouter(t)
 	oldUser := mustCreateUser(t, ar, "alice")
 	// Simulates a session that outlived its user (e.g. restored from the session table)
-	r := requestWithBrowserSession(ar, "s1", &BrowserSession{Username: "alice", UserID: oldUser.ID, Expiry: time.Now().Add(time.Hour)})
+	r := requestWithBrowserSession(ar, "s1", &BrowserSession{Username: "alice", UserID: oldUser.ID, Host: "app.example.com", Expiry: time.Now().Add(time.Hour)})
 
 	if err := ar.Database.Delete(DB_USERS_TABLE, ar.userDbKey("alice")); err != nil {
 		t.Fatalf("delete: %v", err)
@@ -198,7 +198,7 @@ func TestSessionOfDeletedUserRejectedWhenUsernameReused(t *testing.T) {
 func TestLegacySessionWithoutUserIDRejected(t *testing.T) {
 	ar := newTestAuthRouter(t)
 	mustCreateUser(t, ar, "alice")
-	r := requestWithBrowserSession(ar, "s1", &BrowserSession{Username: "alice", Expiry: time.Now().Add(time.Hour)})
+	r := requestWithBrowserSession(ar, "s1", &BrowserSession{Username: "alice", Host: "app.example.com", Expiry: time.Now().Add(time.Hour)})
 
 	if _, err := ar.GetUserFromRequest(httptest.NewRecorder(), r); err == nil {
 		t.Fatalf("session without user ID must be rejected")
@@ -230,7 +230,7 @@ func TestGatewaySessionFollowsRenameAndRejectsDeletedUser(t *testing.T) {
 func TestSessionSetCallbackBindsBrowserSessionToUserID(t *testing.T) {
 	ar := newTestAuthRouter(t)
 	user := mustCreateUser(t, ar, "carol")
-	code := ar.generateValidationCodeForUser(user)
+	code := ar.generateValidationCodeForUser(user, "app.example.com")
 
 	r := httptest.NewRequest(http.MethodGet, "http://app.example.com"+ar.Options.SSOSessionSetURL+"?session_id="+code+"&redirect=/", nil)
 	w := httptest.NewRecorder()
@@ -265,7 +265,7 @@ func TestHandleUserDeleteRemovesAllSessionsOfUser(t *testing.T) {
 	expiry := time.Now().Add(time.Hour)
 	ar.cookieIdStore.Store("a-browser", &BrowserSession{Username: "alice", UserID: alice.ID, Expiry: expiry})
 	ar.gatewaySessionStore.Store("a-gateway", &GatewaySession{Username: "alice", UserID: alice.ID, Expiry: expiry})
-	aliceCode := ar.generateValidationCodeForUser(alice)
+	aliceCode := ar.generateValidationCodeForUser(alice, "app.example.com")
 	ar.cookieIdStore.Store("b-browser", &BrowserSession{Username: "bob", UserID: bob.ID, Expiry: expiry})
 
 	form := url.Values{"username": {"alice"}}
@@ -313,8 +313,8 @@ func TestPersistedSessionsWithoutUserIDAreDiscarded(t *testing.T) {
 	user := mustCreateUser(t, ar, "erin")
 	expiry := time.Now().Add(time.Hour)
 
-	ar.Database.Write(DB_BROWSER_SESSIONS_TABLE, DB_BROWSER_SESSION_KEY_PREFIX+"legacy", &BrowserSession{Username: "erin", Expiry: expiry})
-	ar.Database.Write(DB_BROWSER_SESSIONS_TABLE, DB_BROWSER_SESSION_KEY_PREFIX+"bound", &BrowserSession{Username: "erin", UserID: user.ID, Expiry: expiry})
+	ar.Database.Write(DB_BROWSER_SESSIONS_TABLE, DB_BROWSER_SESSION_KEY_PREFIX+"legacy", &BrowserSession{Username: "erin", Host: "app.example.com", Expiry: expiry})
+	ar.Database.Write(DB_BROWSER_SESSIONS_TABLE, DB_BROWSER_SESSION_KEY_PREFIX+"bound", &BrowserSession{Username: "erin", UserID: user.ID, Host: "app.example.com", Expiry: expiry})
 	ar.Database.Write(DB_GATEWAY_SESSIONS_TABLE, DB_GATEWAY_SESSION_KEY_PREFIX+"legacy", &GatewaySession{Username: "erin", Expiry: expiry})
 	ar.Database.Write(DB_GATEWAY_SESSIONS_TABLE, DB_GATEWAY_SESSION_KEY_PREFIX+"bound", &GatewaySession{Username: "erin", UserID: user.ID, Expiry: expiry})
 

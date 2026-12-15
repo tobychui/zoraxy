@@ -464,6 +464,10 @@ func (ar *AuthRouter) GetUserFromRequest(w http.ResponseWriter, r *http.Request)
 		return nil, errors.New("invalid session mapping")
 	}
 
+	if !browserSession.isValidOnHost(r.Host) {
+		return nil, errors.New("session was issued for another host")
+	}
+
 	// Check if session has expired
 	if time.Now().After(browserSession.Expiry) {
 		ar.removeBrowserSession(cookie.Value)
@@ -481,6 +485,7 @@ func (ar *AuthRouter) GetUserFromRequest(w http.ResponseWriter, r *http.Request)
 		ar.replaceBrowserSession(cookie.Value, browserSession, &BrowserSession{
 			Username: user.Username,
 			UserID:   user.ID,
+			Host:     browserSession.Host,
 			Expiry:   browserSession.Expiry,
 		})
 	}

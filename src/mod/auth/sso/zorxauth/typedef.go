@@ -2,6 +2,7 @@ package zorxauth
 
 import (
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"imuslab.com/zoraxy/mod/database"
@@ -78,9 +79,12 @@ type AuthRouterOptions struct {
 // UserID is authoritative: it ties the session to one user record so a
 // deleted user's session can never be reused by a new user with the same name.
 // Username is only a lookup hint and is refreshed after a rename.
+// Host is the only host the session is valid on. The session store is shared by
+// all hosts, and user access to a host is checked at login, not on every request.
 type BrowserSession struct {
 	Username string
 	UserID   string
+	Host     string // normalized hostname, see normalizeHostname
 	Expiry   time.Time
 }
 
@@ -97,14 +101,12 @@ type GatewaySession struct {
 type ValidationCodeSession struct {
 	Username string
 	UserID   string
+	Host     string // the only host that can redeem the code, see normalizeHostname
 }
 
 // PendingTOTPSession holds login context while waiting for 2FA verification
 type PendingTOTPSession struct {
 	Username       string
-	Host           string
-	Port           string
-	Protocol       string
 	RedirectTarget string
 	RememberMe     bool
 	IsDirectLogin  bool // true when no redirect target was provided (direct gateway access)
@@ -130,6 +132,9 @@ type AuthRouter struct {
 	gatewayServer       *GatewayServer
 	userIDMutex         sync.Mutex //Serializes assigning IDs to user records that lack one
 	sessionPersistMutex sync.Mutex //Keeps a session's in-memory and database state in step
+
+	/* Login redirect validation */
+	hostResolver atomic.Pointer[HostResolver] // Looks up which hosts are protected by ZorxAuth, see redirect.go
 
 	/* Group Policies */
 	groupPolicies sync.Map // id (string) -> *GroupPolicy

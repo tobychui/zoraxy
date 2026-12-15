@@ -472,6 +472,8 @@ func (router *Router) handleNonTLSRequest(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	router.setForwardedHeaders(r)
+
 	if isWebSocketRequest(r) {
 		proxyHandler.hostWebSocketRequest(w, r, sep, selectedUpstream)
 		return

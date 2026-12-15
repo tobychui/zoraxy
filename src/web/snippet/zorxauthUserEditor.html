@@ -381,8 +381,9 @@
 					method: 'GET',
 					success: function(data){
 						if (!data || data.error !== undefined || data.length === 0) return;
-						const options = data.map(function(ep){
-							const h = escapeHtml(ep.RootOrMatchingDomain);
+						const hostnames = data.flatMap(ep => [ep.RootOrMatchingDomain, ...(ep.MatchingDomainAlias || [])]);
+						const options = [...new Set(hostnames)].sort().map(function(hostname){
+							const h = escapeHtml(hostname);
 							return `<option value="${h}">${h}</option>`;
 						}).join('');
 						$('#newHostQuickSelect').append(options);

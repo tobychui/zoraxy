@@ -7,14 +7,17 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
+	"imuslab.com/zoraxy/mod/access"
 	"imuslab.com/zoraxy/mod/dynamicproxy/dpcore"
 	"imuslab.com/zoraxy/mod/dynamicproxy/errorpage"
 	"imuslab.com/zoraxy/mod/dynamicproxy/loadbalance"
 	"imuslab.com/zoraxy/mod/dynamicproxy/rewrite"
+	"imuslab.com/zoraxy/mod/netutils"
 	"imuslab.com/zoraxy/mod/plugins"
 	"imuslab.com/zoraxy/mod/statistic"
 	"imuslab.com/zoraxy/mod/websocketproxy"
@@ -155,10 +158,33 @@ func (h *ProxyHandler) upstreamHostSwap(w http.ResponseWriter, r *http.Request, 
 	return false
 }
 
+// Client IP headers that are only forwarded when set by a trusted proxy
+var clientIPHeaders = []string{"Forwarded", "X-Forwarded-For", "X-Real-Ip", "CF-Connecting-IP", "Fastly-Client-IP"}
+
+// setForwardedHeaders prepares the forwarding headers of a request before it is sent to the upstream
+func (router *Router) setForwardedHeaders(r *http.Request) {
+	r.Header.Set("X-Forwarded-Host", r.Host)
+	r.Header.Set("X-Forwarded-Server", "zoraxy-"+router.Option.HostUUID)
+
+	accessController := router.Option.AccessController
+	if accessController != nil && accessController.IsTrustedProxy(netutils.GetRequesterIPUntrusted(r)) {
+		if clientIP := access.CloudflareClientIP(r); clientIP != "" {
+			r.Header.Set("X-Real-Ip", clientIP)
+		}
+		return
+	}
+	for name := range r.Header {
+		if slices.ContainsFunc(clientIPHeaders, func(h string) bool {
+			return strings.EqualFold(h, strings.ReplaceAll(name, "_", "-"))
+		}) {
+			delete(r.Header, name)
+		}
+	}
+}
+
 // Handle host request
 func (h *ProxyHandler) hostRequest(w http.ResponseWriter, r *http.Request, target *ProxyEndpoint) {
-	r.Header.Set("X-Forwarded-Host", r.Host)
-	r.Header.Set("X-Forwarded-Server", "zoraxy-"+h.Parent.Option.HostUUID)
+	h.Parent.setForwardedHeaders(r)
 	reqHostname := r.Host
 
 	/* Load balancing */
@@ -302,8 +328,7 @@ func (h *ProxyHandler) vdirRequest(w http.ResponseWriter, r *http.Request, targe
 
 	rewriteURL := h.Parent.rewriteURL(target.MatchingPath, r.RequestURI)
 	r.URL, _ = url.Parse(rewriteURL)
-	r.Header.Set("X-Forwarded-Host", r.Host)
-	r.Header.Set("X-Forwarded-Server", "zoraxy-"+h.Parent.Option.HostUUID)
+	h.Parent.setForwardedHeaders(r)
 
 	if isWebSocketRequest(r) {
 		if target.parent.DisableWebSocket {
