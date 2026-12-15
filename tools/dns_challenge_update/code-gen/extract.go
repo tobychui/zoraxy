@@ -212,10 +212,13 @@ func main() {
 
 		// Check if {provider_name}.go exists
 		providerDef := filepath.Join(provider, providerName+".go")
+		providerConfigDef := filepath.Join(provider, "config.go")
+		if fileExists(providerConfigDef) {
+			providerDef = providerConfigDef
+		}
 		if !fileExists(providerDef) {
 			continue
 		}
-
 		fmt.Println("Extracting config structure for: " + providerDef)
 		providerSrc, err := os.ReadFile(providerDef)
 		if err != nil {
