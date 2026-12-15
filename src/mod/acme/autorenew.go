@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"imuslab.com/zoraxy/mod/info/logger"
@@ -36,7 +37,8 @@ type AutoRenewer struct {
 	RenewerConfig     *AutoRenewConfig
 	RenewTickInterval int64
 	EarlyRenewDays    int // How many days before cert expire to renew certificate
-	TickerstopChan    chan bool
+	TickerstopChan    chan struct{}
+	TickerstopChanMu  sync.Mutex
 	Logger            *logger.Logger // System wide logger
 }
 
@@ -98,9 +100,6 @@ func NewAutoRenewer(config string, certFolder string, renewCheckInterval int64, 
 	if thisRenewer.RenewerConfig.Enabled {
 		// Start the renew ticker
 		thisRenewer.StartAutoRenewTicker()
-
-		// Check and renew certificate on startup
-		go thisRenewer.CheckAndRenewCertificates()
 	}
 
 	return &thisRenewer, nil
@@ -112,17 +111,18 @@ func (a *AutoRenewer) Logf(message string, err error) {
 
 func (a *AutoRenewer) StartAutoRenewTicker() {
 	// Stop the previous ticker if still running
+	a.StopAutoRenewTicker()
+	a.TickerstopChanMu.Lock()
+	defer a.TickerstopChanMu.Unlock()
 	if a.TickerstopChan != nil {
-		a.TickerstopChan <- true
+		a.Logf("AutoRenewTicker already start!", nil)
+		return
 	}
-
-	time.Sleep(1 * time.Second)
-
 	ticker := time.NewTicker(time.Duration(a.RenewTickInterval) * time.Second)
-	done := make(chan bool)
-
+	done := make(chan struct{})
 	// Start the ticker to check and renew every x seconds
 	go func(a *AutoRenewer) {
+		defer ticker.Stop()
 		for {
 			select {
 			case <-done:
@@ -138,11 +138,13 @@ func (a *AutoRenewer) StartAutoRenewTicker() {
 }
 
 func (a *AutoRenewer) StopAutoRenewTicker() {
-	if a.TickerstopChan != nil {
-		a.TickerstopChan <- true
-	}
+	a.TickerstopChanMu.Lock()
+	defer a.TickerstopChanMu.Unlock()
 
-	a.TickerstopChan = nil
+	if a.TickerstopChan != nil {
+		close(a.TickerstopChan)
+		a.TickerstopChan = nil
+	}
 }
 
 // Handle update auto renew domains
@@ -288,6 +290,9 @@ func (a *AutoRenewer) HandleACMEEmail(w http.ResponseWriter, r *http.Request) {
 // certificate folder and return a list of certs that is renewed in this call
 // Return string array with length 0 when no cert is expired
 func (a *AutoRenewer) CheckAndRenewCertificates() ([]string, error) {
+	a.AcmeHandler.obtainMu.Lock()
+	defer a.AcmeHandler.obtainMu.Unlock()
+
 	certFolder := a.CertFolder
 	files, err := os.ReadDir(certFolder)
 	if err != nil {
@@ -355,15 +360,23 @@ func (a *AutoRenewer) CheckAndRenewCertificates() ([]string, error) {
 
 // Close the auto renewer
 func (a *AutoRenewer) Close() {
-	if a.TickerstopChan != nil {
-		a.TickerstopChan <- true
-	}
+	a.StopAutoRenewTicker()
 }
 
 // Renew the certificate by filename extract all DNS name from the
 // certificate and renew them one by one by calling to the acmeHandler
 func (a *AutoRenewer) renewExpiredDomains(certs []*ExpiredCerts) ([]string, error) {
 	renewedCertFiles := []string{}
+
+	var restoreHTTP01 func()
+	http01Prepared := false
+	http01PrepareFailed := false
+	defer func() {
+		if restoreHTTP01 != nil {
+			restoreHTTP01()
+		}
+	}()
+
 	for _, expiredCert := range certs {
 		a.Logf("Renewing "+expiredCert.Filepath+" (Might take a few minutes)", nil)
 		fileName := filepath.Base(expiredCert.Filepath)
@@ -402,6 +415,23 @@ func (a *AutoRenewer) renewExpiredDomains(certs []*ExpiredCerts) ([]string, erro
 			a.Logf("Using SANs from PEM for renewal: "+strings.Join(sanDomains, ","), nil)
 		} else {
 			a.Logf("Could not extract SANs from PEM for "+fileName+", using original domains", errSan)
+		}
+
+		if !certInfo.UseDNS && a.AcmeHandler.HTTP01Prepare != nil {
+			if !http01Prepared {
+				restore, err := a.AcmeHandler.HTTP01Prepare()
+				if err != nil {
+					a.Logf("HTTP-01 is not ready; skipping HTTP-01 renewals in this batch", err)
+					http01PrepareFailed = true
+				} else {
+					restoreHTTP01 = restore
+				}
+				http01Prepared = true
+			}
+			if http01PrepareFailed {
+				a.Logf("Skipping HTTP-01 renewal for "+fileName, nil)
+				continue
+			}
 		}
 
 		_, err = a.AcmeHandler.ObtainCert(expiredCert.Domains, certName, a.RenewerConfig.Email, certInfo.AcmeName, certInfo.AcmeUrl, certInfo.SkipTLS, certInfo.KeyType, certInfo.UseDNS, certInfo.PropTimeout, dnsServers, certInfo.DisableRecursiveNssCheck, certInfo.DisableAuthoritativeNssCheck)

@@ -23,15 +23,12 @@ import (
 )
 
 const (
-	//Todo: Move to dedicated module and def files
+	// Todo: Move to dedicated module and def files
 	EXCEPTION_TYPE_PATH = 0x00
 	EXCEPTION_TYPE_IP   = 0x01
 )
 
-var (
-	dynamicProxyRouter      *dynamicproxy.Router
-	dynamicProxyRouterReady = make(chan bool, 1)
-)
+var dynamicProxyRouter *dynamicproxy.Router
 
 type globalProxyTimeoutSettings struct {
 	ReadHeaderTimeout int `json:"readHeaderTimeout"`
@@ -112,7 +109,7 @@ func ReverseProxyInit() {
 	inboundPort := *defaultInboundPort
 	autoStartReverseProxy := *defaultEnableInboundTraffic
 	if sysdb.KeyExists("settings", "inbound") {
-		//Read settings from database
+		// Read settings from database
 		sysdb.Read("settings", "inbound", &inboundPort)
 		if netutils.CheckIfPortOccupied(inboundPort) {
 			autoStartReverseProxy = false
@@ -121,7 +118,7 @@ func ReverseProxyInit() {
 			SystemWideLogger.Println("Serving inbound port ", inboundPort)
 		}
 	} else {
-		//Default port
+		// Default port
 		if netutils.CheckIfPortOccupied(inboundPort) {
 			autoStartReverseProxy = false
 			SystemWideLogger.Println("Port 443 is occupied. Change the listening port in the webmin panel and press \"Start Service\" to start reverse proxy service")
@@ -169,8 +166,8 @@ func ReverseProxyInit() {
 	sysdb.Read("settings", "idleTimeout", &idleTimeout)
 	SystemWideLogger.Println("Proxy timeout settings loaded. Read header: " + strconv.Itoa(readHeaderTimeout) + "s, Write: " + strconv.Itoa(writeTimeout) + "s, Idle: " + strconv.Itoa(idleTimeout) + "s")
 
-	//The tuning knobs stay flag only, they exist for diagnosing HTTP/2 issues.
-	//The off switch is persisted as it doubles as a user facing workaround.
+	// The tuning knobs stay flag only, they exist for diagnosing HTTP/2 issues.
+	// The off switch is persisted as it doubles as a user facing workaround.
 	disableHttp2 := *proxyDisableHttp2
 	sysdb.Read("settings", "disableHttp2", &disableHttp2)
 
@@ -247,19 +244,12 @@ func ReverseProxyInit() {
 		DevelopmentMode: *development_build,
 		Logger:          SystemWideLogger,
 	})
-
 	if err != nil {
 		SystemWideLogger.PrintAndLog("proxy-config", "Unable to create dynamic proxy router", err)
 		return
 	}
 
 	dynamicProxyRouter = dprouter
-	// Signal that the router is ready
-	select {
-	case dynamicProxyRouterReady <- true:
-	default:
-		// Channel already has a value, skip
-	}
 
 	/*
 
@@ -276,7 +266,7 @@ func ReverseProxyInit() {
 	}
 
 	if dynamicProxyRouter.Root == nil {
-		//Root config not set (new deployment?), use internal static web server as root
+		// Root config not set (new deployment?), use internal static web server as root
 		defaultRootRouter, err := GetDefaultRootConfig()
 		if err != nil {
 			SystemWideLogger.PrintAndLog("proxy-config", "Failed to generate default root routing", err)
@@ -285,26 +275,26 @@ func ReverseProxyInit() {
 		dynamicProxyRouter.SetProxyRouteAsRoot(defaultRootRouter)
 	}
 
-	//Start Service
-	//Not sure why but delay must be added if you have another
-	//reverse proxy server in front of this service
+	// Start Service
+	// Not sure why but delay must be added if you have another
+	// reverse proxy server in front of this service
 	if autoStartReverseProxy {
 		time.Sleep(300 * time.Millisecond)
 		dynamicProxyRouter.StartProxyService()
 		SystemWideLogger.Println("Dynamic Reverse Proxy service started")
 	}
 
-	//Add all proxy services to uptime monitor
-	//Create a uptime monitor service
+	// Add all proxy services to uptime monitor
+	// Create a uptime monitor service
 	go func() {
-		//This must be done in go routine to prevent blocking on system startup
+		// This must be done in go routine to prevent blocking on system startup
 		uptimeMonitor, _ = uptime.NewUptimeMonitor(&uptime.Config{
 			Targets:           GetUptimeTargetsFromReverseProxyRules(dynamicProxyRouter),
-			Interval:          300,                                //5 minutes
-			MaxRecordsStore:   288,                                //1 day
-			OnlineStateNotify: loadBalancer.NotifyHostOnlineState, //Notify the load balancer for online state
-			Logger:            SystemWideLogger,                   //Logger
-			Verbal:            *development_build,                 //Enable verbose logging in dev mode
+			Interval:          300,                                // 5 minutes
+			MaxRecordsStore:   288,                                // 1 day
+			OnlineStateNotify: loadBalancer.NotifyHostOnlineState, // Notify the load balancer for online state
+			Logger:            SystemWideLogger,                   // Logger
+			Verbal:            *development_build,                 // Enable verbose logging in dev mode
 		})
 
 		SystemWideLogger.Println("Uptime Monitor background service started")
@@ -326,10 +316,10 @@ func ReverseProxyHandleOnOff(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	} else {
-		//Check if it is loopback
+		// Check if it is loopback
 		if dynamicProxyRouter.IsProxiedSubdomain(r) {
-			//Loopback routing. Turning it off will make the user lost control
-			//of the whole system. Do not allow shutdown
+			// Loopback routing. Turning it off will make the user lost control
+			// of the whole system. Do not allow shutdown
 			utils.SendErrorResponse(w, "Unable to shutdown in loopback rp mode. Remove proxy rules for management interface and retry.")
 			return
 		}
@@ -377,7 +367,7 @@ func parseUptimeAdvancedParams(r *http.Request) (string, int, int) {
 }
 
 func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
-	eptype, err := utils.PostPara(r, "type") //Support root and host
+	eptype, err := utils.PostPara(r, "type") // Support root and host
 	if err != nil {
 		utils.SendErrorResponse(w, "type not defined")
 		return
@@ -393,7 +383,7 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 
 	useTLS, _ := utils.PostBool(r, "tls")
 
-	//Bypass global TLS value / allow direct access from port 80?
+	// Bypass global TLS value / allow direct access from port 80?
 	useBypassGlobalTLS, err := utils.PostBool(r, "bypassGlobalTLS")
 	if err != nil {
 		useBypassGlobalTLS = false
@@ -418,10 +408,10 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 	// Disable logging?
 	disableLog, _ := utils.PostBool(r, "disableLog")
 
-	//Enable TLS validation?
+	// Enable TLS validation?
 	skipTlsValidation, _ := utils.PostBool(r, "tlsval")
 
-	//Get access rule ID
+	// Get access rule ID
 	accessRuleID, _ := utils.PostPara(r, "access")
 	if accessRuleID == "" {
 		accessRuleID = "default"
@@ -434,7 +424,7 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 	// Require basic auth?
 	requireBasicAuth, _ := utils.PostBool(r, "bauth")
 
-	//Use sticky session?
+	// Use sticky session?
 	useStickySession, _ := utils.PostBool(r, "stickysess")
 
 	// Require Rate Limiting?
@@ -471,7 +461,7 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 	// Bypass WebSocket Origin Check
 	bypassWebsocketOriginCheck, _ := utils.PostBool(r, "bpwsorg")
 
-	//Prase the basic auth to correct structure
+	// Prase the basic auth to correct structure
 	cred, _ := utils.PostPara(r, "cred")
 	basicAuthCredentials := []*dynamicproxy.BasicAuthCredentials{}
 	if requireBasicAuth {
@@ -482,7 +472,7 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		//Check if there are empty password credentials
+		// Check if there are empty password credentials
 		for _, credObj := range preProcessCredentials {
 			if strings.TrimSpace(credObj.Password) == "" {
 				utils.SendErrorResponse(w, credObj.Username+" has empty password")
@@ -490,7 +480,7 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		//Convert and hash the passwords
+		// Convert and hash the passwords
 		for _, credObj := range preProcessCredentials {
 			basicAuthCredentials = append(basicAuthCredentials, &dynamicproxy.BasicAuthCredentials{
 				Username:     credObj.Username,
@@ -556,20 +546,20 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 		}
 		rootOrMatchingDomain = strings.TrimSpace(rootOrMatchingDomain)
 
-		//Check if it contains ",", if yes, split the remainings as alias
+		// Check if it contains ",", if yes, split the remainings as alias
 		aliasHostnames := []string{}
 		if strings.Contains(rootOrMatchingDomain, ",") {
 			matchingDomains := strings.Split(rootOrMatchingDomain, ",")
 			if len(matchingDomains) > 1 {
 				rootOrMatchingDomain = matchingDomains[0]
 				for _, aliasHostname := range matchingDomains[1:] {
-					//Filter out any space
+					// Filter out any space
 					aliasHostnames = append(aliasHostnames, strings.TrimSpace(aliasHostname))
 				}
 			}
 		}
 
-		//Generate a default authenticaion provider
+		// Generate a default authenticaion provider
 		authMethod := dynamicproxy.AuthMethodNone
 		if requireBasicAuth {
 			authMethod = dynamicproxy.AuthMethodBasic
@@ -580,7 +570,7 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 			BasicAuthExceptionRules: []*dynamicproxy.BasicAuthExceptionRule{},
 		}
 
-		//Generate a proxy endpoint object
+		// Generate a proxy endpoint object
 		thisProxyEndpoint := dynamicproxy.ProxyEndpoint{
 			//I/O
 			ProxyType:            dynamicproxy.ProxyTypeHost,
@@ -598,27 +588,27 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 			InactiveOrigins:  []*loadbalance.Upstream{},
 			UseStickySession: useStickySession,
 
-			//TLS
+			// TLS
 			BypassGlobalTLS:      useBypassGlobalTLS,
 			EnableConnectSupport: enableConnectSupport,
 
-			//Generic HTTP protocol upgrade
+			// Generic HTTP protocol upgrade
 			EnableUpgradeForwarding: enableUpgradeForwarding,
 
 			AccessFilterUUID: accessRuleID,
 			TlsOptions:       tlscert.GetDefaultHostSpecificTlsBehavior(),
 
-			//VDir
+			// VDir
 			VirtualDirectories: []*dynamicproxy.VirtualDirectoryEndpoint{},
-			//Custom headers
+			// Custom headers
 
-			//Auth
+			// Auth
 			AuthenticationProvider: &thisAuthenticationProvider,
 
-			//Header Rewrite
+			// Header Rewrite
 			HeaderRewriteRules: dynamicproxy.GetDefaultHeaderRewriteRules(),
 
-			//Default Site
+			// Default Site
 			DefaultSiteOption: 0,
 			DefaultSiteValue:  "",
 			// Rate Limit
@@ -661,7 +651,7 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 		dynamicProxyRouter.AddProxyRouteToRuntime(preparedEndpoint)
 		proxyEndpointCreated = &thisProxyEndpoint
 	case "root":
-		//Get the default site options and target
+		// Get the default site options and target
 		dsOptString, err := utils.PostPara(r, "defaultSiteOpt")
 		if err != nil {
 			utils.SendErrorResponse(w, "default site action not defined")
@@ -679,12 +669,12 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 
 		dsVal, err := utils.PostPara(r, "defaultSiteVal")
 		if err != nil && (defaultSiteOption == 1 || defaultSiteOption == 2) {
-			//Reverse proxy or redirect, must require value to be set
+			// Reverse proxy or redirect, must require value to be set
 			utils.SendErrorResponse(w, "target not defined")
 			return
 		}
 
-		//Write the root options to file
+		// Write the root options to file
 		rootRoutingEndpoint := dynamicproxy.ProxyEndpoint{
 			ProxyType:            dynamicproxy.ProxyTypeRoot,
 			RootOrMatchingDomain: "/",
@@ -717,19 +707,19 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 		}
 		proxyEndpointCreated = &rootRoutingEndpoint
 	default:
-		//Invalid eptype
+		// Invalid eptype
 		utils.SendErrorResponse(w, "invalid endpoint type")
 		return
 	}
 
-	//Save the config to file
+	// Save the config to file
 	err = SaveReverseProxyConfig(proxyEndpointCreated)
 	if err != nil {
 		SystemWideLogger.PrintAndLog("proxy-config", "Unable to save new proxy rule to file", err)
 		return
 	}
 
-	//Update utm if exists
+	// Update utm if exists
 	UpdateUptimeMonitorTargets()
 
 	utils.SendOK(w)
@@ -750,7 +740,7 @@ func ReverseProxyHandleEditEndpoint(w http.ResponseWriter, r *http.Request) {
 
 	useStickySession, _ := utils.PostBool(r, "ss")
 
-	//Load bypass TLS option
+	// Load bypass TLS option
 	bypassGlobalTLS, _ := utils.PostBool(r, "bpgtls")
 
 	// Allow HTTP CONNECT tunneling to the configured upstream (disabled by default)
@@ -758,7 +748,7 @@ func ReverseProxyHandleEditEndpoint(w http.ResponseWriter, r *http.Request) {
 
 	enableUpgradeForwarding, _ := utils.PostBool(r, "enableUpgradeForwarding")
 
-	//Disable uptime monitor
+	// Disable uptime monitor
 	disbleUtm, err := utils.PostBool(r, "dutm")
 	if err != nil {
 		disbleUtm = false
@@ -855,7 +845,7 @@ func ReverseProxyHandleEditEndpoint(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	//Load the previous basic auth credentials from current proxy rules
+	// Load the previous basic auth credentials from current proxy rules
 	targetProxyEntry, err := dynamicProxyRouter.LoadProxy(rootNameOrMatchingDomain)
 	if err != nil {
 		utils.SendErrorResponse(w, "Target proxy config not found or could not be loaded")
@@ -871,7 +861,7 @@ func ReverseProxyHandleEditEndpoint(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	//Generate a new proxyEndpoint from the new config
+	// Generate a new proxyEndpoint from the new config
 	newProxyEndpoint := dynamicproxy.CopyEndpoint(targetProxyEntry)
 	newProxyEndpoint.BypassGlobalTLS = bypassGlobalTLS
 	newProxyEndpoint.EnableConnectSupport = enableConnectSupport
@@ -931,7 +921,7 @@ func ReverseProxyHandleEditEndpoint(w http.ResponseWriter, r *http.Request) {
 	}
 	newProxyEndpoint.Tags = tags
 
-	//Prepare to replace the current routing rule
+	// Prepare to replace the current routing rule
 	readyRoutingRule, err := dynamicProxyRouter.PrepareProxyRoute(newProxyEndpoint)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
@@ -941,10 +931,10 @@ func ReverseProxyHandleEditEndpoint(w http.ResponseWriter, r *http.Request) {
 	loadBalancer.ResetSessions()
 	dynamicProxyRouter.AddProxyRouteToRuntime(readyRoutingRule)
 
-	//Save it to file
+	// Save it to file
 	SaveReverseProxyConfig(newProxyEndpoint)
 
-	//Update uptime monitor targets
+	// Update uptime monitor targets
 	UpdateUptimeMonitorTargets()
 
 	utils.SendOK(w)
@@ -1002,10 +992,10 @@ func ReverseProxyHandleAlias(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//No need to check for type as root (/) can be set to default route
-	//and hence, you will not need alias
+	// No need to check for type as root (/) can be set to default route
+	// and hence, you will not need alias
 
-	//Load the previous alias from current proxy rules
+	// Load the previous alias from current proxy rules
 	targetProxyEntry, err := dynamicProxyRouter.LoadProxy(rootNameOrMatchingDomain)
 	if err != nil {
 		utils.SendErrorResponse(w, "Target proxy config not found or could not be loaded")
@@ -1014,12 +1004,12 @@ func ReverseProxyHandleAlias(w http.ResponseWriter, r *http.Request) {
 
 	newAliasJSON, err := utils.PostPara(r, "alias")
 	if err != nil {
-		//No new set of alias given
+		// No new set of alias given
 		utils.SendErrorResponse(w, "new alias not given")
 		return
 	}
 
-	//Write new alias to runtime and file
+	// Write new alias to runtime and file
 	newAlias := []string{}
 	err = json.Unmarshal([]byte(newAliasJSON), &newAlias)
 	if err != nil {
@@ -1028,7 +1018,7 @@ func ReverseProxyHandleAlias(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Set the current alias
+	// Set the current alias
 	newProxyEndpoint := dynamicproxy.CopyEndpoint(targetProxyEntry)
 	newProxyEndpoint.MatchingDomainAlias = newAlias
 
@@ -1082,7 +1072,7 @@ func ReverseProxyHandleSetTlsConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Load the target endpoint
+	// Load the target endpoint
 	ept, err := dynamicProxyRouter.LoadProxy(rootnameOrMatchingDomain)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
@@ -1090,11 +1080,11 @@ func ReverseProxyHandleSetTlsConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if newTlsConfig.PreferredCertificate == nil {
-		//No update needed, reuse the current TLS config
+		// No update needed, reuse the current TLS config
 		newTlsConfig.PreferredCertificate = ept.TlsOptions.PreferredCertificate
 	}
 
-	//The mTLS settings are managed by /api/mtls/setHostConfig, keep them untouched
+	// The mTLS settings are managed by /api/mtls/setHostConfig, keep them untouched
 	if ept.TlsOptions != nil {
 		newTlsConfig.MTLSMode = ept.TlsOptions.MTLSMode
 		newTlsConfig.MTLSCAs = ept.TlsOptions.MTLSCAs
@@ -1103,7 +1093,7 @@ func ReverseProxyHandleSetTlsConfig(w http.ResponseWriter, r *http.Request) {
 
 	ept.TlsOptions = newTlsConfig
 
-	//Prepare to replace the current routing rule
+	// Prepare to replace the current routing rule
 	readyRoutingRule, err := dynamicProxyRouter.PrepareProxyRoute(ept)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
@@ -1112,7 +1102,7 @@ func ReverseProxyHandleSetTlsConfig(w http.ResponseWriter, r *http.Request) {
 
 	dynamicProxyRouter.AddProxyRouteToRuntime(readyRoutingRule)
 
-	//Save it to file
+	// Save it to file
 	err = SaveReverseProxyConfig(ept)
 	if err != nil {
 		utils.SendErrorResponse(w, "Failed to save TLS config: "+err.Error())
@@ -1143,20 +1133,20 @@ func ReverseProxyHandleSetHostname(w http.ResponseWriter, r *http.Request) {
 	originalRootnameOrMatchingDomain = strings.TrimSpace(originalRootnameOrMatchingDomain)
 	newHostname = strings.TrimSpace(newHostname)
 	if newHostname == "/" {
-		//Reserevd, reutrn error
+		// Reserevd, reutrn error
 		utils.SendErrorResponse(w, "Invalid new hostname: system reserved path")
 		return
 	}
 
-	//Check if the endpoint already exists
+	// Check if the endpoint already exists
 	_, err = dynamicProxyRouter.LoadProxy(newHostname)
 	if err == nil {
-		//Endpoint already exists, return error
+		// Endpoint already exists, return error
 		utils.SendErrorResponse(w, "Endpoint with this hostname already exists")
 		return
 	}
 
-	//Clone, edit the endpoint and remove the original one
+	// Clone, edit the endpoint and remove the original one
 	ept, err := dynamicProxyRouter.LoadProxy(originalRootnameOrMatchingDomain)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
@@ -1166,34 +1156,34 @@ func ReverseProxyHandleSetHostname(w http.ResponseWriter, r *http.Request) {
 	newEndpoint := ept.Clone()
 	newEndpoint.RootOrMatchingDomain = newHostname
 
-	//Prepare to replace the current routing rule
+	// Prepare to replace the current routing rule
 	readyRoutingRule, err := dynamicProxyRouter.PrepareProxyRoute(newEndpoint)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
-	//Remove the old endpoint from runtime
+	// Remove the old endpoint from runtime
 	err = dynamicProxyRouter.RemoveProxyEndpointByRootname(originalRootnameOrMatchingDomain)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
-	//Remove the config from file
+	// Remove the config from file
 	err = RemoveReverseProxyConfig(originalRootnameOrMatchingDomain)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
-	//Add the new endpoint to runtime
+	// Add the new endpoint to runtime
 	dynamicProxyRouter.AddProxyRouteToRuntime(readyRoutingRule)
 
-	//Save it to file
+	// Save it to file
 	SaveReverseProxyConfig(newEndpoint)
 
-	//Update uptime monitor targets
+	// Update uptime monitor targets
 	UpdateUptimeMonitorTargets()
 
 	utils.SendOK(w)
@@ -1206,21 +1196,21 @@ func DeleteProxyEndpoint(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Remove the config from runtime
+	// Remove the config from runtime
 	err = dynamicProxyRouter.RemoveProxyEndpointByRootname(ep)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
-	//Remove the config from file
+	// Remove the config from file
 	err = RemoveReverseProxyConfig(ep)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
-	//Update uptime monitor
+	// Update uptime monitor
 	UpdateUptimeMonitorTargets()
 
 	utils.SendOK(w)
@@ -1242,7 +1232,7 @@ func UpdateProxyBasicAuthCredentials(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		//Load the target proxy object from router
+		// Load the target proxy object from router
 		targetProxy, err := dynamicProxyRouter.LoadProxy(ep)
 		if err != nil {
 			utils.SendErrorResponse(w, err.Error())
@@ -1258,7 +1248,7 @@ func UpdateProxyBasicAuthCredentials(w http.ResponseWriter, r *http.Request) {
 		utils.SendJSONResponse(w, string(js))
 
 	} else if r.Method == http.MethodPost {
-		//Write to target
+		// Write to target
 		ep, err := utils.PostPara(r, "ep")
 		if err != nil {
 			utils.SendErrorResponse(w, "Invalid ep given")
@@ -1271,14 +1261,14 @@ func UpdateProxyBasicAuthCredentials(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		//Load the target proxy object from router
+		// Load the target proxy object from router
 		targetProxy, err := dynamicProxyRouter.LoadProxy(ep)
 		if err != nil {
 			utils.SendErrorResponse(w, err.Error())
 			return
 		}
 
-		//Try to marshal the content of creds into the suitable structure
+		// Try to marshal the content of creds into the suitable structure
 		newCredentials := []*dynamicproxy.BasicAuthUnhashedCredentials{}
 		err = json.Unmarshal([]byte(creds), &newCredentials)
 		if err != nil {
@@ -1286,17 +1276,17 @@ func UpdateProxyBasicAuthCredentials(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		//Merge the credentials into the original config
-		//If a new username exists in old config with no pw given, keep the old pw hash
-		//If a new username is found with new password, hash it and push to credential slice
+		// Merge the credentials into the original config
+		// If a new username exists in old config with no pw given, keep the old pw hash
+		// If a new username is found with new password, hash it and push to credential slice
 		mergedCredentials := []*dynamicproxy.BasicAuthCredentials{}
 		for _, credential := range newCredentials {
 			if credential.Password == "" {
-				//Check if exists in the old credential files
+				// Check if exists in the old credential files
 				keepUnchange := false
 				for _, oldCredEntry := range targetProxy.AuthenticationProvider.BasicAuthCredentials {
 					if oldCredEntry.Username == credential.Username {
-						//Exists! Reuse the old hash
+						// Exists! Reuse the old hash
 						mergedCredentials = append(mergedCredentials, &dynamicproxy.BasicAuthCredentials{
 							Username:     oldCredEntry.Username,
 							PasswordHash: oldCredEntry.PasswordHash,
@@ -1306,12 +1296,12 @@ func UpdateProxyBasicAuthCredentials(w http.ResponseWriter, r *http.Request) {
 				}
 
 				if !keepUnchange {
-					//This is a new username with no pw given
+					// This is a new username with no pw given
 					utils.SendErrorResponse(w, "Access password for "+credential.Username+" is empty!")
 					return
 				}
 			} else {
-				//This username have given password
+				// This username have given password
 				mergedCredentials = append(mergedCredentials, &dynamicproxy.BasicAuthCredentials{
 					Username:     credential.Username,
 					PasswordHash: auth.Hash(credential.Password),
@@ -1321,16 +1311,15 @@ func UpdateProxyBasicAuthCredentials(w http.ResponseWriter, r *http.Request) {
 
 		targetProxy.AuthenticationProvider.BasicAuthCredentials = mergedCredentials
 
-		//Save it to file
+		// Save it to file
 		SaveReverseProxyConfig(targetProxy)
 
-		//Replace runtime configuration
+		// Replace runtime configuration
 		targetProxy.UpdateToRuntime()
 		utils.SendOK(w)
 	} else {
 		http.Error(w, "invalid usage", http.StatusMethodNotAllowed)
 	}
-
 }
 
 // List, Update or Remove the exception paths for basic auth.
@@ -1345,17 +1334,17 @@ func ListProxyBasicAuthExceptionPaths(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Load the target proxy object from router
+	// Load the target proxy object from router
 	targetProxy, err := dynamicProxyRouter.LoadProxy(ep)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
-	//List all the exception paths for this proxy
+	// List all the exception paths for this proxy
 	results := targetProxy.AuthenticationProvider.BasicAuthExceptionRules
 	if results == nil {
-		//It is a config from a really old version of zoraxy. Overwrite it with empty array
+		// It is a config from a really old version of zoraxy. Overwrite it with empty array
 		results = []*dynamicproxy.BasicAuthExceptionRule{}
 	}
 	js, _ := json.Marshal(results)
@@ -1371,10 +1360,10 @@ func AddProxyBasicAuthExceptionPaths(w http.ResponseWriter, r *http.Request) {
 
 	exceptionType, err := utils.PostInt(r, "type")
 	if err != nil {
-		exceptionType = 0x00 //Default to paths
+		exceptionType = 0x00 // Default to paths
 	}
 
-	//Load the target proxy object from router
+	// Load the target proxy object from router
 	targetProxy, err := dynamicProxyRouter.LoadProxy(ep)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
@@ -1389,12 +1378,12 @@ func AddProxyBasicAuthExceptionPaths(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		//Check if the prefix starts with /. If not, prepend it
+		// Check if the prefix starts with /. If not, prepend it
 		if !strings.HasPrefix(matchingPrefix, "/") {
 			matchingPrefix = "/" + matchingPrefix
 		}
 
-		//Add a new exception rule if it is not already exists
+		// Add a new exception rule if it is not already exists
 		alreadyExists := false
 		for _, thisExceptionRule := range targetProxy.AuthenticationProvider.BasicAuthExceptionRules {
 			if thisExceptionRule.PathPrefix == matchingPrefix {
@@ -1465,7 +1454,7 @@ func AddProxyBasicAuthExceptionPaths(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		//Add a new exception rule if it is not already exists
+		// Add a new exception rule if it is not already exists
 		alreadyExists := false
 		for _, thisExceptionRule := range targetProxy.AuthenticationProvider.BasicAuthExceptionRules {
 			if thisExceptionRule.CIDR == matchingCIDR {
@@ -1488,13 +1477,13 @@ func AddProxyBasicAuthExceptionPaths(w http.ResponseWriter, r *http.Request) {
 		})
 
 	default:
-		//Invalid exception type given
+		// Invalid exception type given
 		utils.SendErrorResponse(w, "Invalid exception type given")
 		return
 
 	}
 
-	//Save configs to runtime and file
+	// Save configs to runtime and file
 	targetProxy.UpdateToRuntime()
 	SaveReverseProxyConfig(targetProxy)
 
@@ -1511,7 +1500,7 @@ func RemoveProxyBasicAuthExceptionPaths(w http.ResponseWriter, r *http.Request) 
 
 	exceptionType, err := utils.PostInt(r, "type")
 	if err != nil {
-		exceptionType = EXCEPTION_TYPE_PATH //Default to paths
+		exceptionType = EXCEPTION_TYPE_PATH // Default to paths
 	}
 
 	matchingPrefix, err := utils.PostPara(r, "prefix")
@@ -1528,16 +1517,16 @@ func RemoveProxyBasicAuthExceptionPaths(w http.ResponseWriter, r *http.Request) 
 	switch exceptionType {
 	case EXCEPTION_TYPE_IP:
 		typeToCheck = dynamicproxy.AuthExceptionType_CIDR
-		//Check if the CIDR is valid
+		// Check if the CIDR is valid
 		if matchingCIDR == "" {
 			utils.SendErrorResponse(w, "Invalid matching CIDR given")
 			return
 		}
 	case EXCEPTION_TYPE_PATH:
-		fallthrough //For backward compatibility
+		fallthrough // For backward compatibility
 	default:
 		typeToCheck = dynamicproxy.AuthExceptionType_Paths
-		//Check if the prefix is valid
+		// Check if the prefix is valid
 		if matchingPrefix == "" {
 			utils.SendErrorResponse(w, "Invalid matching prefix given")
 			return
@@ -1562,7 +1551,7 @@ func RemoveProxyBasicAuthExceptionPaths(w http.ResponseWriter, r *http.Request) 
 				matchingExists = true
 			}
 		case dynamicproxy.AuthExceptionType_Paths:
-			fallthrough //For backward compatibility
+			fallthrough // For backward compatibility
 		default:
 			if thisExceptionalRule.PathPrefix != matchingPrefix {
 				newExceptionRuleList = append(newExceptionRuleList, thisExceptionalRule)
@@ -1812,7 +1801,7 @@ func ReverseProxyStatus(w http.ResponseWriter, r *http.Request) {
 
 // Toggle a certain rule on and off
 func ReverseProxyToggleRuleSet(w http.ResponseWriter, r *http.Request) {
-	//No need to check for type as root cannot be turned off
+	// No need to check for type as root cannot be turned off
 	ep, err := utils.PostPara(r, "ep")
 	if err != nil {
 		utils.SendErrorResponse(w, "invalid ep given")
@@ -1830,7 +1819,7 @@ func ReverseProxyToggleRuleSet(w http.ResponseWriter, r *http.Request) {
 		isEnabled = true
 	}
 
-	//Flip the enable and disabled tag state
+	// Flip the enable and disabled tag state
 	targetProxyRule.Disabled = !isEnabled
 	err = SaveReverseProxyConfig(targetProxyRule)
 	if err != nil {
@@ -1838,14 +1827,14 @@ func ReverseProxyToggleRuleSet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Update uptime monitor
+	// Update uptime monitor
 	UpdateUptimeMonitorTargets()
 
 	utils.SendOK(w)
 }
 
 func ReverseProxyListDetail(w http.ResponseWriter, r *http.Request) {
-	eptype, err := utils.PostPara(r, "type") //Support root and host
+	eptype, err := utils.PostPara(r, "type") // Support root and host
 	if err != nil {
 		utils.SendErrorResponse(w, "type not defined")
 		return
@@ -1892,7 +1881,7 @@ func ReverseProxyListTags(w http.ResponseWriter, r *http.Request) {
 }
 
 func ReverseProxyList(w http.ResponseWriter, r *http.Request) {
-	eptype, err := utils.PostPara(r, "type") //Support root and host
+	eptype, err := utils.PostPara(r, "type") // Support root and host
 	if err != nil {
 		utils.SendErrorResponse(w, "type not defined")
 		return
@@ -1902,7 +1891,7 @@ func ReverseProxyList(w http.ResponseWriter, r *http.Request) {
 		results := []*dynamicproxy.ProxyEndpoint{}
 		dynamicProxyRouter.ProxyEndpoints.Range(func(key, value interface{}) bool {
 			thisEndpoint := dynamicproxy.CopyEndpoint(value.(*dynamicproxy.ProxyEndpoint))
-			//Clear the auth passwords before showing to front-end
+			// Clear the auth passwords before showing to front-end
 			cleanedCredentials := []*dynamicproxy.BasicAuthCredentials{}
 			for _, user := range thisEndpoint.AuthenticationProvider.BasicAuthCredentials {
 				cleanedCredentials = append(cleanedCredentials, &dynamicproxy.BasicAuthCredentials{
@@ -1933,7 +1922,7 @@ func ReverseProxyList(w http.ResponseWriter, r *http.Request) {
 func HandleUpdatePort80Listener(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
-		//Load the current status from database and runtime
+		// Load the current status from database and runtime
 		currentEnabled := false
 		err := sysdb.Read("settings", "listenP80", &currentEnabled)
 		if err != nil {
@@ -1958,7 +1947,7 @@ func HandleUpdatePort80Listener(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if enabled {
-			//Check if port 80 is already used by other services
+			// Check if port 80 is already used by other services
 			if netutils.CheckIfPortOccupied(80) && !dynamicProxyRouter.GetPort80ListenerState() {
 				utils.SendErrorResponse(w, "Port 80 is already used by other services")
 				return
@@ -1975,14 +1964,13 @@ func HandleUpdatePort80Listener(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.Error(w, "405 - Method not allowed", http.StatusMethodNotAllowed)
 	}
-
 }
 
 // Handle https redirect
 func HandleUpdateHttpsRedirect(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		currentRedirectToHttps := false
-		//Load the current status
+		// Load the current status
 		err := sysdb.Read("settings", "redirect", &currentRedirectToHttps)
 		if err != nil {
 			utils.SendErrorResponse(w, err.Error())
@@ -2028,19 +2016,18 @@ func HandleManagementProxyCheck(w http.ResponseWriter, r *http.Request) {
 func HandleDevelopmentModeChange(w http.ResponseWriter, r *http.Request) {
 	enableDevelopmentMode, err := utils.GetBool(r, "enable")
 	if err != nil {
-		//Load the current development mode toggle state
+		// Load the current development mode toggle state
 		js, _ := json.Marshal(dynamicProxyRouter.Option.NoCache)
 		utils.SendJSONResponse(w, string(js))
 	} else {
-		//Write changes to runtime
+		// Write changes to runtime
 		dynamicProxyRouter.Option.NoCache = enableDevelopmentMode
 
-		//Write changes to database
+		// Write changes to database
 		sysdb.Write("settings", "devMode", enableDevelopmentMode)
 
 		utils.SendOK(w)
 	}
-
 }
 
 // HandleProxyProtocolChange handles the PROXY protocol v1/v2 toggle
@@ -2048,24 +2035,24 @@ func HandleDevelopmentModeChange(w http.ResponseWriter, r *http.Request) {
 func HandleProxyProtocolChange(w http.ResponseWriter, r *http.Request) {
 	enableProxyProtocol, err := utils.GetBool(r, "enable")
 	if err != nil {
-		//Load the current proxy protocol toggle state
+		// Load the current proxy protocol toggle state
 		js, _ := json.Marshal(dynamicProxyRouter.Option.UseProxyProtocol)
 		utils.SendJSONResponse(w, string(js))
 	} else {
-		//Update the option value
+		// Update the option value
 		dynamicProxyRouter.Option.UseProxyProtocol = enableProxyProtocol
 
-		//Write changes to database
+		// Write changes to database
 		sysdb.Write("settings", "useProxyProtocol", enableProxyProtocol)
 
-		//PROXY protocol and HTTP/3 (QUIC) are mutually exclusive, turn off QUIC
+		// PROXY protocol and HTTP/3 (QUIC) are mutually exclusive, turn off QUIC
 		if enableProxyProtocol && dynamicProxyRouter.Option.EnableH3 {
 			dynamicProxyRouter.Option.EnableH3 = false
 			sysdb.Write("settings", "enableQuic", false)
 			SystemWideLogger.Println("PROXY protocol enabled, disabling HTTP/3 (QUIC) as they are incompatible")
 		}
 
-		//Restart the proxy to apply the changes if running
+		// Restart the proxy to apply the changes if running
 		if dynamicProxyRouter.Running {
 			SystemWideLogger.Println("PROXY protocol setting changed, restarting proxy server...")
 			err := dynamicProxyRouter.Restart()
@@ -2083,7 +2070,7 @@ func HandleProxyProtocolChange(w http.ResponseWriter, r *http.Request) {
 // GET returns the current state; state changes are only accepted via POST form data.
 func HandleQuicToggle(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
-		//Load the current QUIC toggle state
+		// Load the current QUIC toggle state
 		js, _ := json.Marshal(dynamicProxyRouter.Option.EnableH3)
 		utils.SendJSONResponse(w, string(js))
 		return
@@ -2100,20 +2087,20 @@ func HandleQuicToggle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Update the option value
+	// Update the option value
 	dynamicProxyRouter.Option.EnableH3 = enableQuic
 
-	//Write changes to database
+	// Write changes to database
 	sysdb.Write("settings", "enableQuic", enableQuic)
 
-	//PROXY protocol and HTTP/3 (QUIC) are mutually exclusive, turn off PROXY protocol
+	// PROXY protocol and HTTP/3 (QUIC) are mutually exclusive, turn off PROXY protocol
 	if enableQuic && dynamicProxyRouter.Option.UseProxyProtocol {
 		dynamicProxyRouter.Option.UseProxyProtocol = false
 		sysdb.Write("settings", "useProxyProtocol", false)
 		SystemWideLogger.Println("HTTP/3 (QUIC) enabled, disabling PROXY protocol as they are incompatible")
 	}
 
-	//Restart the proxy to apply the changes if running
+	// Restart the proxy to apply the changes if running
 	if dynamicProxyRouter.Running {
 		SystemWideLogger.Println("HTTP/3 (QUIC) setting changed, restarting proxy server...")
 		err := dynamicProxyRouter.Restart()
@@ -2205,29 +2192,29 @@ func HandleIncomingPortSet(w http.ResponseWriter, r *http.Request) {
 		rootProxyTargetOrigin = dynamicProxyRouter.Root.ActiveOrigins[0].OriginIpOrDomain
 	}
 
-	//Check if it is identical as proxy root (recursion!)
+	// Check if it is identical as proxy root (recursion!)
 	if dynamicProxyRouter.Root == nil || rootProxyTargetOrigin == "" {
-		//Check if proxy root is set before checking recursive listen
-		//Fixing issue #43
+		// Check if proxy root is set before checking recursive listen
+		// Fixing issue #43
 		utils.SendErrorResponse(w, "Set Proxy Root before changing inbound port")
 		return
 	}
 
 	proxyRoot := strings.TrimSuffix(rootProxyTargetOrigin, "/")
 	if strings.EqualFold(proxyRoot, "localhost:"+strconv.Itoa(newIncomingPortInt)) || strings.EqualFold(proxyRoot, "127.0.0.1:"+strconv.Itoa(newIncomingPortInt)) {
-		//Listening port is same as proxy root
-		//Not allow recursive settings
+		// Listening port is same as proxy root
+		// Not allow recursive settings
 		utils.SendErrorResponse(w, "Recursive listening port! Check your proxy root settings.")
 		return
 	}
 
-	//Stop and change the setting of the reverse proxy service
+	// Stop and change the setting of the reverse proxy service
 	if dynamicProxyRouter.Running {
 		dynamicProxyRouter.Option.Port = newIncomingPortInt
-		time.Sleep(300 * time.Millisecond) //Fixed start fail issue
+		time.Sleep(300 * time.Millisecond) // Fixed start fail issue
 		dynamicProxyRouter.Restart()
 	} else {
-		//Only change setting but not starting the proxy service
+		// Only change setting but not starting the proxy service
 		dynamicProxyRouter.Option.Port = newIncomingPortInt
 	}
 
@@ -2265,14 +2252,13 @@ func HandleCustomHeaderList(w http.ResponseWriter, r *http.Request) {
 		targetProxyEndpoint = ep
 	}
 
-	//List all custom headers
+	// List all custom headers
 	customHeaderList := targetProxyEndpoint.HeaderRewriteRules.UserDefinedHeaders
 	if customHeaderList == nil {
 		customHeaderList = []*rewrite.UserDefinedHeader{}
 	}
 	js, _ := json.Marshal(customHeaderList)
 	utils.SendJSONResponse(w, string(js))
-
 }
 
 // Add a new header to the target endpoint
@@ -2313,14 +2299,14 @@ func HandleCustomHeaderAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Create a Custom Header Definition type
+	// Create a Custom Header Definition type
 	var rewriteDirection rewrite.HeaderDirection
 	if direction == "toOrigin" {
 		rewriteDirection = rewrite.HeaderDirection_ZoraxyToUpstream
 	} else if direction == "toClient" {
 		rewriteDirection = rewrite.HeaderDirection_ZoraxyToDownstream
 	} else {
-		//Unknown direction
+		// Unknown direction
 		utils.SendErrorResponse(w, "header rewrite direction not supported")
 		return
 	}
@@ -2337,14 +2323,14 @@ func HandleCustomHeaderAdd(w http.ResponseWriter, r *http.Request) {
 		IsRemove:  isRemove,
 	}
 
-	//Create a new custom header object
+	// Create a new custom header object
 	err = targetProxyEndpoint.AddUserDefinedHeader(&headerRewriteDefinition)
 	if err != nil {
 		utils.SendErrorResponse(w, "unable to add header rewrite rule: "+err.Error())
 		return
 	}
 
-	//Save it (no need reload as header are not handled by dpcore)
+	// Save it (no need reload as header are not handled by dpcore)
 	err = SaveReverseProxyConfig(targetProxyEndpoint)
 	if err != nil {
 		utils.SendErrorResponse(w, "unable to save update")
@@ -2387,7 +2373,6 @@ func HandleCustomHeaderRemove(w http.ResponseWriter, r *http.Request) {
 	}
 
 	utils.SendOK(w)
-
 }
 
 func HandleHostOverwrite(w http.ResponseWriter, r *http.Request) {
@@ -2399,7 +2384,7 @@ func HandleHostOverwrite(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	//Get the proxy endpoint object dedicated to this domain
+	// Get the proxy endpoint object dedicated to this domain
 	targetProxyEndpoint, err := dynamicProxyRouter.LoadProxy(domain)
 	if err != nil {
 		utils.SendErrorResponse(w, "target endpoint not exists")
@@ -2407,46 +2392,46 @@ func HandleHostOverwrite(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.Method == http.MethodGet {
-		//Get the current host header
+		// Get the current host header
 		js, _ := json.Marshal(targetProxyEndpoint.HeaderRewriteRules.RequestHostOverwrite)
 		utils.SendJSONResponse(w, string(js))
 	} else if r.Method == http.MethodPost {
-		//Set the new host header
+		// Set the new host header
 		newHostname, _ := utils.PostPara(r, "hostname")
 
-		//As this will require change in the proxy instance we are running
-		//we need to clone and respawn this proxy endpoint
+		// As this will require change in the proxy instance we are running
+		// we need to clone and respawn this proxy endpoint
 		newProxyEndpoint := targetProxyEndpoint.Clone()
 		newProxyEndpoint.HeaderRewriteRules.RequestHostOverwrite = newHostname
-		//Save proxy endpoint
+		// Save proxy endpoint
 		err = SaveReverseProxyConfig(newProxyEndpoint)
 		if err != nil {
 			utils.SendErrorResponse(w, err.Error())
 			return
 		}
 
-		//Spawn a new endpoint with updated dpcore
+		// Spawn a new endpoint with updated dpcore
 		preparedEndpoint, err := dynamicProxyRouter.PrepareProxyRoute(newProxyEndpoint)
 		if err != nil {
 			utils.SendErrorResponse(w, err.Error())
 			return
 		}
 
-		//Remove the old endpoint
+		// Remove the old endpoint
 		err = targetProxyEndpoint.Remove()
 		if err != nil {
 			utils.SendErrorResponse(w, err.Error())
 			return
 		}
 
-		//Add the newly prepared endpoint to runtime
+		// Add the newly prepared endpoint to runtime
 		err = dynamicProxyRouter.AddProxyRouteToRuntime(preparedEndpoint)
 		if err != nil {
 			utils.SendErrorResponse(w, err.Error())
 			return
 		}
 
-		//Print log message
+		// Print log message
 		if newHostname != "" {
 			SystemWideLogger.Println("Updated " + domain + " hostname overwrite to: " + newHostname)
 		} else {
@@ -2455,7 +2440,7 @@ func HandleHostOverwrite(w http.ResponseWriter, r *http.Request) {
 
 		utils.SendOK(w)
 	} else {
-		//Invalid method
+		// Invalid method
 		http.Error(w, "405 - Method not allowed", http.StatusMethodNotAllowed)
 	}
 }
@@ -2479,48 +2464,48 @@ func HandleHopByHop(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.Method == http.MethodGet {
-		//Get the current hop by hop header state
+		// Get the current hop by hop header state
 		js, _ := json.Marshal(!targetProxyEndpoint.HeaderRewriteRules.DisableHopByHopHeaderRemoval)
 		utils.SendJSONResponse(w, string(js))
 	} else if r.Method == http.MethodPost {
-		//Set the hop by hop header state
+		// Set the hop by hop header state
 		enableHopByHopRemover, _ := utils.PostBool(r, "removeHopByHop")
 
-		//As this will require change in the proxy instance we are running
-		//we need to clone and respawn this proxy endpoint
+		// As this will require change in the proxy instance we are running
+		// we need to clone and respawn this proxy endpoint
 		newProxyEndpoint := targetProxyEndpoint.Clone()
-		//Storage file use false as default, so disable removal = not enable remover
+		// Storage file use false as default, so disable removal = not enable remover
 		newProxyEndpoint.HeaderRewriteRules.DisableHopByHopHeaderRemoval = !enableHopByHopRemover
 
-		//Save proxy endpoint
+		// Save proxy endpoint
 		err = SaveReverseProxyConfig(newProxyEndpoint)
 		if err != nil {
 			utils.SendErrorResponse(w, err.Error())
 			return
 		}
 
-		//Spawn a new endpoint with updated dpcore
+		// Spawn a new endpoint with updated dpcore
 		preparedEndpoint, err := dynamicProxyRouter.PrepareProxyRoute(newProxyEndpoint)
 		if err != nil {
 			utils.SendErrorResponse(w, err.Error())
 			return
 		}
 
-		//Remove the old endpoint
+		// Remove the old endpoint
 		err = targetProxyEndpoint.Remove()
 		if err != nil {
 			utils.SendErrorResponse(w, err.Error())
 			return
 		}
 
-		//Add the newly prepared endpoint to runtime
+		// Add the newly prepared endpoint to runtime
 		err = dynamicProxyRouter.AddProxyRouteToRuntime(preparedEndpoint)
 		if err != nil {
 			utils.SendErrorResponse(w, err.Error())
 			return
 		}
 
-		//Print log message
+		// Print log message
 		if enableHopByHopRemover {
 			SystemWideLogger.Println("Enabled hop-by-hop headers removal on " + domain)
 		} else {
@@ -2553,48 +2538,48 @@ func HandleUserAgent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.Method == http.MethodGet {
-		//Get the current user agent header state
+		// Get the current user agent header state
 		js, _ := json.Marshal(!targetProxyEndpoint.HeaderRewriteRules.DisableUserAgentHeaderRemoval)
 		utils.SendJSONResponse(w, string(js))
 	} else if r.Method == http.MethodPost {
-		//Set the user agent header state
+		// Set the user agent header state
 		enableUserAgentRemover, _ := utils.PostBool(r, "removeUserAgent")
 
-		//As this will require change in the proxy instance we are running
-		//we need to clone and respawn this proxy endpoint
+		// As this will require change in the proxy instance we are running
+		// we need to clone and respawn this proxy endpoint
 		newProxyEndpoint := targetProxyEndpoint.Clone()
-		//Storage file use false as default, so disable removal = not enable remover
+		// Storage file use false as default, so disable removal = not enable remover
 		newProxyEndpoint.HeaderRewriteRules.DisableUserAgentHeaderRemoval = !enableUserAgentRemover
 
-		//Save proxy endpoint
+		// Save proxy endpoint
 		err = SaveReverseProxyConfig(newProxyEndpoint)
 		if err != nil {
 			utils.SendErrorResponse(w, err.Error())
 			return
 		}
 
-		//Spawn a new endpoint with updated dpcore
+		// Spawn a new endpoint with updated dpcore
 		preparedEndpoint, err := dynamicProxyRouter.PrepareProxyRoute(newProxyEndpoint)
 		if err != nil {
 			utils.SendErrorResponse(w, err.Error())
 			return
 		}
 
-		//Remove the old endpoint
+		// Remove the old endpoint
 		err = targetProxyEndpoint.Remove()
 		if err != nil {
 			utils.SendErrorResponse(w, err.Error())
 			return
 		}
 
-		//Add the newly prepared endpoint to runtime
+		// Add the newly prepared endpoint to runtime
 		err = dynamicProxyRouter.AddProxyRouteToRuntime(preparedEndpoint)
 		if err != nil {
 			utils.SendErrorResponse(w, err.Error())
 			return
 		}
 
-		//Print log message
+		// Print log message
 		if enableUserAgentRemover {
 			SystemWideLogger.Println("Enabled user-agent header removal on " + domain)
 		} else {
@@ -2626,7 +2611,7 @@ func HandleHSTSState(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.Method == http.MethodGet {
-		//Return current HSTS enable state
+		// Return current HSTS enable state
 		hstsAge := targetProxyEndpoint.HeaderRewriteRules.HSTSMaxAge
 		js, _ := json.Marshal(hstsAge)
 		utils.SendJSONResponse(w, string(js))
@@ -2693,7 +2678,7 @@ func HandlePermissionPolicy(w http.ResponseWriter, r *http.Request) {
 		utils.SendJSONResponse(w, string(js))
 		return
 	} else if r.Method == http.MethodPost {
-		//Update the enable state of permission policy
+		// Update the enable state of permission policy
 		enableState, err := utils.PostBool(r, "enable")
 		if err != nil {
 			utils.SendErrorResponse(w, "invalid enable state given")
@@ -2706,14 +2691,14 @@ func HandlePermissionPolicy(w http.ResponseWriter, r *http.Request) {
 		utils.SendOK(w)
 		return
 	} else if r.Method == http.MethodPut {
-		//Store the new permission policy
+		// Store the new permission policy
 		newPermissionPolicyJSONString, err := utils.PostPara(r, "pp")
 		if err != nil {
 			utils.SendErrorResponse(w, "missing pp (permission policy) paramter")
 			return
 		}
 
-		//Parse the permission policy from JSON string
+		// Parse the permission policy from JSON string
 		newPermissionPolicy := permissionpolicy.GetDefaultPermissionPolicy()
 		err = json.Unmarshal([]byte(newPermissionPolicyJSONString), &newPermissionPolicy)
 		if err != nil {
@@ -2721,7 +2706,7 @@ func HandlePermissionPolicy(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		//Save it to file
+		// Save it to file
 		targetProxyEndpoint.HeaderRewriteRules.PermissionPolicy = newPermissionPolicy
 		SaveReverseProxyConfig(targetProxyEndpoint)
 		targetProxyEndpoint.UpdateToRuntime()

@@ -35,6 +35,7 @@ import (
 	"imuslab.com/zoraxy/mod/info/shellexec"
 	"imuslab.com/zoraxy/mod/info/usageinfo"
 	"imuslab.com/zoraxy/mod/mdns"
+	"imuslab.com/zoraxy/mod/mtls"
 	"imuslab.com/zoraxy/mod/netstat"
 	"imuslab.com/zoraxy/mod/pathrule"
 	"imuslab.com/zoraxy/mod/plugins"
@@ -43,7 +44,6 @@ import (
 	"imuslab.com/zoraxy/mod/statistic"
 	"imuslab.com/zoraxy/mod/statistic/analytic"
 	"imuslab.com/zoraxy/mod/streamproxy"
-	"imuslab.com/zoraxy/mod/mtls"
 	"imuslab.com/zoraxy/mod/tlscert"
 	"imuslab.com/zoraxy/mod/webserv"
 )
@@ -59,7 +59,7 @@ import (
 */
 
 func startupSequence() {
-	//Start a system wide logger and log viewer
+	// Start a system wide logger and log viewer
 	l, err := logger.NewLogger(LOG_PREFIX, *path_logFile)
 	if err == nil {
 		SystemWideLogger = l
@@ -68,7 +68,7 @@ func startupSequence() {
 	}
 
 	if !*enableLog {
-		//Disable file logging, use fmt logger instead
+		// Disable file logging, use fmt logger instead
 		l, err = logger.NewFmtLogger()
 		if err != nil {
 			panic(err)
@@ -105,7 +105,7 @@ func startupSequence() {
 		RootFolder: *path_logFile,
 	})
 
-	//Create database
+	// Create database
 	backendType := database.GetRecommendedBackendType()
 	switch *databaseBackend {
 	case "leveldb":
@@ -119,39 +119,39 @@ func startupSequence() {
 		log.Fatal(err)
 	}
 	sysdb = db
-	//Create tables for the database
+	// Create tables for the database
 	sysdb.NewTable("settings")
 
-	//Create tmp folder and conf folder
-	os.MkdirAll(TMP_FOLDER, 0775)
-	os.MkdirAll(CONF_HTTP_PROXY, 0775)
+	// Create tmp folder and conf folder
+	os.MkdirAll(TMP_FOLDER, 0o775)
+	os.MkdirAll(CONF_HTTP_PROXY, 0o775)
 
-	//Create an auth agent
+	// Create an auth agent
 	sessionKey, err := auth.GetSessionKey(sysdb, SystemWideLogger)
 	if err != nil {
 		log.Fatal(err)
 	}
 	authAgent = auth.NewAuthenticationAgent(SYSTEM_NAME, []byte(sessionKey), sysdb, true, SystemWideLogger, func(w http.ResponseWriter, r *http.Request) {
-		//Not logged in. Redirecting to login page
+		// Not logged in. Redirecting to login page
 		http.Redirect(w, r, "/login.html", http.StatusTemporaryRedirect)
 	})
 
 	// Create an API key manager for plugin authentication
 	pluginApiKeyManager = auth.NewAPIKeyManager()
 
-	//Create a TLS certificate manager
+	// Create a TLS certificate manager
 	tlsCertManager, err = tlscert.NewManager(CONF_CERT_STORE, SystemWideLogger)
 	if err != nil {
 		panic(err)
 	}
 
-	//Create the mTLS client CA store
+	// Create the mTLS client CA store
 	mtlsManager, err = mtls.NewManager(CONF_MTLS_CA_STORE, SystemWideLogger)
 	if err != nil {
 		panic(err)
 	}
 
-	//Create a redirection rule table
+	// Create a redirection rule table
 	db.NewTable("redirect")
 	redirectAllowRegexp := false
 	db.Read("redirect", "regex", &redirectAllowRegexp)
@@ -162,7 +162,7 @@ func startupSequence() {
 		panic(err)
 	}
 
-	//Create a geodb store
+	// Create a geodb store
 	geodbStore, err = geodb.NewGeoDb(sysdb, &geodb.StoreOptions{
 		AllowSlowIpv4LookUp:          !*enableHighSpeedGeoIPLookup,
 		AllowSlowIpv6Lookup:          !*enableHighSpeedGeoIPLookup,
@@ -174,14 +174,14 @@ func startupSequence() {
 		panic(err)
 	}
 
-	//Create a load balancer
+	// Create a load balancer
 	loadBalancer = loadbalance.NewLoadBalancer(&loadbalance.Options{
 		SystemUUID: nodeUUID,
 		Geodb:      geodbStore,
 		Logger:     SystemWideLogger,
 	})
 
-	//Create the access controller
+	// Create the access controller
 	accessController, err = access.NewAccessController(&access.Options{
 		Database:           sysdb,
 		GeoDB:              geodbStore,
@@ -192,7 +192,7 @@ func startupSequence() {
 		panic(err)
 	}
 
-	//Create authentication providers
+	// Create authentication providers
 	forwardAuthRouter = forward.NewAuthRouter(&forward.AuthRouterOptions{
 		Address:  "",
 		Logger:   SystemWideLogger,
@@ -206,7 +206,7 @@ func startupSequence() {
 
 	zorxAuthRouter = zorxauth.NewAuthRouter(sysdb, SystemWideLogger)
 
-	//Create a statistic collector
+	// Create a statistic collector
 	statisticCollector, err = statistic.NewStatisticCollector(statistic.CollectorOption{
 		Database:             sysdb,
 		MaxEntriesPerStatMap: *statsMaxEntriesPerMap,
@@ -216,38 +216,38 @@ func startupSequence() {
 	}
 	statisticCollector.SetAutoSave(STATISTIC_AUTO_SAVE_INTERVAL)
 
-	//Start the static web server
+	// Start the static web server
 	staticWebServer = webserv.NewWebServer(&webserv.WebServerOptions{
 		Sysdb:                  sysdb,
-		Port:                   strconv.Itoa(WEBSERV_DEFAULT_PORT), //Default Port
+		Port:                   strconv.Itoa(WEBSERV_DEFAULT_PORT), // Default Port
 		WebRoot:                *path_webserver,
 		EnableDirectoryListing: true,
-		EnableWebDAV:           false,  //WebDAV disabled by default, can be enabled via UI
-		WebDAVPort:             "5488", //Default WebDAV port
+		EnableWebDAV:           false,  // WebDAV disabled by default, can be enabled via UI
+		WebDAVPort:             "5488", // Default WebDAV port
 		Logger:                 SystemWideLogger,
 		AuthAgent:              authAgent,
 	})
-	//Restore the web server to previous shutdown state
+	// Restore the web server to previous shutdown state
 	staticWebServer.RestorePreviousState()
 
-	//Create the error page template manager, templates are stored in the web root templates folder
+	// Create the error page template manager, templates are stored in the web root templates folder
 	errorPageManager = errorpage.NewManager(&errorpage.Options{
 		TemplateDir: filepath.Join(*path_webserver, "templates"),
 		ConfigFile:  CONF_ERROR_PAGES,
 		Logger:      SystemWideLogger,
 	})
 
-	//Create a netstat buffer
+	// Create a netstat buffer
 	netstatBuffers, err = netstat.NewNetStatBuffer(300, SystemWideLogger)
 	if err != nil {
 		SystemWideLogger.PrintAndLog("Network", "Failed to load network statistic info", err)
 		panic(err)
 	}
 
-	//Start the status page host resource monitors
-	//CPU / RAM usage is sampled once per second in the background so the
-	//dashboard API can return cached values without blocking
-	shellexec.SetDockerMode(*runningInDocker) //Docker images ship sh but not bash
+	// Start the status page host resource monitors
+	// CPU / RAM usage is sampled once per second in the background so the
+	// dashboard API can return cached values without blocking
+	shellexec.SetDockerMode(*runningInDocker) // Docker images ship sh but not bash
 	usageinfo.StartBackgroundMonitor()
 	hardwareinfo.SetLogger(SystemWideLogger)
 	hardwareinfo.StartHostInfoCache()
@@ -282,7 +282,7 @@ func startupSequence() {
 		if hostName == "" {
 			hostName = MDNS_HOSTNAME_PREFIX + nodeUUID
 		} else {
-			//Trim off the suffix
+			// Trim off the suffix
 			hostName = strings.TrimSuffix(hostName, ".local")
 		}
 
@@ -298,14 +298,14 @@ func startupSequence() {
 		if err != nil {
 			SystemWideLogger.Println("Unable to startup mDNS service. Disabling mDNS services")
 		} else {
-			//Start initial scanning
+			// Start initial scanning
 			go func() {
 				hosts := mdnsScanner.Scan(MDNS_SCAN_TIMEOUT, "")
 				previousmdnsScanResults = hosts
 				SystemWideLogger.Println("mDNS Startup scan completed")
 			}()
 
-			//Create a ticker to update mDNS results every 5 minutes
+			// Create a ticker to update mDNS results every 5 minutes
 			ticker := time.NewTicker(MDNS_SCAN_UPDATE_INTERVAL * time.Minute)
 			stopChan := make(chan bool)
 			go func() {
@@ -324,10 +324,10 @@ func startupSequence() {
 		}
 	}
 
-	//Create WebSSH Manager
+	// Create WebSSH Manager
 	webSshManager = sshprox.NewSSHProxyManager()
 
-	//Create TCP Proxy Manager
+	// Create TCP Proxy Manager
 	streamProxyManager, err = streamproxy.NewStreamProxy(&streamproxy.Options{
 		AccessControlHandler: accessController.DefaultAccessRule.AllowConnectionAccess,
 		AccessController:     accessController,
@@ -338,13 +338,13 @@ func startupSequence() {
 		panic(err)
 	}
 
-	//Create WoL MAC storage table
+	// Create WoL MAC storage table
 	sysdb.NewTable("wolmac")
 
-	//Create an analytic loader
+	// Create an analytic loader
 	AnalyticLoader = analytic.NewDataLoader(sysdb, statisticCollector)
 
-	//Create basic forward proxy
+	// Create basic forward proxy
 	sysdb.NewTable("fwdproxy")
 	fwdProxyEnabled := false
 	fwdProxyPort := 5587
@@ -384,7 +384,6 @@ func startupSequence() {
 
 	ZoraxyPort := 8000
 	ZoraxyAddrPort, err := netip.ParseAddrPort(*webUIPort)
-
 	if err != nil {
 		// check for ":<port>" parameter
 		webUIPortNoPrefix, hadPrefix := strings.CutPrefix(*webUIPort, ":")
@@ -417,11 +416,11 @@ func startupSequence() {
 		/* Plugin Store URLs */
 		PluginStoreURLs: []string{
 			"https://raw.githubusercontent.com/aroz-online/zoraxy-official-plugins/refs/heads/main/directories/index2.json",
-			//TO BE ADDED
+			// TO BE ADDED
 		},
 		/* Developer Options */
-		EnableHotReload:   *development_build, //Default to true if development build
-		HotReloadInterval: 5,                  //seconds
+		EnableHotReload:   *development_build, // Default to true if development build
+		HotReloadInterval: 5,                  // seconds
 	})
 
 	/*
@@ -429,7 +428,7 @@ func startupSequence() {
 	*/
 	eventsystem.InitEventSystem(SystemWideLogger)
 
-	//Sync latest plugin list from the plugin store
+	// Sync latest plugin list from the plugin store
 	go func() {
 		err = pluginManager.UpdateDownloadablePluginList()
 		if err != nil {
@@ -449,20 +448,27 @@ func startupSequence() {
 		SystemWideLogger.PrintAndLog("warning", "Invalid start flag combination: docker=true && runtime.GOOS == windows. Running in docker UX development mode.", nil)
 	}
 	DockerUXOptimizer = dockerux.NewDockerOptimizer(*runningInDocker, SystemWideLogger)
-
 }
 
 /* Finalize Startup Sequence */
 // This sequence start after everything is initialized
 func finalSequence() {
-	//Start ACME renew agent
+	if dynamicProxyRouter == nil {
+		SystemWideLogger.Println("Reverse proxy failed to initialize; skipping final startup sequence")
+		return
+	}
+	// Start ACME renew agent
 	acmeRegisterSpecialRoutingRule()
 
-	//Inject routing rules
+	// Inject routing rules
 	registerBuildInRoutingRules()
 
-	//Set the host specific TLS behavior resolver for resolving TLS behavior for each hostname
+	// Set the host specific TLS behavior resolver for resolving TLS behavior for each hostname
 	tlsCertManager.SetHostSpecificTlsBehavior(dynamicProxyRouter.ResolveHostSpecificTlsBehaviorForHostname)
+
+	if acmeAutoRenewer.RenewerConfig.Enabled {
+		go acmeAutoRenewer.CheckAndRenewCertificates()
+	}
 }
 
 /* Shutdown Sequence */
@@ -512,27 +518,27 @@ func ShutdownSeq() {
 		geodbStore.Close()
 	}
 
-	//Close the zorxauth router to save browser sessions
+	// Close the zorxauth router to save browser sessions
 	if zorxAuthRouter != nil {
 		SystemWideLogger.Println("Shutting down Zoraxy Auth Router")
 		zorxAuthRouter.Close()
 	}
 
-	//Close the plugin manager
+	// Close the plugin manager
 	SystemWideLogger.Println("Shutting down plugin manager")
 	if pluginManager != nil {
 		pluginManager.Close()
 	}
 
-	//Remove the tmp folder
+	// Remove the tmp folder
 	SystemWideLogger.Println("Cleaning up tmp files")
 	os.RemoveAll(TMP_FOLDER)
 
-	//Close database
+	// Close database
 	SystemWideLogger.Println("Stopping system database")
 	sysdb.Close()
 
-	//Close logger
+	// Close logger
 	SystemWideLogger.Println("Closing system wide logger")
 	SystemWideLogger.Close()
 }

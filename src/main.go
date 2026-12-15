@@ -60,10 +60,10 @@ func SetupCloseHandler() {
 }
 
 func main() {
-	//Parse startup flags
+	// Parse startup flags
 	flag.Parse()
 
-	//Initialize path variables from flags
+	// Initialize path variables from flags
 	TMP_FOLDER = *path_tmp
 	CONF_FOLDER = *path_conf
 	CONF_HTTP_PROXY = CONF_FOLDER + "/proxy"
@@ -90,7 +90,7 @@ func main() {
 		os.Exit(0)
 	}
 	if *reset_account {
-		//Reset admin account by removing all users from the system
+		// Reset admin account by removing all users from the system
 		auth.ResetAccount(databaseBackend, path_database)
 		os.Exit(0)
 	}
@@ -108,11 +108,11 @@ func main() {
 
 	SetupCloseHandler()
 
-	//Read or create the system uuid
+	// Read or create the system uuid
 	uuidRecord := *path_uuid
 	if !utils.FileExists(uuidRecord) {
 		newSystemUUID := uuid.New().String()
-		os.WriteFile(uuidRecord, []byte(newSystemUUID), 0775)
+		os.WriteFile(uuidRecord, []byte(newSystemUUID), 0o775)
 	}
 	uuidBytes, err := os.ReadFile(uuidRecord)
 	if err != nil {
@@ -121,7 +121,7 @@ func main() {
 	}
 	nodeUUID = string(uuidBytes)
 
-	//Create a new webmin mux, plugin mux and csrf middleware layer
+	// Create a new webmin mux, plugin mux and csrf middleware layer
 	webminPanelMux = http.NewServeMux()
 	pluginAPIMux := http.NewServeMux()
 	csrfMiddleware = csrf.Protect(
@@ -132,40 +132,33 @@ func main() {
 		csrf.SameSite(csrf.SameSiteLaxMode),
 	)
 
-	//Startup all modules, see start.go
+	// Startup all modules, see start.go
 	startupSequence()
 
-	//Initiate APIs
+	// Initiate APIs
 	requireAuth = !(*noauth)
 	initAPIs(webminPanelMux)
 	initRestAPI(pluginAPIMux)
 
 	// Create a entry mux to accept all management interface requests
 	entryMux := http.NewServeMux()
-	entryMux.Handle("/plugin/", pluginAPIMux)            //For plugins API access
-	entryMux.Handle("/", csrfMiddleware(webminPanelMux)) //For webmin UI access, require csrf token
+	entryMux.Handle("/plugin/", pluginAPIMux)            // For plugins API access
+	entryMux.Handle("/", csrfMiddleware(webminPanelMux)) // For webmin UI access, require csrf token
 
-	// Start the reverse proxy server in go routine
-	go func() {
-		ReverseProxyInit()
-	}()
+	// Start the reverse proxy server
+	ReverseProxyInit()
 
-	// Wait for dynamicProxyRouter to be initialized before proceeding
-	// See ReverseProxyInit() in reverseproxy.go
-	<-dynamicProxyRouterReady
-
-	//Start the finalize sequences
+	// Start the finalize sequences
 	finalSequence()
 
 	if strings.HasPrefix(*webUIPort, ":") {
-		//Bind to all interfaces, issue #672
+		// Bind to all interfaces, issue #672
 		SystemWideLogger.Println(SYSTEM_NAME + " started. Visit control panel at http://localhost" + *webUIPort)
 	} else {
 		SystemWideLogger.Println(SYSTEM_NAME + " started. Visit control panel at http://" + *webUIPort)
 	}
 
 	err = http.ListenAndServe(*webUIPort, entryMux)
-
 	if err != nil {
 		log.Fatal(err)
 	}
