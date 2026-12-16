@@ -119,7 +119,7 @@
     <div class="field multiDomainOnly" style="display:none;">
       <label>Matching Rule</label>
       <input id="filenameInput" type="text" placeholder="Enter filename (no file extension)">
-      <small>Matching rule to let Zoraxy pick which certificate to use (Also be used as filename). Usually is the longest common suffix of the entered addresses. (e.g. dev.example.com)</small>
+      <small>Matching rule to let Zoraxy pick which certificate to use (also used as filename). For unrelated domains, a combined filename like xx.com-yy.com can be used; all entered domains will be included in the certificate.</small>
     </div>
     <div class="field multiDomainOnly" style="display:none;">
       <button class="ui basic fluid button" onclick="autoDetectMatchingRules();">Auto Detect Matching Rule</button>
@@ -554,25 +554,77 @@
     });
 
     // Get filename form domains and input
-    function getFilename() {
-      var domains = $("#domainsInput").val();
-      var filename = $("#filenameInput").val();
-      if (filename.trim() == "" && !domains.includes(",")){
-        //Zoraxy filename are the matching name for domains.
-        //Use the same as domains
-        filename = domains;
-      }else if (filename != "" && !domains.includes(",")){
-        //Invalid settings. Force the filename to be same as domain
-        //if there are only 1 domain
-        filename = domains;
-      }else if (filename == "" && domains.includes(",")){
-        parent.msgbox("Filename cannot be empty for certs containing multiple domains.", false, 5000);
-        $("#obtainButton").removeClass("loading").removeClass("disabled");
-        return;
+    function parseDomainsInput(){
+      //Clean out any spacing between commas
+      return $("#domainsInput").val().split(",").map(function(domain){
+        return domain.trim();
+      }).filter(function(domain){
+        return domain != "";
+      });
+    }
+
+    //Filename cannot contain wildcards, and wildcards are possible with DNS challenges
+    function cleanCertificateFilename(filename){
+      return filename.trim().replace(/\*/g, "_");
+    }
+
+    function getLongestCommonSuffix(strings) {
+      if (strings.length === 0) {
+        return ''; // Return an empty string if the array is empty
       }
 
-      //Filename cannot contain wildcards, and wildcards are possible with DNS challenges
-      filename = filename.replace("*", "_");
+      var suffix = strings[0];
+      for (var i = 1; i < strings.length; i++) {
+        while (suffix != "" && !strings[i].endsWith(suffix)) {
+          suffix = suffix.substr(1);
+        }
+      }
+
+      return suffix;
+    }
+
+    function getValidCommonSuffix(domains){
+      var longestSuffix = getLongestCommonSuffix(domains);
+
+      //Check if the suffix is a valid domain
+      if (longestSuffix.substr(0,1) == "."){
+        //Trim off the first dot
+        longestSuffix = longestSuffix.substr(1);
+      }
+
+      if (!longestSuffix.includes(".")){
+        return "";
+      }
+      return longestSuffix;
+    }
+
+    function resolveCertificateFilename(domains, filename){
+      filename = cleanCertificateFilename(filename);
+      if (domains.length == 0){
+        return filename;
+      }
+      if (domains.length == 1){
+        //Zoraxy filename are the matching name for domains.
+        //Use the same as domains
+        return cleanCertificateFilename(domains[0]);
+      }
+      if (filename != ""){
+        return filename;
+      }
+
+      var commonSuffix = getValidCommonSuffix(domains);
+      if (commonSuffix != ""){
+        return cleanCertificateFilename(commonSuffix);
+      }
+      return cleanCertificateFilename(domains.join("-"));
+    }
+
+    function getFilename() {
+      var domainList = parseDomainsInput();
+      var filename = resolveCertificateFilename(domainList, $("#filenameInput").val());
+      if (filename != ""){
+        $("#filenameInput").val(filename);
+      }
       return filename;
     }
       
@@ -767,15 +819,16 @@
 
     // Obtain certificate from API
     function obtainCertificate(callback=undefined) {
-      var domains = $("#domainsInput").val();
-      var filename = getFilename();
-      if (filename == '') {
+      var domainList = parseDomainsInput();
+      if (domainList.length == 0) {
+        parent.msgbox("Domain to obtain certificate cannot be empty", false)
         if (callback != undefined){
-          parent.msgbox("Domain to obtain certificate cannot be empty", false)
           callback(false);
         }
         return;
       }
+      var domains = domainList.join(",");
+      var filename = getFilename();
       var email = $("#caRegisterEmail").val();
       if (email == ""){
         parent.msgbox("ACME renew email is not set", false)
@@ -889,54 +942,11 @@
     //Grab the longest common suffix of all domains
     //not that smart technically
     function autoDetectMatchingRules(){
-      var domainsString = $("#domainsInput").val();
-      if (!domainsString.includes(",")){
-        return domainsString;
-      }
-
-      let domains = domainsString.split(",");
-
-      //Clean out any spacing between commas
-      for (var i = 0; i < domains.length; i++){
-        domains[i] = domains[i].trim();
-      }
-
-      function getLongestCommonSuffix(strings) {
-        if (strings.length === 0) {
-          return ''; // Return an empty string if the array is empty
-        }
-
-        var sortedStrings = strings.slice().sort(); // Create a sorted copy of the array
-
-        var firstString = sortedStrings[0];
-        var lastString = sortedStrings[sortedStrings.length - 1];
-
-        var suffix = '';
-        var minLength = Math.min(firstString.length, lastString.length);
-
-        for (var i = 0; i < minLength; i++) {
-          if (firstString[firstString.length - 1 - i] !== lastString[lastString.length - 1 - i]) {
-            break; // Stop iterating if characters don't match
-          }
-          suffix = firstString[firstString.length - 1 - i] + suffix;
-        }
-
-        return suffix;
-      }
-
-      let longestSuffix = getLongestCommonSuffix(domains);
-
-      //Check if the suffix is a valid domain
-      if (longestSuffix.substr(0,1) == "."){
-        //Trim off the first dot
-        longestSuffix = longestSuffix.substr(1);
-      }
-
-      if (!longestSuffix.includes(".")){
-        parent.msgbox("Auto Detect failed: Multiple Domains", false, 5000);
+      var domains = parseDomainsInput();
+      if (domains.length == 0){
         return;
       }
-      $("#filenameInput").val(longestSuffix);
+      $("#filenameInput").val(resolveCertificateFilename(domains, ""));
     }
 
     //Handle the renew now btn click

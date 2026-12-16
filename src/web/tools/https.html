@@ -95,7 +95,7 @@
                     <div class="field multiDomainOnly" style="display:none;">
                       <label>Matching Rule</label>
                       <input id="filenameInput" type="text" placeholder="Enter filename (no file extension)">
-                      <small>Matching rule to let Zoraxy pick which certificate to use (Also be used as filename). Usually is the longest common suffix of the entered addresses. (e.g. dev.example.com)</small>
+                      <small>Matching rule to let Zoraxy pick which certificate to use (also used as filename). For unrelated domains, a combined filename like xx.com-yy.com can be used; all entered domains will be included in the certificate.</small>
                     </div>
                     <div class="field multiDomainOnly" style="display:none;">
                       <button class="ui basic fluid button" onclick="autoDetectMatchingRules();">Auto Detect Matching Rule</button>
@@ -134,43 +134,36 @@
 
              //Grab the longest common suffix of all domains
     //not that smart technically
-    function autoDetectMatchingRules(){
-      var domainsString = $("#domainsInput").val();
-      if (!domainsString.includes(",")){
-        return domainsString;
+    function getLongestCommonSuffix(strings) {
+      if (strings.length === 0) {
+        return ''; // Return an empty string if the array is empty
       }
 
-      let domains = domainsString.split(",");
+      var suffix = strings[0];
+      for (var i = 1; i < strings.length; i++) {
+        while (suffix != "" && !strings[i].endsWith(suffix)) {
+          suffix = suffix.substr(1);
+        }
+      }
 
+      return suffix;
+    }
+
+    function parseDomainsInput(){
       //Clean out any spacing between commas
-      for (var i = 0; i < domains.length; i++){
-        domains[i] = domains[i].trim();
-      }
+      return $("#domainsInput").val().split(",").map(function(domain){
+        return domain.trim();
+      }).filter(function(domain){
+        return domain != "";
+      });
+    }
 
-      function getLongestCommonSuffix(strings) {
-        if (strings.length === 0) {
-          return ''; // Return an empty string if the array is empty
-        }
+    function cleanCertificateFilename(filename){
+      return filename.trim().replace(/\*/g, "_");
+    }
 
-        var sortedStrings = strings.slice().sort(); // Create a sorted copy of the array
-
-        var firstString = sortedStrings[0];
-        var lastString = sortedStrings[sortedStrings.length - 1];
-
-        var suffix = '';
-        var minLength = Math.min(firstString.length, lastString.length);
-
-        for (var i = 0; i < minLength; i++) {
-          if (firstString[firstString.length - 1 - i] !== lastString[lastString.length - 1 - i]) {
-            break; // Stop iterating if characters don't match
-          }
-          suffix = firstString[firstString.length - 1 - i] + suffix;
-        }
-
-        return suffix;
-      }
-
-      let longestSuffix = getLongestCommonSuffix(domains);
+    function getValidCommonSuffix(domains){
+      var longestSuffix = getLongestCommonSuffix(domains);
 
       //Check if the suffix is a valid domain
       if (longestSuffix.substr(0,1) == "."){
@@ -179,39 +172,64 @@
       }
 
       if (!longestSuffix.includes(".")){
-        alert("Auto Detect failed: Multiple Domains");
+        return "";
+      }
+      return longestSuffix;
+    }
+
+    function resolveCertificateFilename(domains, filename){
+      filename = cleanCertificateFilename(filename);
+      if (domains.length == 0){
+        return filename;
+      }
+      if (domains.length == 1){
+        //Zoraxy filename are the matching name for domains.
+        //Use the same as domains
+        return cleanCertificateFilename(domains[0]);
+      }
+      if (filename != ""){
+        return filename;
+      }
+
+      var commonSuffix = getValidCommonSuffix(domains);
+      if (commonSuffix != ""){
+        return cleanCertificateFilename(commonSuffix);
+      }
+      return cleanCertificateFilename(domains.join("-"));
+    }
+
+    function autoDetectMatchingRules(){
+      var domains = parseDomainsInput();
+      if (domains.length == 0){
         return;
       }
-      $("#filenameInput").val(longestSuffix);
+      $("#filenameInput").val(resolveCertificateFilename(domains, ""));
     }
 
     $("#obtainButton").click(function() {
-      $("#obtainButton").addClass("loading").addClass("disabled");
       obtainCertificate();
     });
 
     // Obtain certificate from API
     function obtainCertificate() {
-      var domains = $("#domainsInput").val();
+      var domainList = parseDomainsInput();
+      var domains = domainList.join(",");
       var filename = $("#filenameInput").val();
       var email = $("#caRegisterEmail").val();
       if (email == ""){
         alert("ACME renew email is not set")
         return;
       }
-      if (filename.trim() == "" && !domains.includes(",")){
-        //Zoraxy filename are the matching name for domains.
-        //Use the same as domains
-        filename = domains;
-      }else if (filename != "" && !domains.includes(",")){
-        //Invalid settings. Force the filename to be same as domain
-        //if there are only 1 domain
-        filename = domains;
-      }else{
-        alert("Filename cannot be empty for certs containing multiple domains.")
+      if (domainList.length == 0){
+        alert("Domain cannot be empty")
         return;
       }
+
+      filename = resolveCertificateFilename(domainList, filename);
+      $("#filenameInput").val(filename);
+
       var ca = $("#ca").dropdown("get value");
+      $("#obtainButton").addClass("loading").addClass("disabled");
       $.ajax({
         url: "/api/acme/obtainCert",
         method: "GET",
