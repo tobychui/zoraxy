@@ -2,7 +2,7 @@ name: CI (lints, tests (todo), and builds)
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -10,9 +10,15 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   build-lint-and-test:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src
     steps:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
@@ -20,35 +26,37 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: 'stable'
+          go-version: "stable"
           cache-dependency-path: src/go.sum
 
       - name: Verify dependencies
         run: go mod verify
-        working-directory: src
 
       - name: Install dependencies
         run: go mod tidy
-        working-directory: src
 
       - name: Build
         run: go build ./...
-        working-directory: src
 
       - name: Lint code (go vet)
         run: go vet ./...
-        working-directory: src
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          working-directory: "src"
 
       - name: Run tests
         run: go test ./...
-        working-directory: src
 
       - name: Run tests with race detector
         run: go test -race ./...
-        working-directory: src
 
   staticcheck:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src
     steps:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
@@ -56,19 +64,20 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: 'stable'
+          go-version: "stable"
           cache-dependency-path: src/go.sum
 
       - name: Install staticcheck
         run: go install honnef.co/go/tools/cmd/staticcheck@latest
-        working-directory: src
 
       - name: Lint code (staticcheck)
         run: staticcheck ./...
-        working-directory: src
 
-  check-example-plugins:
+  formatcheck:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src
     steps:
       - name: Checkout code
         uses: actions/checkout@v7.0.1
@@ -76,16 +85,49 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: 'stable'
+          go-version: "stable"
+          cache-dependency-path: src/go.sum
+
+      - name: Formatting gate (gofmt/goimports)
+        run: test -z "$(gofmt -l .)" || { echo 'Unformatted files:'; gofmt -l .; exit 1; }
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "latest"
+
+      - name: Check HTML/CSS/JS formatting
+        run: npx prettier --check "**/*.html"
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run govulncheck
+        uses: golang/govulncheck-action@v1
+        with:
+          work-dir: "src"
+          go-package: ./...
+
+  check-example-plugins:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "stable"
           cache-dependency-path: src/go.sum
 
       - name: Verify dependencies (for zoraxy)
         run: go mod verify
-        working-directory: src
 
       - name: Install dependencies (for zoraxy)
         run: go mod tidy
-        working-directory: src
 
       - name: Example plugins are up to date and build successfully
         run: |
