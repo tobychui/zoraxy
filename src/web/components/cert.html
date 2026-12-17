@@ -16,7 +16,9 @@
 <div class="standardContainer">
   <div class="ui basic segment">
     <h2>TLS / SSL Certificates</h2>
-    <p>Setup TLS cert for different domains of your reverse proxy server names</p>
+    <p>
+      Setup TLS cert for different domains of your reverse proxy server names
+    </p>
   </div>
 
   <div class="ui divider"></div>
@@ -26,72 +28,115 @@
     <div class="three fields">
       <div class="field">
         <label>Server Name (Domain)</label>
-        <input type="text" id="certdomain" placeholder="">
-        <small><i class="exclamation circle yellow icon"></i> Match the server name with your CN/DNS entry in
-          certificate for faster resolve time</small>
+        <input type="text" id="certdomain" placeholder="" />
+        <small
+          ><i class="exclamation circle yellow icon"></i> Match the server name
+          with your CN/DNS entry in certificate for faster resolve time</small
+        >
       </div>
       <div class="field">
         <label>Public Key (.pem)</label>
-        <input type="file" id="pubkeySelector" onchange="handleFileSelect(event, 'pub')">
+        <input
+          type="file"
+          id="pubkeySelector"
+          onchange="handleFileSelect(event, 'pub')"
+        />
         <small>or .crt files in order systems</small>
       </div>
       <div class="field">
         <label>Private Key (.key)</label>
-        <input type="file" id="prikeySelector" onchange="handleFileSelect(event, 'pri')">
+        <input
+          type="file"
+          id="prikeySelector"
+          onchange="handleFileSelect(event, 'pri')"
+        />
       </div>
     </div>
-    <button id="certUploadBtn" class="ui basic button showOnlyInCertUploadMode"
-      onclick="handleDomainUploadByKeypress();"><i class="ui teal upload icon"></i> Upload</button>
-    <button id="certPasteBtn" class="ui basic button showOnlyInCertUploadMode" onclick="togglePasteCertInterface();"><i
-        class="ui yellow paste icon"></i> Paste Cert Directly</button>
-    <br class="showOnlyInCertUploadMode">
-    <small class="showOnlyInCertUploadMode">You have intermediate certificate? <a style="cursor:pointer;"
-        onclick="showSideWrapper('snippet/intermediateCertConv.html');">Open Conversion Tool</a></small>
+    <button
+      id="certUploadBtn"
+      class="ui basic button showOnlyInCertUploadMode"
+      onclick="handleDomainUploadByKeypress()"
+    >
+      <i class="ui teal upload icon"></i> Upload
+    </button>
+    <button
+      id="certPasteBtn"
+      class="ui basic button showOnlyInCertUploadMode"
+      onclick="togglePasteCertInterface()"
+    >
+      <i class="ui yellow paste icon"></i> Paste Cert Directly
+    </button>
+    <br class="showOnlyInCertUploadMode" />
+    <small class="showOnlyInCertUploadMode"
+      >You have intermediate certificate?
+      <a
+        style="cursor: pointer"
+        onclick="showSideWrapper('snippet/intermediateCertConv.html')"
+        >Open Conversion Tool</a
+      ></small
+    >
   </div>
-  <div id="certPasteArea" style="display:none;">
+  <div id="certPasteArea" style="display: none">
     <!-- Paste cert function implementation -->
-    <div class="ui fluid form" style="margin-top: 1em;">
+    <div class="ui fluid form" style="margin-top: 1em">
       <div class="two fields">
         <div class="field">
           <label>Public Key Content (.pem / .crt)</label>
-          <textarea id="pubkeyPasteContent" rows="8" placeholder="Paste your public key / certificate content here..."
-            oninput="extractCommonNameFromPastedCert();"></textarea>
+          <textarea
+            id="pubkeyPasteContent"
+            rows="8"
+            placeholder="Paste your public key / certificate content here..."
+            oninput="extractCommonNameFromPastedCert()"
+          ></textarea>
         </div>
         <div class="field">
           <label>Private Key Content (.key)</label>
-          <textarea id="prikeyPasteContent" rows="8" placeholder="Paste your private key content here..."></textarea>
+          <textarea
+            id="prikeyPasteContent"
+            rows="8"
+            placeholder="Paste your private key content here..."
+          ></textarea>
         </div>
       </div>
-      <button class="ui basic button" onclick="handlePasteInBrowserAndUpload();"><i class="ui teal upload icon"></i>
-        Upload from Pasted Content</button>
-      <button class="ui basic button" onclick="togglePasteCertInterface();"><i class="ui grey cancel icon"></i>
-        Cancel</button>
+      <button class="ui basic button" onclick="handlePasteInBrowserAndUpload()">
+        <i class="ui teal upload icon"></i> Upload from Pasted Content
+      </button>
+      <button class="ui basic button" onclick="togglePasteCertInterface()">
+        <i class="ui grey cancel icon"></i> Cancel
+      </button>
     </div>
   </div>
-  <div id="certUploadSuccMsg" class="ui green message" style="display:none;">
-    <i class="ui checkmark icon"></i> Certificate for domain <span id="certUploadingDomain"></span> uploaded.
+  <div id="certUploadSuccMsg" class="ui green message" style="display: none">
+    <i class="ui checkmark icon"></i> Certificate for domain
+    <span id="certUploadingDomain"></span> uploaded.
   </div>
   <div class="ui message">
     <h4>Tips about Server Names & SNI</h4>
     <div class="ui bulleted list">
       <div class="item">
-        If you have two subdomains like <code>a.example.com</code> and <code>b.example.com</code> ,
-        for faster response speed, you might want to setup them one by one (i.e. having two seperate certificate for
+        If you have two subdomains like <code>a.example.com</code> and
+        <code>b.example.com</code> , for faster response speed, you might want
+        to setup them one by one (i.e. having two seperate certificate for
         <code>a.example.com</code> and <code>b.example.com</code>).
       </div>
       <div class="item">
-        If you have a wildcard certificate that covers <code>*.example.com</code>,
-        you can just enter <code>example.com</code> as server name to add a certificate.
+        If you have a wildcard certificate that covers
+        <code>*.example.com</code>, you can just enter
+        <code>example.com</code> as server name to add a certificate.
       </div>
       <div class="item">
-        If you have a certificate contain multiple host, you can enter the first domain in your certificate
-        and Zoraxy will try to match the remaining CN/DNS for you.
+        If you have a certificate contain multiple host, you can enter the first
+        domain in your certificate and Zoraxy will try to match the remaining
+        CN/DNS for you.
       </div>
     </div>
   </div>
   <p>Current list of loaded certificates</p>
-  <div tourstep="certTable" style="width: 100%; overflow-x: auto; padding-bottom: 1em;">
-    <div style="min-width: 960px; max-width: 100%;  ">
+  <div
+    tourstep="certTable"
+    style="width: 100%; overflow-x: auto; padding-bottom: 1em"
+  >
+    <div style="min-width: 960px; max-width: 100%">
       <table class="ui unstackable basic celled table">
         <thead>
           <tr>
@@ -104,20 +149,25 @@
             <th class="no-sort" tourstep="defaultCertificate">Actions</th>
           </tr>
         </thead>
-        <tbody id="certifiedDomainList">
-
-        </tbody>
+        <tbody id="certifiedDomainList"></tbody>
       </table>
     </div>
-    <br>
-    <button class="ui basic button" onclick="initManagedDomainCertificateList();"><i class="green refresh icon"></i>
-      Refresh List</button>
-    <br>
+    <br />
+    <button
+      class="ui basic button"
+      onclick="initManagedDomainCertificateList()"
+    >
+      <i class="green refresh icon"></i> Refresh List
+    </button>
+    <br />
     <div class="ui blue message">
       <h4>What is a Fallback Certificate?</h4>
-      <p>A fallback certificate is used when the reverse proxy cannot find a matching certificate for the requested
-        server name. If you are using CloudFlare full strict mode, you can also upload the CloudFlare certificate as
-        fallback certificate.</p>
+      <p>
+        A fallback certificate is used when the reverse proxy cannot find a
+        matching certificate for the requested server name. If you are using
+        CloudFlare full strict mode, you can also upload the CloudFlare
+        certificate as fallback certificate.
+      </p>
     </div>
   </div>
 </div>
@@ -126,7 +176,7 @@
   var uploadPendingPrivateKey = undefined;
 
   function getPossibleCommonNameFromSelectedCertificate() {
-    const fileInput = document.getElementById('pubkeySelector');
+    const fileInput = document.getElementById("pubkeySelector");
     const file = fileInput.files[0];
     if (!file) {
       msgbox("No certificate file selected", false, 4000);
@@ -136,9 +186,9 @@
     reader.onload = function (e) {
       const certContent = e.target.result;
       $.cjax({
-        url: '/api/cert/getCommonName',
-        method: 'POST',
-        data: {cert: certContent},
+        url: "/api/cert/getCommonName",
+        method: "POST",
+        data: { cert: certContent },
         success: function (data) {
           if (data.error !== undefined) {
             //Ignore error
@@ -152,7 +202,7 @@
         },
         error: function (xhr) {
           //Ignore error
-        }
+        },
       });
     };
     reader.readAsText(file);
@@ -160,21 +210,21 @@
 
   function setSelectedCertAsFallbackCertificate(certDomain) {
     $.cjax({
-      url: '/api/cert/setDefault',
-      method: 'POST',
-      data: {certname: certDomain},
+      url: "/api/cert/setDefault",
+      method: "POST",
+      data: { certname: certDomain },
       success: function (data) {
         if (data.error !== undefined) {
           msgbox(data.error, false, 5000);
         } else {
-          msgbox('Fallback certificate set successfully!');
+          msgbox("Fallback certificate set successfully!");
           initManagedDomainCertificateList();
           initDefaultKeypairCheck();
         }
       },
       error: function (xhr) {
-        msgbox('Failed to set fallback certificate', false, 5000);
-      }
+        msgbox("Failed to set fallback certificate", false, 5000);
+      },
     });
   }
 
@@ -191,13 +241,13 @@
     let buttonOriginalHTML = "";
     if (btn != undefined) {
       buttonOriginalHTML = $(btn).html();
-      $(btn).addClass('disabled');
+      $(btn).addClass("disabled");
       $(btn).html(`<i class="ui loading spinner icon"></i>`);
     }
 
     obtainCertificate(domain, dns, defaultCA.trim(), function (succ) {
       if (btn != undefined) {
-        $(btn).removeClass('disabled');
+        $(btn).removeClass("disabled");
         if ($(btn).hasClass("icon")) {
           //Only change the button icon
           if (succ) {
@@ -231,7 +281,12 @@
   */
 
   // Obtain certificate from API, only support one domain
-  function obtainCertificate(domains, dns, usingCa = "Let's Encrypt", callback = undefined) {
+  function obtainCertificate(
+    domains,
+    dns,
+    usingCa = "Let's Encrypt",
+    callback = undefined,
+  ) {
     //Load the ACME email from server side
     let acmeEmail = "";
     $.get("/api/acme/autoRenew/email", function (data) {
@@ -257,7 +312,9 @@
         //if there are only 1 domain
         filename = domains;
       } else {
-        msgbox("Filename cannot be empty for certs containing multiple domains.")
+        msgbox(
+          "Filename cannot be empty for certs containing multiple domains.",
+        );
         if (callback != undefined) {
           callback(false);
         }
@@ -307,9 +364,9 @@
             if (callback != undefined) {
               callback(false);
             }
-          }
+          },
         });
-      }
+      };
 
       if (usingCa == "custom") {
         $.get("/api/acme/autoRenew/ca", function (data) {
@@ -321,15 +378,12 @@
             return;
           }
           requestCert(data.url.trim(), data.skipTLS);
-        })
+        });
       } else {
         requestCert();
       }
-
-
     });
   }
-
 
   //Delete the certificate by its domain
   function deleteCertificate(domain) {
@@ -337,7 +391,7 @@
       $.cjax({
         url: "/api/cert/delete",
         method: "POST",
-        data: {domain: domain},
+        data: { domain: domain },
         success: function (data) {
           if (data.error != undefined) {
             msgbox(data.error, false, 5000);
@@ -345,10 +399,9 @@
             initManagedDomainCertificateList();
             initDefaultKeypairCheck();
           }
-        }
+        },
       });
     }
-
   }
 
   //List the stored certificates
@@ -359,9 +412,9 @@
       } else {
         $("#certifiedDomainList").html("");
         data.sort((a, b) => {
-          return a.Domain > b.Domain
+          return a.Domain > b.Domain;
         });
-        data.forEach(entry => {
+        data.forEach((entry) => {
           let isExpired = entry.RemainingDays <= 0;
           let entryDomainRenewKey = entry.Filename;
           if (entryDomainRenewKey.includes("_.")) {
@@ -375,7 +428,7 @@
                         <td>${entry.IsFallback ? "<i class='green check icon'></i>" : ""}</td>
                         <td><i class="${entry.UseDNS ? "green check" : "red times"} icon"></i></td>
                         <td>
-                            <button title="Set as Default / Fallback Certificate" class="ui mini basic button ${(entry.IsFallback ? "disabled" : "")} " onclick="setSelectedCertAsFallbackCertificate('${entry.Filename}');"><i class="ui blue home icon"></i> Set Fallback</button>
+                            <button title="Set as Default / Fallback Certificate" class="ui mini basic button ${entry.IsFallback ? "disabled" : ""} " onclick="setSelectedCertAsFallbackCertificate('${entry.Filename}');"><i class="ui blue home icon"></i> Set Fallback</button>
                             <button title="Renew Certificate" class="ui mini basic icon button renewButton" onclick="renewCertificate('${entryDomainRenewKey}', '${entry.UseDNS}', this);"><i class="ui green refresh icon"></i></button>
                             <button title="Delete key-pair" class="ui mini basic icon red button" onclick="deleteCertificate('${entry.Filename}');"><i class="ui red trash icon"></i></button>
                         </td>
@@ -388,7 +441,7 @@
                     </tr>`);
         }
       }
-    })
+    });
   }
   initManagedDomainCertificateList();
 
@@ -396,15 +449,20 @@
     handleDomainKeysUpload(function () {
       $("#certUploadingDomain").text($("#certdomain").val().trim());
       //After uploaded, reset the file selector
-      document.getElementById('pubkeySelector').value = '';
-      document.getElementById('prikeySelector').value = '';
-      document.getElementById('certdomain').value = '';
+      document.getElementById("pubkeySelector").value = "";
+      document.getElementById("prikeySelector").value = "";
+      document.getElementById("certdomain").value = "";
       $("#certdomain").attr("placeholder", "");
       uploadPendingPublicKey = undefined;
       uploadPendingPrivateKey = undefined;
 
       //Show succ
-      $("#certUploadSuccMsg").stop().finish().slideDown("fast").delay(3000).slideUp("fast");
+      $("#certUploadSuccMsg")
+        .stop()
+        .finish()
+        .slideDown("fast")
+        .delay(3000)
+        .slideUp("fast");
       initManagedDomainCertificateList();
     });
   }
@@ -415,7 +473,7 @@
         //Error resolving certificate
         msgbox(data.error, false);
       } else {
-        //Continue to download  
+        //Continue to download
         window.open("/api/cert/download?certname=" + certName);
       }
     });
@@ -437,39 +495,59 @@
         return;
       }
     }
-    if (uploadPendingPublicKey && uploadPendingPrivateKey && typeof uploadPendingPublicKey === 'object' && typeof uploadPendingPrivateKey === 'object') {
+    if (
+      uploadPendingPublicKey &&
+      uploadPendingPrivateKey &&
+      typeof uploadPendingPublicKey === "object" &&
+      typeof uploadPendingPrivateKey === "object"
+    ) {
       const publicKeyForm = new FormData();
-      const csrfToken = document.querySelector('meta[name="zoraxy.csrf.Token"]').getAttribute("content");
+      const csrfToken = document
+        .querySelector('meta[name="zoraxy.csrf.Token"]')
+        .getAttribute("content");
 
-      publicKeyForm.append('file', uploadPendingPublicKey, 'publicKey');
+      publicKeyForm.append("file", uploadPendingPublicKey, "publicKey");
 
       const privateKeyForm = new FormData();
-      privateKeyForm.append('file', uploadPendingPrivateKey, 'privateKey');
+      privateKeyForm.append("file", uploadPendingPrivateKey, "privateKey");
 
       const publicKeyRequest = new XMLHttpRequest();
-      publicKeyRequest.open('POST', '/api/cert/upload?ktype=pub&domain=' + domain);
-      publicKeyRequest.setRequestHeader('X-CSRF-Token', csrfToken);
+      publicKeyRequest.open(
+        "POST",
+        "/api/cert/upload?ktype=pub&domain=" + domain,
+      );
+      publicKeyRequest.setRequestHeader("X-CSRF-Token", csrfToken);
       publicKeyRequest.onreadystatechange = function () {
         if (publicKeyRequest.readyState === XMLHttpRequest.DONE) {
           if (publicKeyRequest.status !== 200) {
-            msgbox('Error uploading public key: ' + publicKeyRequest.statusText, false, 5000);
+            msgbox(
+              "Error uploading public key: " + publicKeyRequest.statusText,
+              false,
+              5000,
+            );
           }
 
           if (callback != undefined) {
             callback();
           }
-
         }
       };
       publicKeyRequest.send(publicKeyForm);
 
       const privateKeyRequest = new XMLHttpRequest();
-      privateKeyRequest.open('POST', '/api/cert/upload?ktype=pri&domain=' + domain);
-      privateKeyRequest.setRequestHeader('X-CSRF-Token', csrfToken);
+      privateKeyRequest.open(
+        "POST",
+        "/api/cert/upload?ktype=pri&domain=" + domain,
+      );
+      privateKeyRequest.setRequestHeader("X-CSRF-Token", csrfToken);
       privateKeyRequest.onreadystatechange = function () {
         if (privateKeyRequest.readyState === XMLHttpRequest.DONE) {
           if (privateKeyRequest.status !== 200) {
-            msgbox('Error uploading private key: ' + privateKeyRequest.statusText, false, 5000);
+            msgbox(
+              "Error uploading private key: " + privateKeyRequest.statusText,
+              false,
+              5000,
+            );
           }
           if (callback != undefined) {
             callback();
@@ -478,7 +556,7 @@
       };
       privateKeyRequest.send(privateKeyForm);
     } else {
-      msgbox('One or both of the files is missing or not a file object');
+      msgbox("One or both of the files is missing or not a file object");
     }
   }
 
@@ -507,40 +585,42 @@
 
   function uploadPrivateKey() {
     // create file input element
-    const input = document.createElement('input');
-    input.type = 'file';
+    const input = document.createElement("input");
+    input.type = "file";
 
     // add change listener to file input
-    input.addEventListener('change', () => {
+    input.addEventListener("change", () => {
       // create form data object
       const formData = new FormData();
-      const csrfToken = document.querySelector('meta[name="zoraxy.csrf.Token"]').getAttribute("content");
+      const csrfToken = document
+        .querySelector('meta[name="zoraxy.csrf.Token"]')
+        .getAttribute("content");
 
       // add selected file to form data
-      formData.append('file', input.files[0]);
+      formData.append("file", input.files[0]);
 
       // send form data to server
-      fetch('/api/cert/upload?ktype=pri', {
-        method: 'POST',
+      fetch("/api/cert/upload?ktype=pri", {
+        method: "POST",
         body: formData,
         headers: {
-          'X-CSRF-Token': csrfToken
-        }
+          "X-CSRF-Token": csrfToken,
+        },
       })
-        .then(response => {
+        .then((response) => {
           initDefaultKeypairCheck();
           if (response.ok) {
-            msgbox('File upload successful!');
+            msgbox("File upload successful!");
           } else {
-            response.text().then(text => {
+            response.text().then((text) => {
               msgbox(text, false, 5000);
             });
             //console.log(response.text());
             //alert('File upload failed!');
           }
         })
-        .catch(error => {
-          msgbox('An error occurred while uploading the file.', false, 5000);
+        .catch((error) => {
+          msgbox("An error occurred while uploading the file.", false, 5000);
           console.error(error);
         });
     });
@@ -551,40 +631,42 @@
 
   function uploadPublicKey() {
     // create file input element
-    const input = document.createElement('input');
-    const csrfToken = document.querySelector('meta[name="zoraxy.csrf.Token"]').getAttribute("content");
-    input.type = 'file';
+    const input = document.createElement("input");
+    const csrfToken = document
+      .querySelector('meta[name="zoraxy.csrf.Token"]')
+      .getAttribute("content");
+    input.type = "file";
 
     // add change listener to file input
-    input.addEventListener('change', () => {
+    input.addEventListener("change", () => {
       // create form data object
       const formData = new FormData();
 
       // add selected file to form data
-      formData.append('file', input.files[0]);
+      formData.append("file", input.files[0]);
 
       // send form data to server
-      fetch('/api/cert/upload?ktype=pub', {
-        method: 'POST',
+      fetch("/api/cert/upload?ktype=pub", {
+        method: "POST",
         body: formData,
         headers: {
-          'X-CSRF-Token': csrfToken
-        }
+          "X-CSRF-Token": csrfToken,
+        },
       })
-        .then(response => {
+        .then((response) => {
           if (response.ok) {
-            msgbox('File upload successful!');
+            msgbox("File upload successful!");
             initDefaultKeypairCheck();
           } else {
-            response.text().then(text => {
+            response.text().then((text) => {
               msgbox(text, false, 5000);
             });
             //console.log(response.text());
             //alert('File upload failed!');
           }
         })
-        .catch(error => {
-          msgbox('An error occurred while uploading the file.', false, 5000);
+        .catch((error) => {
+          msgbox("An error occurred while uploading the file.", false, 5000);
           console.error(error);
         });
     });
@@ -596,16 +678,18 @@
   // Toggle the paste certificate interface visibility
   function togglePasteCertInterface() {
     const pasteArea = $("#certPasteArea");
-    const uploadFields = $("#pubkeySelector, #prikeySelector").closest('.field');
+    const uploadFields = $("#pubkeySelector, #prikeySelector").closest(
+      ".field",
+    );
 
-    if (pasteArea.is(':visible')) {
+    if (pasteArea.is(":visible")) {
       // Hide paste area and show upload fields
       pasteArea.slideUp("fast");
       uploadFields.show();
       $(".showOnlyInCertUploadMode").show();
       // Clear paste textareas
-      $("#pubkeyPasteContent").val('');
-      $("#prikeyPasteContent").val('');
+      $("#pubkeyPasteContent").val("");
+      $("#prikeyPasteContent").val("");
     } else {
       // Show paste area and hide upload fields
       pasteArea.slideDown("fast");
@@ -618,31 +702,31 @@
   function extractCommonNameFromPastedCert() {
     const certContent = $("#pubkeyPasteContent").val().trim();
 
-    if (certContent === '') {
+    if (certContent === "") {
       return;
     }
 
     // Send certificate content to backend for parsing
     $.cjax({
-      url: '/api/cert/getCommonName',
-      method: 'POST',
-      data: {cert: certContent},
+      url: "/api/cert/getCommonName",
+      method: "POST",
+      data: { cert: certContent },
       success: function (data) {
         if (data.error !== undefined) {
           // Silently ignore error - user might still be pasting
-          console.log('Error parsing certificate:', data.error);
-        } else if (data && typeof data === 'string') {
+          console.log("Error parsing certificate:", data.error);
+        } else if (data && typeof data === "string") {
           let commonName = data.trim();
 
           // If common name is empty, the backend might return empty string
           // In that case, don't set anything
-          if (commonName === '') {
+          if (commonName === "") {
             return;
           }
 
           // Handle wildcard certificates: trim off the wildcard subdomain part
           // e.g., *.example.com -> example.com, *.b.c.com -> b.c.com
-          if (commonName.startsWith('*.')) {
+          if (commonName.startsWith("*.")) {
             commonName = commonName.substring(2);
           }
 
@@ -652,8 +736,8 @@
       },
       error: function (xhr) {
         // Silently ignore error - user might still be pasting or invalid cert format
-        console.log('Error parsing certificate');
-      }
+        console.log("Error parsing certificate");
+      },
     });
   }
 
@@ -663,16 +747,20 @@
     const prikeyContent = $("#prikeyPasteContent").val().trim();
 
     // Validate inputs
-    if (pubkeyContent === '' || prikeyContent === '') {
-      msgbox('Please paste both public key and private key content', false, 5000);
+    if (pubkeyContent === "" || prikeyContent === "") {
+      msgbox(
+        "Please paste both public key and private key content",
+        false,
+        5000,
+      );
       return;
     }
 
     // Get domain from input
     let domain = $("#certdomain").val().trim();
-    if (domain === '') {
+    if (domain === "") {
       // Check if placeholder has value
-      if ($("#certdomain").attr("placeholder").trim() !== '') {
+      if ($("#certdomain").attr("placeholder").trim() !== "") {
         domain = $("#certdomain").attr("placeholder").trim();
       } else {
         msgbox("Missing domain", false, 5000);
@@ -681,11 +769,15 @@
     }
 
     // Convert text content to File objects
-    const publicKeyBlob = new Blob([pubkeyContent], {type: 'text/plain'});
-    const privateKeyBlob = new Blob([prikeyContent], {type: 'text/plain'});
+    const publicKeyBlob = new Blob([pubkeyContent], { type: "text/plain" });
+    const privateKeyBlob = new Blob([prikeyContent], { type: "text/plain" });
 
-    const publicKeyFile = new File([publicKeyBlob], 'publicKey.pem', {type: 'text/plain'});
-    const privateKeyFile = new File([privateKeyBlob], 'privateKey.key', {type: 'text/plain'});
+    const publicKeyFile = new File([publicKeyBlob], "publicKey.pem", {
+      type: "text/plain",
+    });
+    const privateKeyFile = new File([privateKeyBlob], "privateKey.key", {
+      type: "text/plain",
+    });
 
     // Set the pending upload files
     uploadPendingPublicKey = publicKeyFile;
@@ -696,9 +788,9 @@
       $("#certUploadingDomain").text(domain);
 
       // Clear the paste textareas
-      $("#pubkeyPasteContent").val('');
-      $("#prikeyPasteContent").val('');
-      $("#certdomain").val('');
+      $("#pubkeyPasteContent").val("");
+      $("#prikeyPasteContent").val("");
+      $("#certdomain").val("");
       $("#certdomain").attr("placeholder", "");
 
       // Reset pending uploads
@@ -709,7 +801,12 @@
       togglePasteCertInterface();
 
       // Show success message
-      $("#certUploadSuccMsg").stop().finish().slideDown("fast").delay(3000).slideUp("fast");
+      $("#certUploadSuccMsg")
+        .stop()
+        .finish()
+        .slideDown("fast")
+        .delay(3000)
+        .slideUp("fast");
 
       // Refresh certificate list
       initManagedDomainCertificateList();

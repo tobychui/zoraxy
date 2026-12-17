@@ -325,19 +325,18 @@ func (ws *WebServer) Close() {
 func (ws *WebServer) SetCustomCredentials(username, password string) error {
 	// Hash the password
 	hashedPassword := auth.Hash(password)
-	
+
 	// Save username and hashed password to database
 	err := ws.option.Sysdb.Write("webserv", "webdavCustomUsername", username)
 	if err != nil {
 		return err
 	}
-	
+
 	err = ws.option.Sysdb.Write("webserv", "webdavCustomPasswordHash", hashedPassword)
 	if err != nil {
 		return err
 	}
-	
+
 	ws.option.Logger.PrintAndLog("webdav", "Custom credentials updated for user: "+username, nil)
 	return nil
 }
-

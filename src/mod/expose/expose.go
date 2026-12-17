@@ -10,7 +10,7 @@ package expose
 type Router struct {
 }
 
-//Create a new service expose router
+// Create a new service expose router
 func NewServiceExposeRouter() {
 
 }

@@ -5,41 +5,55 @@
 
 const providerArray = [];
 document.querySelectorAll('table a[href^="/lego/dns/"]').forEach((provider) => {
-    fetch(provider.href)
-        .then(function(response) { return response.text() })
-        .then(function(html) {
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(html, "text/html")
+  fetch(provider.href)
+    .then(function (response) {
+      return response.text();
+    })
+    .then(function (html) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(html, "text/html");
 
-            const providerCodes = Array.from(doc.querySelector('table tbody').querySelectorAll('code')).map(code => code.innerHTML);
-            const providerId = provider.href.match(/.*?\/dns\/(.*?)\//)[1];
-            const providerName = provider.innerHTML;
-            providerArray.push({providerId, providerName, providerCodes});
-        })
-        .catch(function(err) {  
-            console.log('Failed to fetch page '+provider.href+': ', err);  
-        });
-})
+      const providerCodes = Array.from(
+        doc.querySelector("table tbody").querySelectorAll("code"),
+      ).map((code) => code.innerHTML);
+      const providerId = provider.href.match(/.*?\/dns\/(.*?)\//)[1];
+      const providerName = provider.innerHTML;
+      providerArray.push({ providerId, providerName, providerCodes });
+    })
+    .catch(function (err) {
+      console.log("Failed to fetch page " + provider.href + ": ", err);
+    });
+});
 
 // After fetching all the providers, sort them by providerName. You have to run this line in the console after the fetch is done
 
-providerArray.sort((a,b) => a.providerName.localeCompare(b.providerName))
-
+providerArray.sort((a, b) => a.providerName.localeCompare(b.providerName));
 
 // Create Dropdown items for the providers
 
 providerDropdownItems = "";
-providerArray.forEach(provider => {
-    providerDropdownItems += '<div class="item" data-value="'+provider.providerId+'">'+provider.providerName+'</div>\n'
-})
+providerArray.forEach((provider) => {
+  providerDropdownItems +=
+    '<div class="item" data-value="' +
+    provider.providerId +
+    '">' +
+    provider.providerName +
+    "</div>\n";
+});
 console.log(providerDropdownItems);
-
 
 // Create Credential prefill for the providers
 
 switchCasePrefill = "";
-providerArray.forEach(provider => {
-    providerCodes = provider.providerCodes.reduce((accumulator,value) => accumulator + value + "=\\n","").slice(0, -2);
-    switchCasePrefill += 'case "'+provider.providerId+'":\n\t$("#dnsCredentials").val("'+providerCodes+'");\n\tbreak;\n'
-})
+providerArray.forEach((provider) => {
+  providerCodes = provider.providerCodes
+    .reduce((accumulator, value) => accumulator + value + "=\\n", "")
+    .slice(0, -2);
+  switchCasePrefill +=
+    'case "' +
+    provider.providerId +
+    '":\n\t$("#dnsCredentials").val("' +
+    providerCodes +
+    '");\n\tbreak;\n';
+});
 console.log(switchCasePrefill);
