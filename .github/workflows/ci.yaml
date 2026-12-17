@@ -97,7 +97,7 @@ jobs:
           node-version: "latest"
 
       - name: Check HTML/CSS/JS formatting
-        run: npx prettier --check "**/*.html"
+        run: npx prettier --check "**/*.{html,js,css}"
 
   security:
     runs-on: ubuntu-latest
