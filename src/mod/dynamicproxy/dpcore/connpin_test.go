@@ -46,6 +46,7 @@ func newConnAuthBackend(t *testing.T, useTLS bool) *connAuthBackend {
 		}
 		id, user := b.ids[c], b.users[c]
 		b.mu.Unlock()
+		w.Header().Set("X-Backend-Proto", r.Proto)
 		_, _ = io.WriteString(w, string(rune('0'+id))+"|"+user)
 	}))
 	b.Config.ConnContext = func(ctx context.Context, c net.Conn) context.Context {
@@ -64,6 +65,8 @@ func newConnAuthBackend(t *testing.T, useTLS bool) *connAuthBackend {
 		}
 	}
 	if useTLS {
+		// Offer HTTP/2 like IIS does, pinned connections must not take it
+		b.EnableHTTP2 = true
 		b.StartTLS()
 	} else {
 		b.Start()
@@ -190,6 +193,25 @@ func TestConnPinWithoutTrackerFallsBack(t *testing.T) {
 
 	if got := get(t, newClient(t), front.URL, "alice"); got != "1|alice" {
 		t.Fatalf("got %q, want %q", got, "1|alice")
+	}
+}
+
+// A pinned connection must speak HTTP/1.1 even when the upstream offers
+// HTTP/2 in its TLS handshake.
+func TestConnPinUsesHTTP11ToHTTP2Upstream(t *testing.T) {
+	backend := newConnAuthBackend(t, true)
+	front := newPinningFrontend(t, backend.URL, true, true)
+
+	res, err := newClient(t).Get(front.URL)
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", res.StatusCode)
+	}
+	if got := res.Header.Get("X-Backend-Proto"); got != "HTTP/1.1" {
+		t.Fatalf("upstream request used %q, want HTTP/1.1", got)
 	}
 }
 

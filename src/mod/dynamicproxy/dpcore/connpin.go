@@ -140,8 +140,26 @@ func (p *ReverseProxy) pinnedTransport(req *http.Request, sniHost string) http.R
 	tr.DisableKeepAlives = false
 	// HTTP/2 multiplexes requests, so connection-oriented authentication
 	// only works over HTTP/1.1
+	protocols := new(http.Protocols)
+	protocols.SetHTTP1(true)
+	tr.Protocols = protocols
 	tr.ForceAttemptHTTP2 = false
 	tr.TLSNextProto = make(map[string]func(authority string, c *tls.Conn) http.RoundTripper)
+
+	// The TLS config of the base transport already lists "h2" once HTTP/2 has
+	// been set up on it. Offering it would let the upstream pick HTTP/2 on a
+	// connection this transport speaks HTTP/1.1 on.
+	cfg := &tls.Config{}
+	if tr.TLSClientConfig != nil {
+		cfg = tr.TLSClientConfig.Clone()
+	}
+	cfg.NextProtos = []string{"http/1.1"}
+	if p.useRequestHostAsSNI {
+		if serverName := sniServerName(sniHost); serverName != "" {
+			cfg.ServerName = serverName
+		}
+	}
+	tr.TLSClientConfig = cfg
 
 	// Track the upstream connections so they can be closed with the client
 	// connection, see connPins.close
@@ -153,17 +171,6 @@ func (p *ReverseProxy) pinnedTransport(req *http.Request, sniHost string) http.R
 		dial = (&net.Dialer{}).DialContext
 	}
 	tr.DialContext = pins.trackDial(dial)
-
-	if p.useRequestHostAsSNI {
-		if serverName := sniServerName(sniHost); serverName != "" {
-			cfg := &tls.Config{}
-			if tr.TLSClientConfig != nil {
-				cfg = tr.TLSClientConfig.Clone()
-			}
-			cfg.ServerName = serverName
-			tr.TLSClientConfig = cfg
-		}
-	}
 
 	if pins.transports == nil {
 		pins.transports = make(map[*ReverseProxy]*http.Transport)
