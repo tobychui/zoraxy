@@ -233,10 +233,10 @@ func ReverseProxyInit() {
 		WriteTimeout:      int64(writeTimeout),
 		IdleTimeout:       int64(idleTimeout),
 		/* HTTP/2 */
-		DisableHttp2:                   disableHttp2,
-		H2MaxConcurrentStreams:         uint32(*proxyH2MaxStreams),
-		H2MaxUploadBufferPerConnection: int32(*proxyH2ConnBufferSize),
-		H2MaxUploadBufferPerStream:     int32(*proxyH2StreamBufferSize),
+		DisableHttp2:                    disableHttp2,
+		H2MaxConcurrentStreams:          int(*proxyH2MaxStreams),
+		H2MaxReceiveBufferPerConnection: int(*proxyH2ConnBufferSize),
+		H2MaxReceiveBufferPerStream:     int(*proxyH2StreamBufferSize),
 		/* HTTP/3 (QUIC) */
 		EnableH3:               enableQuic,
 		H3MaxConcurrentStreams: uint32(*proxyH3MaxStreams),
