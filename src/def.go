@@ -30,6 +30,7 @@ import (
 	"imuslab.com/zoraxy/mod/info/logger"
 	"imuslab.com/zoraxy/mod/info/logviewer"
 	"imuslab.com/zoraxy/mod/mdns"
+	"imuslab.com/zoraxy/mod/mtls"
 	"imuslab.com/zoraxy/mod/netstat"
 	"imuslab.com/zoraxy/mod/pathrule"
 	"imuslab.com/zoraxy/mod/plugins"
@@ -37,7 +38,6 @@ import (
 	"imuslab.com/zoraxy/mod/statistic"
 	"imuslab.com/zoraxy/mod/statistic/analytic"
 	"imuslab.com/zoraxy/mod/streamproxy"
-	"imuslab.com/zoraxy/mod/mtls"
 	"imuslab.com/zoraxy/mod/tlscert"
 	"imuslab.com/zoraxy/mod/uptime"
 	"imuslab.com/zoraxy/mod/webserv"
@@ -125,26 +125,26 @@ var (
 /* Global Variables and Handlers */
 var (
 	/* System */
-	nodeUUID    = "generic" //System uuid in uuidv4 format, load from database on startup
+	nodeUUID    = "generic" // System uuid in uuidv4 format, load from database on startup
 	bootTime    = time.Now().Unix()
-	requireAuth = true //Require authentication for webmin panel, override from flag
+	requireAuth = true // Require authentication for webmin panel, override from flag
 
 	/* Path variables initialized after flag parsing */
-	TMP_FOLDER                 string //Temporary folder path
-	ACME_AUTORENEW_CONFIG_PATH string //ACME auto renew configuration path
-	CONF_FOLDER                string //Configuration folder path
-	CONF_HTTP_PROXY            string //HTTP proxy configuration path
-	CONF_STREAM_PROXY          string //Stream proxy configuration path
-	CONF_CERT_STORE            string //Certificate store path
-	CONF_MTLS_CA_STORE         string //mTLS client CA certificate store path
-	CONF_REDIRECTION           string //Redirection configuration path
-	CONF_ACCESS_RULE           string //Access rule configuration path
-	CONF_PATH_RULE             string //Path rule configuration path
-	CONF_PLUGIN_GROUPS         string //Plugin groups configuration path
-	CONF_GEODB_PATH            string //GeoIP database path
-	CONF_LOG_CONFIG            string //Log configuration path
-	CONF_TRUSTED_PROXIES       string //Trusted proxy IPs configuration path
-	CONF_ERROR_PAGES           string //Error page template assignments configuration path
+	TMP_FOLDER                 string // Temporary folder path
+	ACME_AUTORENEW_CONFIG_PATH string // ACME auto renew configuration path
+	CONF_FOLDER                string // Configuration folder path
+	CONF_HTTP_PROXY            string // HTTP proxy configuration path
+	CONF_STREAM_PROXY          string // Stream proxy configuration path
+	CONF_CERT_STORE            string // Certificate store path
+	CONF_MTLS_CA_STORE         string // mTLS client CA certificate store path
+	CONF_REDIRECTION           string // Redirection configuration path
+	CONF_ACCESS_RULE           string // Access rule configuration path
+	CONF_PATH_RULE             string // Path rule configuration path
+	CONF_PLUGIN_GROUPS         string // Plugin groups configuration path
+	CONF_GEODB_PATH            string // GeoIP database path
+	CONF_LOG_CONFIG            string // Log configuration path
+	CONF_TRUSTED_PROXIES       string // Trusted proxy IPs configuration path
+	CONF_ERROR_PAGES           string // Error page template assignments configuration path
 
 	/* mDNS */
 	previousmdnsScanResults = []*mdns.NetworkHost{}
@@ -159,42 +159,42 @@ var (
 	/*
 		Handler Modules
 	*/
-	sysdb          *database.Database              //System database
-	authAgent      *auth.AuthAgent                 //Authentication agent
-	tlsCertManager *tlscert.Manager                //TLS / SSL management
-	mtlsManager    *mtls.Manager                   //Client CA store for mTLS (client certificate authentication)
-	redirectTable  *redirection.RuleTable          //Handle special redirection rule sets
-	webminPanelMux *http.ServeMux                  //Server mux for handling webmin panel APIs
-	csrfMiddleware func(http.Handler) http.Handler //CSRF protection middleware
+	sysdb          *database.Database              // System database
+	authAgent      *auth.AuthAgent                 // Authentication agent
+	tlsCertManager *tlscert.Manager                // TLS / SSL management
+	mtlsManager    *mtls.Manager                   // Client CA store for mTLS (client certificate authentication)
+	redirectTable  *redirection.RuleTable          // Handle special redirection rule sets
+	webminPanelMux *http.ServeMux                  // Server mux for handling webmin panel APIs
+	csrfMiddleware func(http.Handler) http.Handler // CSRF protection middleware
 
-	pathRuleHandler    *pathrule.Handler         //Handle specific path blocking or custom headers
-	geodbStore         *geodb.Store              //GeoIP database, for resolving IP into country code
-	accessController   *access.Controller        //Access controller, handle black list and white list
-	netstatBuffers     *netstat.NetStatBuffers   //Realtime graph buffers
-	statisticCollector *statistic.Collector      //Collecting statistic from visitors
-	uptimeMonitor      *uptime.Monitor           //Uptime monitor service worker
-	mdnsScanner        *mdns.MDNSHost            //mDNS discovery services
-	webSshManager      *sshprox.Manager          //Web SSH connection service
-	streamProxyManager *streamproxy.Manager      //Stream Proxy Manager for TCP / UDP forwarding
-	acmeHandler        *acme.ACMEHandler         //Handler for ACME Certificate renew
-	acmeAutoRenewer    *acme.AutoRenewer         //Handler for ACME auto renew ticking
-	staticWebServer    *webserv.WebServer        //Static web server for hosting simple stuffs
-	forwardProxy       *forwardproxy.Handler     //HTTP Forward proxy, basically VPN for web browser
-	loadBalancer       *loadbalance.RouteManager //Global scope loadbalancer, store the state of the lb routing
-	pluginManager      *plugins.Manager          //Plugin manager for managing plugins
-	errorPageManager   *errorpage.Manager        //Error page template manager
+	pathRuleHandler    *pathrule.Handler         // Handle specific path blocking or custom headers
+	geodbStore         *geodb.Store              // GeoIP database, for resolving IP into country code
+	accessController   *access.Controller        // Access controller, handle black list and white list
+	netstatBuffers     *netstat.NetStatBuffers   // Realtime graph buffers
+	statisticCollector *statistic.Collector      // Collecting statistic from visitors
+	uptimeMonitor      *uptime.Monitor           // Uptime monitor service worker
+	mdnsScanner        *mdns.MDNSHost            // mDNS discovery services
+	webSshManager      *sshprox.Manager          // Web SSH connection service
+	streamProxyManager *streamproxy.Manager      // Stream Proxy Manager for TCP / UDP forwarding
+	acmeHandler        *acme.ACMEHandler         // Handler for ACME Certificate renew
+	acmeAutoRenewer    *acme.AutoRenewer         // Handler for ACME auto renew ticking
+	staticWebServer    *webserv.WebServer        // Static web server for hosting simple stuffs
+	forwardProxy       *forwardproxy.Handler     // HTTP Forward proxy, basically VPN for web browser
+	loadBalancer       *loadbalance.RouteManager // Global scope loadbalancer, store the state of the lb routing
+	pluginManager      *plugins.Manager          // Plugin manager for managing plugins
+	errorPageManager   *errorpage.Manager        // Error page template manager
 
-	//Plugin auth related
-	pluginApiKeyManager *auth.APIKeyManager //API key manager for plugin authentication
+	// Plugin auth related
+	pluginApiKeyManager *auth.APIKeyManager // API key manager for plugin authentication
 
-	//Authentication Provider
+	// Authentication Provider
 	forwardAuthRouter *forward.AuthRouter  // Forward Auth router for Authelia/Authentik/etc authentication
-	oauth2Router      *oauth2.OAuth2Router //OAuth2Router router for OAuth2Router authentication
-	zorxAuthRouter    *zorxauth.AuthRouter //ZorxAuth router for ZorxAuth SSO authentication
+	oauth2Router      *oauth2.OAuth2Router // OAuth2Router router for OAuth2Router authentication
+	zorxAuthRouter    *zorxauth.AuthRouter // ZorxAuth router for ZorxAuth SSO authentication
 
-	//Helper modules
-	AnalyticLoader    *analytic.DataLoader  //Data loader for Zoraxy Analytic
-	DockerUXOptimizer *dockerux.UXOptimizer //Docker user experience optimizer, community contribution only
-	SystemWideLogger  *logger.Logger        //Logger for Zoraxy
-	LogViewer         *logviewer.Viewer     //Log viewer HTTP handlers
+	// Helper modules
+	AnalyticLoader    *analytic.DataLoader  // Data loader for Zoraxy Analytic
+	DockerUXOptimizer *dockerux.UXOptimizer // Docker user experience optimizer, community contribution only
+	SystemWideLogger  *logger.Logger        // Logger for Zoraxy
+	LogViewer         *logviewer.Viewer     // Log viewer HTTP handlers
 )

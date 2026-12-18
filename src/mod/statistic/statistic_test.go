@@ -1,12 +1,11 @@
 package statistic_test
 
 import (
+	"math/rand"
 	"net"
 	"os"
 	"testing"
 	"time"
-
-	"math/rand"
 
 	"imuslab.com/zoraxy/mod/database"
 	"imuslab.com/zoraxy/mod/database/dbinc"
@@ -41,7 +40,6 @@ func TestNewStatisticCollector(t *testing.T) {
 	if collector == nil {
 		t.Fatalf("Expected collector, got nil")
 	}
-
 }
 
 func TestSaveSummaryOfDay(t *testing.T) {
@@ -148,7 +146,7 @@ func TestNewDailySummary(t *testing.T) {
 }
 
 func generateTestRequestInfo(db *database.Database) statistic.RequestInfo {
-	//Generate a random IPv4 address
+	// Generate a random IPv4 address
 	randomIpAddr := ""
 	for {
 		ip := net.IPv4(byte(rand.Intn(256)), byte(rand.Intn(256)), byte(rand.Intn(256)), byte(rand.Intn(256)))
@@ -158,11 +156,11 @@ func generateTestRequestInfo(db *database.Database) statistic.RequestInfo {
 		}
 	}
 
-	//Resolve the country code for this IP
+	// Resolve the country code for this IP
 	ipLocation := "unknown"
 	geoIpResolver, err := geodb.NewGeoDb(db, &geodb.StoreOptions{
 		AllowSlowIpv4LookUp: false,
-		AllowSlowIpv6Lookup: true, //Just to save some RAM
+		AllowSlowIpv6Lookup: true, // Just to save some RAM
 	})
 
 	if err == nil {
@@ -171,12 +169,12 @@ func generateTestRequestInfo(db *database.Database) statistic.RequestInfo {
 	}
 
 	forwardType := "host-http"
-	//Generate a random forward type between "subdomain-http" and "host-https"
+	// Generate a random forward type between "subdomain-http" and "host-https"
 	if rand.Intn(2) == 1 {
 		forwardType = "subdomain-http"
 	}
 
-	//Generate 5 random refers URL and pick from there
+	// Generate 5 random refers URL and pick from there
 	referers := []string{"https://example.com", "https://example.org", "https://example.net", "https://example.io", "https://example.co"}
 	referer := referers[rand.Intn(5)]
 
@@ -199,17 +197,17 @@ func BenchmarkRecordRequest(b *testing.B) {
 
 	option := statistic.CollectorOption{Database: db}
 	collector, _ := statistic.NewStatisticCollector(option)
-	var requestInfo statistic.RequestInfo = generateTestRequestInfo(db)
+	requestInfo := generateTestRequestInfo(db)
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		collector.RecordRequest(requestInfo)
 		collector.SaveSummaryOfDay()
 	}
 
-	//Write the current in-memory summary to database file
+	// Write the current in-memory summary to database file
 	b.StopTimer()
 
-	//Print the generated summary
-	//testSummary := collector.GetCurrentDailySummary()
-	//statistic.PrintDailySummary(testSummary)
+	// Print the generated summary
+	// testSummary := collector.GetCurrentDailySummary()
+	// statistic.PrintDailySummary(testSummary)
 }

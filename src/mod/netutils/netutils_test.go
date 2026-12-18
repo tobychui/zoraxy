@@ -26,6 +26,7 @@ func TestHandlePing(t *testing.T) {
 
 	t.Log(realIP, pingTime, ttl)
 }
+
 func TestMatchIpWildcard_IPv6(t *testing.T) {
 	// IPv6 wildcards are not supported by MatchIpWildcard, so these should all return false
 	tests := []struct {

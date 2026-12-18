@@ -2,6 +2,7 @@ package zorxauth
 
 import (
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"imuslab.com/zoraxy/mod/database"
@@ -19,21 +20,20 @@ const (
 )
 
 type User struct {
-	ID             string   `json:"id"` //uuidv4
+	ID             string   `json:"id"` // uuidv4
 	Username       string   `json:"username"`
-	Email          string   `json:"email"` //optional, alternative login identifier if provided
+	Email          string   `json:"email"` // optional, alternative login identifier if provided
 	PasswordHash   string   `json:"passwordHash"`
-	UseGroupPolicy bool     `json:"useGroupPolicy"` //Use group poliy instead of AllowedHosts for checking access
-	GroupID        string   `json:"groupId"`        //GroupID is the group policy ID that the user belongs to
-	AllowedHosts   []string `json:"allowedHosts"`   //optional, if empty, allow all hosts
+	UseGroupPolicy bool     `json:"useGroupPolicy"` // Use group poliy instead of AllowedHosts for checking access
+	GroupID        string   `json:"groupId"`        // GroupID is the group policy ID that the user belongs to
+	AllowedHosts   []string `json:"allowedHosts"`   // optional, if empty, allow all hosts
 
 	/* User Configs */
-	Enable2FA  bool   `json:"enable2FA"`  //Whether the user has enabled 2FA. If true, the user must complete 2FA verification after password verification to complete login.
-	TOTPSecret string `json:"totpSecret"` //The TOTP secret for 2FA. Required if Enable2FA is true.
+	Enable2FA  bool   `json:"enable2FA"`  // Whether the user has enabled 2FA. If true, the user must complete 2FA verification after password verification to complete login.
+	TOTPSecret string `json:"totpSecret"` // The TOTP secret for 2FA. Required if Enable2FA is true.
 
 	/* Passkeys (WebAuthn) */
-	PasskeyCredentials []PasskeyCredential `json:"passkeyCredentials"` //Registered WebAuthn/passkey credentials
-
+	PasskeyCredentials []PasskeyCredential `json:"passkeyCredentials"` // Registered WebAuthn/passkey credentials
 }
 
 // PasskeyCredential stores a single WebAuthn credential for a user.
@@ -54,33 +54,36 @@ type PasskeyCredential struct {
 // AuthRouterOptions contains configuration for the ZorxAuth router
 type AuthRouterOptions struct {
 	/* Auth Gateway Options */
-	EnableAuthGateway bool `json:"enable_auth_gateway"` //Whether to enable the authentication gateway. If disabled, all auth request are treated as rejected. Default: false
-	GatewayPort       int  `json:"gateway_port"`        //Port number for the authentication gateway. Default: 5489
+	EnableAuthGateway bool `json:"enable_auth_gateway"` // Whether to enable the authentication gateway. If disabled, all auth request are treated as rejected. Default: false
+	GatewayPort       int  `json:"gateway_port"`        // Port number for the authentication gateway. Default: 5489
 	//FallbackRedirectURL string `json:"fallback_redirect_url"` //Fallback redirect URL if the original redirect URL is missing or invalid.
 	/* Auth Router Options */
-	EnableRateLimit          bool   `json:"enable_rate_limit"`           //Whether to enable rate limiting for authentication attempts. Default: true
-	RateLimitPerIp           int    `json:"rate_limit_per_ip"`           //Number of allowed authentication attempts per minute per IP. Default: 60
-	UseExpotentialBackoff    bool   `json:"use_exponential_backoff"`     //Whether to use exponential backoff for failed authentication attempts. Default: true
-	SSORedirectURL           string `json:"sso_redirect_url"`            //URL of the SSO authentication endpoint
-	SSOSessionSetURL         string `json:"sso_session_set_url"`         //URL of the SSO session set endpoint
-	CookieName               string `json:"cookie_name"`                 //Name of the session cookie
-	CookieDuration           int    `json:"cookie_duration"`             //Duration in seconds for the session cookie
-	CookieDurationRememberMe int    `json:"cookie_duration_remember_me"` //Duration in seconds for the session cookie when "Remember Me" is selected
+	EnableRateLimit          bool   `json:"enable_rate_limit"`           // Whether to enable rate limiting for authentication attempts. Default: true
+	RateLimitPerIp           int    `json:"rate_limit_per_ip"`           // Number of allowed authentication attempts per minute per IP. Default: 60
+	UseExpotentialBackoff    bool   `json:"use_exponential_backoff"`     // Whether to use exponential backoff for failed authentication attempts. Default: true
+	SSORedirectURL           string `json:"sso_redirect_url"`            // URL of the SSO authentication endpoint
+	SSOSessionSetURL         string `json:"sso_session_set_url"`         // URL of the SSO session set endpoint
+	CookieName               string `json:"cookie_name"`                 // Name of the session cookie
+	CookieDuration           int    `json:"cookie_duration"`             // Duration in seconds for the session cookie
+	CookieDurationRememberMe int    `json:"cookie_duration_remember_me"` // Duration in seconds for the session cookie when "Remember Me" is selected
 	/* Identity Header Options, empty means the default name. See identityHeaders.go */
-	UserIDHeader    string `json:"user_id_header"`    //Header carrying the stable User.ID. Default: Remote-User-Id
-	GroupIDHeader   string `json:"group_id_header"`   //Header carrying the assigned group policy ID. Default: Remote-Group-Id
-	GroupNameHeader string `json:"group_name_header"` //Header carrying the assigned group policy name. Default: Remote-Group-Name
+	UserIDHeader    string `json:"user_id_header"`    // Header carrying the stable User.ID. Default: Remote-User-Id
+	GroupIDHeader   string `json:"group_id_header"`   // Header carrying the assigned group policy ID. Default: Remote-Group-Id
+	GroupNameHeader string `json:"group_name_header"` // Header carrying the assigned group policy name. Default: Remote-Group-Name
 	/* Storage Options */
-	ConfigFolderPath string `json:"config_folder_path"` //Path to the config folder for storing group policy files. Default: ./conf/sso/zorxauth
+	ConfigFolderPath string `json:"config_folder_path"` // Path to the config folder for storing group policy files. Default: ./conf/sso/zorxauth
 }
 
 // BrowserSession is a per-site login session (cookie on the protected host).
 // UserID is authoritative: it ties the session to one user record so a
 // deleted user's session can never be reused by a new user with the same name.
 // Username is only a lookup hint and is refreshed after a rename.
+// Host is the only host the session is valid on. The session store is shared by
+// all hosts, and user access to a host is checked at login, not on every request.
 type BrowserSession struct {
 	Username string
 	UserID   string
+	Host     string // normalized hostname, see normalizeHostname
 	Expiry   time.Time
 }
 
@@ -97,14 +100,12 @@ type GatewaySession struct {
 type ValidationCodeSession struct {
 	Username string
 	UserID   string
+	Host     string // the only host that can redeem the code, see normalizeHostname
 }
 
 // PendingTOTPSession holds login context while waiting for 2FA verification
 type PendingTOTPSession struct {
 	Username       string
-	Host           string
-	Port           string
-	Protocol       string
 	RedirectTarget string
 	RememberMe     bool
 	IsDirectLogin  bool // true when no redirect target was provided (direct gateway access)
@@ -124,19 +125,22 @@ type AuthRouter struct {
 	Options  *AuthRouterOptions
 
 	/* Internal */
-	sessionIdStore      sync.Map //validation code -> *ValidationCodeSession
-	gatewaySessionStore sync.Map //sessionId -> *GatewaySession, change only via the write-through helpers in sessions.go
-	cookieIdStore       sync.Map //browserSessionID (cookie value) -> *BrowserSession, change only via the write-through helpers in sessions.go
+	sessionIdStore      sync.Map // validation code -> *ValidationCodeSession
+	gatewaySessionStore sync.Map // sessionId -> *GatewaySession, change only via the write-through helpers in sessions.go
+	cookieIdStore       sync.Map // browserSessionID (cookie value) -> *BrowserSession, change only via the write-through helpers in sessions.go
 	gatewayServer       *GatewayServer
-	userIDMutex         sync.Mutex //Serializes assigning IDs to user records that lack one
-	sessionPersistMutex sync.Mutex //Keeps a session's in-memory and database state in step
+	userIDMutex         sync.Mutex // Serializes assigning IDs to user records that lack one
+	sessionPersistMutex sync.Mutex // Keeps a session's in-memory and database state in step
+
+	/* Login redirect validation */
+	hostResolver atomic.Pointer[HostResolver] // Looks up which hosts are protected by ZorxAuth, see redirect.go
 
 	/* Group Policies */
 	groupPolicies sync.Map // id (string) -> *GroupPolicy
 
 	/* Login page customization */
-	branding      *BrandingConfig //Login page branding config, nil means defaults
-	brandingMutex sync.RWMutex    //Guards branding and its on-disk resources
+	branding      *BrandingConfig // Login page branding config, nil means defaults
+	brandingMutex sync.RWMutex    // Guards branding and its on-disk resources
 
 	/* Login rate limiting */
 	loginAttemptCounter sync.Map  // IP -> *int64, total attempts in current minute window

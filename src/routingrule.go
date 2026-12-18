@@ -31,5 +31,4 @@ func registerBuildInRoutingRules() {
 		Enabled:                false,
 		UseSystemAccessControl: false,
 	})
-
 }

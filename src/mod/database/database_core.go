@@ -13,7 +13,7 @@ import (
 
 func newDatabase(dbfile string, backendType dbinc.BackendType) (*Database, error) {
 	if backendType == dbinc.BackendFSOnly {
-		return nil, errors.New("Unsupported backend type for this platform")
+		return nil, errors.New("unsupported backend type for this platform")
 	}
 
 	if backendType == dbinc.BackendLevelDB {

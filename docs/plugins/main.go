@@ -19,7 +19,6 @@ var (
 )
 
 func main() {
-
 	flag.Parse()
 
 	if (*root_url)[0] != '/' {

@@ -23,22 +23,22 @@ type CertCache struct {
 }
 
 type HostSpecificTlsBehavior struct {
-	DisableSNI                       bool              //If SNI is enabled for this server name
-	DisableLegacyCertificateMatching bool              //If legacy certificate matching is disabled for this server name
-	EnableAutoHTTPS                  bool              //If auto HTTPS is enabled for this server name
-	PreferredCertificate             map[string]string //Preferred certificate for this server name, if empty, use the first matching certificate
+	DisableSNI                       bool              // If SNI is enabled for this server name
+	DisableLegacyCertificateMatching bool              // If legacy certificate matching is disabled for this server name
+	EnableAutoHTTPS                  bool              // If auto HTTPS is enabled for this server name
+	PreferredCertificate             map[string]string // Preferred certificate for this server name, if empty, use the first matching certificate
 
-	//Client certificate authentication (mTLS)
+	// Client certificate authentication (mTLS)
 	MTLSMode       string   //"off" (or empty), "optional" or "required". See the mtls package
-	MTLSCAs        []string //Names of the client CA bundles (mtls package) trusted for this host
-	MTLSBypassAuth bool     //Clients with a valid certificate skip the authentication provider (basic auth / SSO)
+	MTLSCAs        []string // Names of the client CA bundles (mtls package) trusted for this host
+	MTLSBypassAuth bool     // Clients with a valid certificate skip the authentication provider (basic auth / SSO)
 }
 
 type Manager struct {
-	CertStore    string         //Path where all the certs are stored
-	LoadedCerts  []*CertCache   //A list of loaded certs
-	Logger       *logger.Logger //System wide logger for debug mesage
-	FallbackCert string        //Name of the fallback/default certificate (no file renaming)
+	CertStore    string         // Path where all the certs are stored
+	LoadedCerts  []*CertCache   // A list of loaded certs
+	Logger       *logger.Logger // System wide logger for debug mesage
+	FallbackCert string         // Name of the fallback/default certificate (no file renaming)
 
 	/* External handlers */
 	hostSpecificTlsBehavior func(serverName string) (*HostSpecificTlsBehavior, error) // Function to get host specific TLS behavior, if nil, use global TLS options
@@ -48,8 +48,8 @@ type Manager struct {
 var buildinCertStore embed.FS
 
 const (
-	defaultPublicCertFileMode os.FileMode = 0644
-	defaultPrivateKeyFileMode os.FileMode = 0600
+	defaultPublicCertFileMode os.FileMode = 0o644
+	defaultPrivateKeyFileMode os.FileMode = 0o600
 )
 
 // writeFileWithMode joins relativeName onto baseDir and writes data to the
@@ -89,13 +89,13 @@ func safeJoin(baseDir, name string) (string, error) {
 
 func NewManager(certStore string, logger *logger.Logger) (*Manager, error) {
 	if !utils.FileExists(certStore) {
-		os.MkdirAll(certStore, 0775)
+		os.MkdirAll(certStore, 0o775)
 	}
 
 	pubKey := "./tmp/localhost.pem"
 	priKey := "./tmp/localhost.key"
 
-	//Check if this is initial setup
+	// Check if this is initial setup
 	if !utils.FileExists(pubKey) {
 		buildInPubKey, _ := buildinCertStore.ReadFile(filepath.Base(pubKey))
 		writeFileWithMode(filepath.Dir(pubKey), filepath.Base(pubKey), buildInPubKey, defaultPublicCertFileMode)
@@ -109,7 +109,7 @@ func NewManager(certStore string, logger *logger.Logger) (*Manager, error) {
 	thisManager := Manager{
 		CertStore:               certStore,
 		LoadedCerts:             []*CertCache{},
-		hostSpecificTlsBehavior: defaultHostSpecificTlsBehavior, //Default to no SNI and no auto HTTPS
+		hostSpecificTlsBehavior: defaultHostSpecificTlsBehavior, // Default to no SNI and no auto HTTPS
 		Logger:                  logger,
 	}
 
@@ -152,16 +152,16 @@ func (m *Manager) SetHostSpecificTlsBehavior(fn func(serverName string) (*HostSp
 
 // Update domain mapping from file
 func (m *Manager) UpdateLoadedCertList() error {
-	//Get a list of certificates from file
+	// Get a list of certificates from file
 	domainList, err := m.ListCertDomains()
 	if err != nil {
 		return err
 	}
 
-	//Load each of the certificates into memory
+	// Load each of the certificates into memory
 	certList := []*CertCache{}
 	for _, certname := range domainList {
-		//Read their certificate into memory
+		// Read their certificate into memory
 		pubKey := filepath.Join(m.CertStore, certname+".pem")
 		priKey := filepath.Join(m.CertStore, certname+".key")
 		certificate, err := tls.LoadX509KeyPair(pubKey, priKey)
@@ -173,7 +173,7 @@ func (m *Manager) UpdateLoadedCertList() error {
 		for _, thisCert := range certificate.Certificate {
 			loadedCert, err := x509.ParseCertificate(thisCert)
 			if err != nil {
-				//Error pasring cert, skip this byte segment
+				// Error pasring cert, skip this byte segment
 				m.Logger.PrintAndLog("tls-router", "Certificate parse failed: "+certname, err)
 				continue
 			}
@@ -187,7 +187,7 @@ func (m *Manager) UpdateLoadedCertList() error {
 		}
 	}
 
-	//Replace runtime cert array
+	// Replace runtime cert array
 	m.LoadedCerts = certList
 
 	return nil
@@ -222,7 +222,7 @@ func (m *Manager) ListCertDomains() ([]string, error) {
 		return []string{}, err
 	}
 
-	//Remove certificates where there are missing public key or private key
+	// Remove certificates where there are missing public key or private key
 	filenames = getCertPairs(filenames)
 
 	return filenames, nil
@@ -247,14 +247,14 @@ func (m *Manager) ListCerts() ([]string, error) {
 
 // Get a certificate from disk where its certificate matches with the helloinfo
 func (m *Manager) GetCert(helloInfo *tls.ClientHelloInfo) (*tls.Certificate, error) {
-	//Look for the certificate by hostname
+	// Look for the certificate by hostname
 	pubKey, priKey, err := m.GetCertificateByHostname(helloInfo.ServerName)
 	if err != nil {
 		m.Logger.PrintAndLog("tls-router", "Failed to get certificate for "+helloInfo.ServerName, err)
 		return nil, err
 	}
 
-	//Load the cert and serve it
+	// Load the cert and serve it
 	cer, err := tls.LoadX509KeyPair(pubKey, priKey)
 	if err != nil {
 		return nil, nil
@@ -265,7 +265,7 @@ func (m *Manager) GetCert(helloInfo *tls.ClientHelloInfo) (*tls.Certificate, err
 
 // GetCertificateByHostname returns the certificate and private key for a given hostname
 func (m *Manager) GetCertificateByHostname(hostname string) (string, string, error) {
-	//Check if the domain corrisponding cert exists
+	// Check if the domain corrisponding cert exists
 	pubKey := "./tmp/localhost.pem"
 	priKey := "./tmp/localhost.key"
 
@@ -281,27 +281,27 @@ func (m *Manager) GetCertificateByHostname(hostname string) (string, string, err
 	if tlsBehavior.DisableSNI && preferredCertificate != "" &&
 		utils.FileExists(filepath.Join(m.CertStore, preferredCertificate+".pem")) &&
 		utils.FileExists(filepath.Join(m.CertStore, preferredCertificate+".key")) {
-		//User setup a Preferred certificate, use the preferred certificate directly
+		// User setup a Preferred certificate, use the preferred certificate directly
 		pubKey = filepath.Join(m.CertStore, preferredCertificate+".pem")
 		priKey = filepath.Join(m.CertStore, preferredCertificate+".key")
 	} else {
 		if !tlsBehavior.DisableLegacyCertificateMatching &&
 			utils.FileExists(filepath.Join(m.CertStore, hostname+".pem")) &&
 			utils.FileExists(filepath.Join(m.CertStore, hostname+".key")) {
-			//Legacy filename matching, use the file names directly
-			//This is the legacy method of matching certificates, it will match the file names directly
-			//This is used for compatibility with Zoraxy v2 setups
+			// Legacy filename matching, use the file names directly
+			// This is the legacy method of matching certificates, it will match the file names directly
+			// This is used for compatibility with Zoraxy v2 setups
 			pubKey = filepath.Join(m.CertStore, hostname+".pem")
 			priKey = filepath.Join(m.CertStore, hostname+".key")
 		} else if !tlsBehavior.DisableSNI &&
 			m.CertMatchExists(hostname) {
-			//SNI scan match, find the first matching certificate
+			// SNI scan match, find the first matching certificate
 			pubKey, priKey = m.GetCertByX509CNHostname(hostname)
 		} else if tlsBehavior.EnableAutoHTTPS {
-			//Get certificate from CA, WIP
-			//TODO: Implement AutoHTTPS
+			// Get certificate from CA, WIP
+			// TODO: Implement AutoHTTPS
 		} else {
-			//Fallback to the configured fallback certificate
+			// Fallback to the configured fallback certificate
 			if m.DefaultCertExists() {
 				pubKey = filepath.Join(m.CertStore, m.FallbackCert+".pem")
 				priKey = filepath.Join(m.CertStore, m.FallbackCert+".key")
@@ -364,7 +364,7 @@ func (m *Manager) RemoveCert(domain string) error {
 		}
 	}
 
-	//Update the cert list
+	// Update the cert list
 	m.UpdateLoadedCertList()
 	return nil
 }
@@ -402,5 +402,4 @@ func IsValidTLSFile(file io.Reader) bool {
 	} else {
 		return false
 	}
-
 }

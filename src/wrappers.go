@@ -68,7 +68,8 @@ func HandleTrafficMapData(w http.ResponseWriter, r *http.Request) {
 	// Helper to look up today's request count for a given key
 	lookupCount := func(m interface {
 		Load(key interface{}) (interface{}, bool)
-	}, key string) int {
+	}, key string,
+	) int {
 		if v, ok := m.Load(key); ok {
 			if count, ok := v.(int); ok {
 				return count
@@ -117,7 +118,7 @@ func HandleTrafficMapData(w http.ResponseWriter, r *http.Request) {
 func HandleCountryDistrSummary(w http.ResponseWriter, r *http.Request) {
 	requestClientCountry := map[string]int{}
 	statisticCollector.DailySummary.RequestClientIp.Range(func(key, value interface{}) bool {
-		//Get this client country of original
+		// Get this client country of original
 		clientIp := key.(string)
 		//requestCount := value.(int)
 
@@ -128,12 +129,12 @@ func HandleCountryDistrSummary(w http.ResponseWriter, r *http.Request) {
 
 		isoCode := ci.CountryIsoCode
 		if isoCode == "" {
-			//local or reserved addr
+			// local or reserved addr
 			isoCode = "local"
 		}
 		uc, ok := requestClientCountry[isoCode]
 		if !ok {
-			//Create the counter
+			// Create the counter
 			requestClientCountry[isoCode] = 1
 		} else {
 			requestClientCountry[isoCode] = uc + 1
@@ -170,7 +171,7 @@ func GetUptimeTargetsFromReverseProxyRules(dp *dynamicproxy.Router) []*uptime.Ta
 	UptimeTargets := []*uptime.Target{}
 	for hostid, target := range hosts {
 		if target.Disabled || target.DisableUptimeMonitor {
-			//Skip those proxy rules that is disabled
+			// Skip those proxy rules that is disabled
 			continue
 		}
 		isMultipleUpstreams := len(target.ActiveOrigins) > 1
@@ -182,7 +183,7 @@ func GetUptimeTargetsFromReverseProxyRules(dp *dynamicproxy.Router) []*uptime.Ta
 				protocol = "https"
 			}
 
-			//Add the root url
+			// Add the root url
 			hostIdAndName := hostid
 			if isMultipleUpstreams {
 				hostIdAndName = hostIdAndName + " (upstream:" + strconv.Itoa(i) + ")"
@@ -200,10 +201,10 @@ func GetUptimeTargetsFromReverseProxyRules(dp *dynamicproxy.Router) []*uptime.Ta
 				MaxRecords:        target.UptimeMonitorMaxRecords,
 			})
 
-			//Add each virtual directory into the list
+			// Add each virtual directory into the list
 			for _, vdir := range target.VirtualDirectories {
 				if vdir.BlockAccess {
-					//Blocked vdir has no upstream to monitor
+					// Blocked vdir has no upstream to monitor
 					continue
 				}
 				url := "http://" + vdir.Domain
@@ -212,7 +213,7 @@ func GetUptimeTargetsFromReverseProxyRules(dp *dynamicproxy.Router) []*uptime.Ta
 					url = "https://" + vdir.Domain
 					protocol = "https"
 				}
-				//Add the root url
+				// Add the root url
 				UptimeTargets = append(UptimeTargets, &uptime.Target{
 					ID:                hostid + vdir.MatchingPath,
 					Name:              hostid + vdir.MatchingPath,
@@ -257,7 +258,7 @@ func HandleStaticWebServerPortChange(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if dynamicProxyRouter.Root.DefaultSiteOption == dynamicproxy.DefaultSite_InternalStaticWebServer {
-		//Update the root site as well
+		// Update the root site as well
 		newDraftingRoot := dynamicProxyRouter.Root.Clone()
 
 		newDraftingRoot.ActiveOrigins = []*loadbalance.Upstream{
@@ -275,7 +276,7 @@ func HandleStaticWebServerPortChange(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		//Replace the root
+		// Replace the root
 		dynamicProxyRouter.Root = activatedNewRoot
 
 		SaveReverseProxyConfig(newDraftingRoot)
@@ -312,11 +313,11 @@ func HandleMdnsScanning(w http.ResponseWriter, r *http.Request) {
 	domain, err := utils.PostPara(r, "domain")
 	var hosts []*mdns.NetworkHost
 	if err != nil {
-		//Search for arozos node
+		// Search for arozos node
 		hosts = mdnsScanner.Scan(30, "")
 		previousmdnsScanResults = hosts
 	} else {
-		//Search for other nodes
+		// Search for other nodes
 		hosts = mdnsScanner.Scan(30, domain)
 	}
 
@@ -340,26 +341,26 @@ func HandleWakeOnLan(w http.ResponseWriter, r *http.Request) {
 	del, _ := utils.PostPara(r, "del")
 	wake, _ := utils.PostPara(r, "wake")
 	if set != "" {
-		//Get the name of the describing server
+		// Get the name of the describing server
 		servername, err := utils.PostPara(r, "name")
 		if err != nil {
 			utils.SendErrorResponse(w, "invalid server name given")
 			return
 		}
 
-		//Check if the given mac address is a valid mac address
+		// Check if the given mac address is a valid mac address
 		set = strings.TrimSpace(set)
 		if !wakeonlan.IsValidMacAddress(set) {
 			utils.SendErrorResponse(w, "invalid mac address given")
 			return
 		}
 
-		//Store this into the database
+		// Store this into the database
 		sysdb.Write("wolmac", set, servername)
 
 		utils.SendOK(w)
 	} else if wake != "" {
-		//Wake the target up by MAC address
+		// Wake the target up by MAC address
 		if !wakeonlan.IsValidMacAddress(wake) {
 			utils.SendErrorResponse(w, "invalid mac address given")
 			return
@@ -382,7 +383,7 @@ func HandleWakeOnLan(w http.ResponseWriter, r *http.Request) {
 		sysdb.Delete("wolmac", del)
 		utils.SendOK(w)
 	} else {
-		//List all the saved WoL MAC Address
+		// List all the saved WoL MAC Address
 		entries, err := sysdb.ListTable("wolmac")
 		if err != nil {
 			utils.SendErrorResponse(w, "unknown error occured")

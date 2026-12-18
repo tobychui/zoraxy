@@ -12,13 +12,13 @@ import (
 
 type Options struct {
 	Logger             logger.Logger
-	ConfigFolder       string             //Path for storing config files
-	TrustedProxiesFile string             //Path for storing trusted proxy IPs
-	GeoDB              *geodb.Store       //For resolving country code
-	Database           *database.Database //System key-value database
+	ConfigFolder       string             // Path for storing config files
+	TrustedProxiesFile string             // Path for storing trusted proxy IPs
+	GeoDB              *geodb.Store       // For resolving country code
+	Database           *database.Database // System key-value database
 
 	/* Public IP monitoring */
-	PublicIpCheckInterval int64 //in Seconds
+	PublicIpCheckInterval int64 // in Seconds
 }
 
 type AccessRule struct {
@@ -27,8 +27,8 @@ type AccessRule struct {
 	Desc                           string
 	BlacklistEnabled               bool
 	WhitelistEnabled               bool
-	WhitelistAllowLocalAndLoopback bool //Allow local and loopback address to bypass whitelist
-	TrustProxyHeadersOnly          bool //Only trust X-Forwarded-For and X-Real-IP headers from trusted proxies
+	WhitelistAllowLocalAndLoopback bool // Allow local and loopback address to bypass whitelist
+	TrustProxyHeadersOnly          bool // Only trust X-Forwarded-For and X-Real-IP headers from trusted proxies
 
 	/* Whitelist Blacklist Table, value is comment if supported */
 	WhiteListCountryCode *map[string]string
@@ -51,9 +51,9 @@ type Controller struct {
 	ProxyAccessRule   *sync.Map
 	Options           *Options
 
-	//Internal
+	// Internal
 	publicIpTicker     *time.Ticker
 	publicIpTickerStop chan bool
-	trustedCIDRs       []*net.IPNet   // Pre-parsed CIDR entries for fast lookup
-	trustedCIDRMu      sync.RWMutex   // Protects trustedCIDRs
+	trustedCIDRs       []*net.IPNet // Pre-parsed CIDR entries for fast lookup
+	trustedCIDRMu      sync.RWMutex // Protects trustedCIDRs
 }

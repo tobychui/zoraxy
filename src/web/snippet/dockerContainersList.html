@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html>
   <head>
     <!-- Notes: This should be open in its original path -->
@@ -129,7 +129,7 @@
         // debounce searchbar input to prevent excessive filtering
         $searchbar.on(
           "input",
-          debounce(() => filterLists($searchbar.val().toLowerCase()), 300)
+          debounce(() => filterLists($searchbar.val().toLowerCase()), 300),
         );
 
         $networkedList.on("click", ".add-button", (event) => {
@@ -196,8 +196,8 @@
         const { containers } = dockerData;
         const existingTargets = new Set(
           hostData.flatMap(({ ActiveOrigins }) =>
-            ActiveOrigins.map(({ OriginIpOrDomain }) => OriginIpOrDomain)
-          )
+            ActiveOrigins.map(({ OriginIpOrDomain }) => OriginIpOrDomain),
+          ),
         );
 
         // identify the Zoraxy container to determine shared networks
@@ -205,12 +205,12 @@
           (container) =>
             container.Labels &&
             container.Labels["com.imuslab.zoraxy.container-identifier"] ===
-              "Zoraxy"
+              "Zoraxy",
         );
 
         const zoraxyNetworkIDs = zoraxyContainer
           ? Object.values(zoraxyContainer.NetworkSettings.Networks).map(
-              (network) => network.NetworkID
+              (network) => network.NetworkID,
             )
           : [];
 
@@ -251,12 +251,12 @@
 
           // networks that are shared with Zoraxy
           const sharedNetworks = Object.values(
-            container.NetworkSettings.Networks
+            container.NetworkSettings.Networks,
           ).filter((network) => zoraxyNetworkIDs.includes(network.NetworkID));
 
           if (!sharedNetworks.length) {
             const ips = Object.values(container.NetworkSettings.Networks).map(
-              (network) => network.IPAddress
+              (network) => network.IPAddress,
             );
 
             const ports = portsArr.map((portObject) => {
@@ -422,7 +422,7 @@
       // show error message
       function showError(error) {
         $networkedList.html(
-          `<div class="ui basic segment"><i class="ui red times icon"></i> ${error}</div>`
+          `<div class="ui basic segment"><i class="ui red times icon"></i> ${error}</div>`,
         );
         parent.msgbox(`Error loading data: ${error}`, false);
       }

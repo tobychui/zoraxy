@@ -16,7 +16,7 @@ import (
 )
 
 type Database struct {
-	Db          interface{} //This will be nil on openwrt, leveldb.DB on x64 platforms or bolt.DB on other platforms
+	Db          interface{} // This will be nil on openwrt, leveldb.DB on x64 platforms or bolt.DB on other platforms
 	BackendType dbinc.BackendType
 	Backend     dbinc.Backend
 }
@@ -30,17 +30,17 @@ func NewDatabase(dbfile string, backendType dbinc.BackendType) (*Database, error
 
 // Get the recommended backend type for the current system
 func GetRecommendedBackendType() dbinc.BackendType {
-	//Check if the system is running on RISCV hardware
+	// Check if the system is running on RISCV hardware
 	if runtime.GOARCH == "riscv64" {
-		//RISCV hardware, currently only support FS emulated database
+		// RISCV hardware, currently only support FS emulated database
 		return dbinc.BackendFSOnly
 	} else if runtime.GOOS == "windows" || (runtime.GOOS == "linux" && runtime.GOARCH == "amd64") {
-		//Powerful hardware
+		// Powerful hardware
 		return dbinc.BackendBoltDB
 		//return dbinc.BackendLevelDB
 	}
 
-	//Default to BoltDB, the safest option
+	// Default to BoltDB, the safest option
 	return dbinc.BackendBoltDB
 }
 

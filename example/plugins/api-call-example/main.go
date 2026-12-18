@@ -37,7 +37,6 @@ func main() {
 			},
 		},
 	})
-
 	if err != nil {
 		fmt.Printf("Error serving introspect: %v\n", err)
 		return

@@ -26,14 +26,14 @@ import (
 /* Bandwidth (Today) tracker */
 
 const (
-	//Traffic accumulation sample interval
+	// Traffic accumulation sample interval
 	DASHBOARD_BANDWIDTH_SAMPLE_INTERVAL = 5 * time.Second
-	//Auto save interval
+	// Auto save interval
 	DASHBOARD_BANDWIDTH_SAVE_INTERVAL = 60 * time.Second
-	//Database table and key used to persist the running totals
+	// Database table and key used to persist the running totals
 	DASHBOARD_DB_TABLE      = "dashboard"
 	DASHBOARD_BANDWIDTH_KEY = "bandwidth_today"
-	//Local calendar day layout used to detect the midnight rollover
+	// Local calendar day layout used to detect the midnight rollover
 	DASHBOARD_DAY_LAYOUT = "2006-01-02"
 )
 
@@ -45,7 +45,7 @@ type nicCounter struct {
 
 // dashboardBandwidthRecord is the on-disk form of the running totals
 type dashboardBandwidthRecord struct {
-	Date string //Local calendar day the totals below belong to
+	Date string // Local calendar day the totals below belong to
 	Rx   int64
 	Tx   int64
 }
@@ -68,11 +68,11 @@ day changes.
 */
 type dashboardBandwidthTracker struct {
 	mu       sync.Mutex
-	day      string                //Local calendar day that rxToday / txToday belong to
-	rxToday  int64                 //Bytes received since local midnight
-	txToday  int64                 //Bytes sent since local midnight
-	lastSeen map[string]nicCounter //Last raw cumulative counter of each interface
-	dirty    bool                  //True if the totals changed since the last save
+	day      string                // Local calendar day that rxToday / txToday belong to
+	rxToday  int64                 // Bytes received since local midnight
+	txToday  int64                 // Bytes sent since local midnight
+	lastSeen map[string]nicCounter // Last raw cumulative counter of each interface
+	dirty    bool                  // True if the totals changed since the last save
 	stopChan chan bool
 }
 
@@ -91,8 +91,8 @@ func initDashboardBandwidthTracker() {
 	dashboardBandwidth.day = today
 	dashboardBandwidth.lastSeen = map[string]nicCounter{}
 
-	//Restore the running total if the stored record belongs to today. A record
-	//from an earlier day is ignored so the new day starts from zero.
+	// Restore the running total if the stored record belongs to today. A record
+	// from an earlier day is ignored so the new day starts from zero.
 	record := dashboardBandwidthRecord{}
 	if err := sysdb.Read(DASHBOARD_DB_TABLE, DASHBOARD_BANDWIDTH_KEY, &record); err == nil && record.Date == today {
 		dashboardBandwidth.rxToday = record.Rx
@@ -100,8 +100,8 @@ func initDashboardBandwidthTracker() {
 	}
 	dashboardBandwidth.mu.Unlock()
 
-	//Prime the per-interface snapshot. Every interface is unknown at this
-	//point so this first sample only records the baselines and adds nothing.
+	// Prime the per-interface snapshot. Every interface is unknown at this
+	// point so this first sample only records the baselines and adds nothing.
 	dashboardBandwidth.sample()
 
 	dashboardBandwidth.start()
@@ -147,8 +147,8 @@ func (t *dashboardBandwidthTracker) Close() {
 func (t *dashboardBandwidthTracker) sample() {
 	counters, err := gonet.IOCounters(true)
 	if err != nil {
-		//Skip this window. The counters are cumulative, so the next successful
-		//sample still accounts for the traffic that happened in between.
+		// Skip this window. The counters are cumulative, so the next successful
+		// sample still accounts for the traffic that happened in between.
 		return
 	}
 	t.accumulate(counters, time.Now())
@@ -171,14 +171,14 @@ func (t *dashboardBandwidthTracker) accumulate(counters []gonet.IOCountersStat, 
 
 		previous, seenBefore := t.lastSeen[counter.Name]
 		if !seenBefore {
-			//Newly appeared interface. Only record the baseline, as counting
-			//its whole history would show up as a one-off spike.
+			// Newly appeared interface. Only record the baseline, as counting
+			// its whole history would show up as a one-off spike.
 			continue
 		}
 
-		//Only count forward movement. A counter going backwards means that
-		//interface's counter was reset, so that window is skipped instead of
-		//being subtracted from the daily total.
+		// Only count forward movement. A counter going backwards means that
+		// interface's counter was reset, so that window is skipped instead of
+		// being subtracted from the daily total.
 		if reading.rx > previous.rx {
 			deltaRx += int64(reading.rx - previous.rx)
 		}
@@ -187,8 +187,8 @@ func (t *dashboardBandwidthTracker) accumulate(counters []gonet.IOCountersStat, 
 		}
 	}
 
-	//Interfaces that disappeared are simply absent from current, so they
-	//contribute nothing instead of underflowing the total.
+	// Interfaces that disappeared are simply absent from current, so they
+	// contribute nothing instead of underflowing the total.
 	t.lastSeen = current
 
 	if deltaRx > 0 || deltaTx > 0 {
@@ -232,7 +232,7 @@ func (t *dashboardBandwidthTracker) save() {
 	t.mu.Unlock()
 
 	if err := sysdb.Write(DASHBOARD_DB_TABLE, DASHBOARD_BANDWIDTH_KEY, record); err != nil {
-		//Keep the dirty flag so the next tick retries the write
+		// Keep the dirty flag so the next tick retries the write
 		t.mu.Lock()
 		t.dirty = true
 		t.mu.Unlock()
@@ -245,7 +245,7 @@ func getBandwidthToday() (int64, int64) {
 	dashboardBandwidth.mu.Lock()
 	defer dashboardBandwidth.mu.Unlock()
 
-	//Defensive rollover, in case the sampler has not ticked across midnight yet
+	// Defensive rollover, in case the sampler has not ticked across midnight yet
 	dashboardBandwidth.rolloverIfNeeded(time.Now())
 
 	return dashboardBandwidth.rxToday, dashboardBandwidth.txToday
@@ -302,21 +302,21 @@ func HandleDashboardOverview(w http.ResponseWriter, r *http.Request) {
 		UniqueVisitors int
 	}
 	type Overview struct {
-		SystemUptime        int64 //Seconds since Zoraxy started
+		SystemUptime        int64 // Seconds since Zoraxy started
 		ProxyRunning        bool
 		TotalRequestToday   int64
 		ErrorRequestToday   int64
 		ValidRequestToday   int64
 		UniqueVisitorsToday int
-		BandwidthRxToday    int64 //Bytes received today (host wide)
-		BandwidthTxToday    int64 //Bytes sent today (host wide)
-		ActiveConnections   int   //Established TCP connections on proxy ports, -1 if unavailable
-		ProxyHostCount      int   //Number of configured proxy rules
-		UpstreamCount       int   //Number of active upstream servers over all proxy rules
+		BandwidthRxToday    int64 // Bytes received today (host wide)
+		BandwidthTxToday    int64 // Bytes sent today (host wide)
+		ActiveConnections   int   // Established TCP connections on proxy ports, -1 if unavailable
+		ProxyHostCount      int   // Number of configured proxy rules
+		UpstreamCount       int   // Number of active upstream servers over all proxy rules
 		Yesterday           YesterdaySummary
 	}
 
-	//Count proxy hosts and upstreams
+	// Count proxy hosts and upstreams
 	proxyHostCount := 0
 	upstreamCount := 0
 	if dynamicProxyRouter != nil {
@@ -328,7 +328,7 @@ func HandleDashboardOverview(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	//Load yesterday summary for comparison values
+	// Load yesterday summary for comparison values
 	yesterday := time.Now().AddDate(0, 0, -1)
 	yesterdaySummary := statisticCollector.LoadSummaryOfDay(yesterday.Year(), yesterday.Month(), yesterday.Day())
 
@@ -363,18 +363,18 @@ func HandleDashboardOverview(w http.ResponseWriter, r *http.Request) {
 // for the System Resources card on the status page dashboard
 func HandleSystemResourceUsage(w http.ResponseWriter, r *http.Request) {
 	type SystemResource struct {
-		CPUUsage  float64 //CPU usage in percentage
-		UsedRAM   string  //Used RAM in human readable format
-		TotalRAM  string  //Total RAM in human readable format
-		RAMUsage  float64 //RAM usage in percentage
-		DiskUsed  uint64  //Used disk space in bytes
-		DiskTotal uint64  //Total disk space in bytes
-		DiskUsage float64 //Disk usage in percentage
-		DiskPath  string  //The volume the usage is measured on
+		CPUUsage  float64 // CPU usage in percentage
+		UsedRAM   string  // Used RAM in human readable format
+		TotalRAM  string  // Total RAM in human readable format
+		RAMUsage  float64 // RAM usage in percentage
+		DiskUsed  uint64  // Used disk space in bytes
+		DiskTotal uint64  // Total disk space in bytes
+		DiskUsage float64 // Disk usage in percentage
+		DiskPath  string  // The volume the usage is measured on
 		HostOS    string
 		HostArch  string
 		HostName  string
-		Ready     bool //False before the first background sample is ready
+		Ready     bool // False before the first background sample is ready
 	}
 
 	cpuUsage, usedRAM, totalRAM, ramUsage, ready := usageinfo.GetCachedStats()
@@ -393,7 +393,7 @@ func HandleSystemResourceUsage(w http.ResponseWriter, r *http.Request) {
 		result.HostName = hostname
 	}
 
-	//Disk usage of the volume Zoraxy is running (and storing config) on
+	// Disk usage of the volume Zoraxy is running (and storing config) on
 	if wd, err := os.Getwd(); err == nil {
 		if du, err := disk.Usage(wd); err == nil {
 			result.DiskUsed = du.Used

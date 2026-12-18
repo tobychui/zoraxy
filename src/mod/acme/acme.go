@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-acme/lego/v5/acme"
@@ -41,14 +42,15 @@ var defaultNameservers = []string{
 }
 
 type CertificateInfoJSON struct {
-	AcmeName                     string   `json:"acme_name"`                       // ACME provider name
-	AcmeUrl                      string   `json:"acme_url"`                        // Custom ACME URL (if any)
-	SkipTLS                      bool     `json:"skip_tls"`                        // Skip TLS verification of upstream
-	UseDNS                       bool     `json:"dns"`                             // Use DNS challenge
-	PropTimeout                  int      `json:"prop_time"`                       // Propagation timeout
-	DNSServers                   []string `json:"dnsServers"`                      // DNS servers
-	DisableRecursiveNssCheck     bool     `json:"disable_recursive_nss_check"`     // Disable Recursive NSs Propagation Check
-	DisableAuthoritativeNssCheck bool     `json:"disable_authoritative_nss_check"` // Disable Authoritative NSs Propagation Check
+	AcmeName                     string             `json:"acme_name"`                       // ACME provider name
+	AcmeUrl                      string             `json:"acme_url"`                        // Custom ACME URL (if any)
+	SkipTLS                      bool               `json:"skip_tls"`                        // Skip TLS verification of upstream
+	KeyType                      certcrypto.KeyType `json:"keytype"`                         // Certificate KeyType
+	UseDNS                       bool               `json:"dns"`                             // Use DNS challenge
+	PropTimeout                  int                `json:"prop_time"`                       // Propagation timeout
+	DNSServers                   []string           `json:"dnsServers"`                      // DNS servers
+	DisableRecursiveNssCheck     bool               `json:"disable_recursive_nss_check"`     // Disable Recursive NSs Propagation Check
+	DisableAuthoritativeNssCheck bool               `json:"disable_authoritative_nss_check"` // Disable Authoritative NSs Propagation Check
 }
 
 type EABConfig struct {
@@ -64,6 +66,16 @@ type ACMEHandler struct {
 	TestMode       bool
 	KeyFileMode    os.FileMode
 	PublicFileMode os.FileMode
+
+	// HTTP01Prepare makes the reverse proxy ready for HTTP-01 challenges
+	// (temporarily enabling the port 80 listener and HTTP->HTTPS redirect when
+	// needed) and returns a function that restores the previous settings.
+	// Nil skips preparation.
+	HTTP01Prepare func() (restore func(), err error)
+
+	// obtainMu serializes certificate orders so concurrent renewals cannot
+	// fight over the shared HTTP-01 challenge port or the ACME account state.
+	obtainMu sync.Mutex
 }
 
 // NewACME creates a new ACMEHandler instance.
@@ -102,8 +114,9 @@ func (a *ACMEHandler) writeFileWithMode(filename string, data []byte, mode os.Fi
 }
 
 // ObtainCert obtains a certificate for the specified domains.
-func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email string, caName string, caUrl string, skipTLS bool, useDNS bool, propagationTimeout int, dnsServers string, disableRecursiveNssCheck bool, disableAuthoritativeNssCheck bool) (bool, error) {
-	ctx := context.TODO()
+func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email string, caName string, caUrl string, skipTLS bool, keyType certcrypto.KeyType, useDNS bool, propagationTimeout int, dnsServers string, disableRecursiveNssCheck bool, disableAuthoritativeNssCheck bool) (bool, error) {
+	// Callers must hold obtainMu. HandleRenewCertificate and
+	// CheckAndRenewCertificates take it around one order or a whole batch.
 
 	a.Logf("Obtaining certificate for: "+strings.Join(domains, ", "), nil)
 
@@ -147,7 +160,7 @@ func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email
 		a.Logf("Reusing existing ACME account for "+caUrl, nil)
 	} else {
 		// generate private key
-		privateKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		privateKey, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 		if err != nil {
 			a.Logf("Private key generation failed", err)
 			return false, err
@@ -190,6 +203,9 @@ func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email
 	// Load certificate info from JSON file
 	certInfo, err := LoadCertInfoJSON(fmt.Sprintf("./conf/certs/%s.json", certificateName))
 	if err == nil {
+		if certInfo.KeyType != "" {
+			keyType = certInfo.KeyType
+		}
 		useDNS = certInfo.UseDNS
 		if dnsServers == "" && certInfo.DNSServers != nil && len(certInfo.DNSServers) > 0 {
 			dnsServers = strings.Join(certInfo.DNSServers, ",")
@@ -205,12 +221,28 @@ func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email
 		}
 	}
 
+	if keyType == "" {
+		keyType = certcrypto.EC384
+	}
+	if !certcrypto.IsSupported(keyType) {
+		return false, errors.New("Invalid certificate key type: " + keyType.String())
+	}
+
 	// Ensure at least one NSs propagation check is enabled
 	// When disabling authoritative NSs check, recursive NSs check must stay enabled
 	if disableAuthoritativeNssCheck && disableRecursiveNssCheck {
 		a.Logf("DisableAuthoritativeNssCheck requires recursive NSs check to be enabled; forcing DisableRecursiveNssCheck = false", nil)
 		disableRecursiveNssCheck = false
 	}
+
+	// Bound the whole order (registration included). Without a deadline a
+	// stalled CA keeps the HTTP-01 listener bound and blocks later renewals.
+	orderTimeout := 10 * time.Minute
+	if useDNS && propagationTimeout > 0 {
+		orderTimeout += time.Duration(propagationTimeout) * time.Second
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), orderTimeout)
+	defer cancel()
 
 	// Clean DNS servers
 	dnsNameservers := strings.Split(dnsServers, ",")
@@ -358,7 +390,7 @@ func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email
 	request := certificate.ObtainRequest{
 		Domains: domains,
 		Bundle:  true,
-		KeyType: certcrypto.RSA2048,
+		KeyType: keyType,
 	}
 
 	certificates, err := client.Certificate.Obtain(ctx, request)
@@ -385,6 +417,7 @@ func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email
 		AcmeName:                     caName,
 		AcmeUrl:                      caUrl,
 		SkipTLS:                      skipTLS,
+		KeyType:                      keyType,
 		UseDNS:                       useDNS,
 		PropTimeout:                  propagationTimeout,
 		DNSServers:                   dnsNameservers,
@@ -491,6 +524,9 @@ func (a *ACMEHandler) HandleGetExpiredDomains(w http.ResponseWriter, r *http.Req
 // It retrieves the domains and filename parameters from the request, calls the ObtainCert method
 // to renew the certificate, and sends a JSON response indicating the result of the renewal process.
 func (a *ACMEHandler) HandleRenewCertificate(w http.ResponseWriter, r *http.Request) {
+	a.obtainMu.Lock()
+	defer a.obtainMu.Unlock()
+
 	domainPara, err := utils.PostPara(r, "domains")
 
 	// Clean each domain
@@ -548,6 +584,16 @@ func (a *ACMEHandler) HandleRenewCertificate(w http.ResponseWriter, r *http.Requ
 	}
 
 	skipTLS, _ := utils.PostBool(r, "skipTLS")
+
+	keyTypeString, _ := utils.PostPara(r, "keyType")
+	if keyTypeString == "" {
+		keyTypeString = "EC384"
+	}
+	keyType, err := certcrypto.ToKeyType(keyTypeString)
+	if err != nil {
+		utils.SendErrorResponse(w, "Invalid KeyType: "+keyTypeString)
+	}
+
 	dns, _ := utils.PostBool(r, "dns")
 
 	// Default propagation timeout is 600 seconds (10 minutes)
@@ -608,7 +654,18 @@ func (a *ACMEHandler) HandleRenewCertificate(w http.ResponseWriter, r *http.Requ
 	disableRecursiveNssCheck, _ := utils.PostBool(r, "disable_recursive_nss_check")
 	disableAuthoritativeNssCheck, _ := utils.PostBool(r, "disable_authoritative_nss_check")
 
-	result, err := a.ObtainCert(cleanedDomains, filename, email, ca, caUrl, skipTLS, dns, propagationTimeout, dnsServersString, disableRecursiveNssCheck, disableAuthoritativeNssCheck)
+	if !dns && a.HTTP01Prepare != nil {
+		restore, err := a.HTTP01Prepare()
+		if err != nil {
+			utils.SendErrorResponse(w, jsonEscape(err.Error()))
+			return
+		}
+		if restore != nil {
+			defer restore()
+		}
+	}
+
+	result, err := a.ObtainCert(cleanedDomains, filename, email, ca, caUrl, skipTLS, keyType, dns, propagationTimeout, dnsServersString, disableRecursiveNssCheck, disableAuthoritativeNssCheck)
 	if err != nil {
 		utils.SendErrorResponse(w, jsonEscape(err.Error()))
 		return

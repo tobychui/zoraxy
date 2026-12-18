@@ -26,19 +26,19 @@ func TestSaveAfterMidnightKeepsPreviousDay(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	//Pretend the current in-memory summary belongs to yesterday
+	// Pretend the current in-memory summary belongs to yesterday
 	yesterday := time.Now().AddDate(0, 0, -1)
 	collector.summaryKey = summaryKeyOf(yesterday)
 	collector.DailySummary.TotalRequest = 183000
 	collector.DailySummary.RequestClientIp.Store("1.2.3.4", 1)
 
-	//Midnight reset: yesterday is persisted and a new summary is started
+	// Midnight reset: yesterday is persisted and a new summary is started
 	collector.SaveSummaryOfDay()
 	if collector.DailySummary.TotalRequest != 0 {
 		t.Fatalf("expected a fresh summary after rollover, got %d requests", collector.DailySummary.TotalRequest)
 	}
 
-	//A few requests arrive after midnight, then the autosave ticker fires
+	// A few requests arrive after midnight, then the autosave ticker fires
 	collector.DailySummary.TotalRequest = 11
 	collector.SaveSummaryOfDay()
 

@@ -27,24 +27,24 @@ import (
 
 // NewPluginManager creates a new plugin manager
 func NewPluginManager(options *ManagerOptions) *Manager {
-	//Create plugin directory if not exists
+	// Create plugin directory if not exists
 	if options.PluginDir == "" {
 		options.PluginDir = "./plugins"
 	}
 	if !utils.FileExists(options.PluginDir) {
-		os.MkdirAll(options.PluginDir, 0755)
+		os.MkdirAll(options.PluginDir, 0o755)
 	}
 
-	//Create the plugin config file if not exists
+	// Create the plugin config file if not exists
 	if !utils.FileExists(options.PluginGroupsConfig) {
 		js, _ := json.Marshal(map[string][]string{})
-		err := os.WriteFile(options.PluginGroupsConfig, js, 0644)
+		err := os.WriteFile(options.PluginGroupsConfig, js, 0o644)
 		if err != nil {
 			options.Logger.PrintAndLog("plugin-manager", "Failed to create plugin group config file", err)
 		}
 	}
 
-	//Create database table
+	// Create database table
 	options.Database.NewTable("plugins")
 
 	thisManager := &Manager{
@@ -58,7 +58,7 @@ func NewPluginManager(options *ManagerOptions) *Manager {
 		loadedPluginsMutex: sync.RWMutex{},
 	}
 
-	//Check if hot reload is enabled
+	// Check if hot reload is enabled
 	if options.EnableHotReload {
 		err := thisManager.StartHotReloadTicker()
 		if err != nil {
@@ -71,21 +71,21 @@ func NewPluginManager(options *ManagerOptions) *Manager {
 
 // Reload all plugins from disk
 func (m *Manager) ReloadPluginFromDisk() {
-	//Check each of the current plugins if the directory exists
-	//If not, remove the plugin from the loaded plugins list
+	// Check each of the current plugins if the directory exists
+	// If not, remove the plugin from the loaded plugins list
 	m.loadedPluginsMutex.Lock()
 	for pluginID, plugin := range m.LoadedPlugins {
 		if !utils.FileExists(plugin.RootDir) {
 			m.Log("Plugin directory not found, removing plugin from runtime: "+pluginID, nil)
 			delete(m.LoadedPlugins, pluginID)
-			//Remove the plugin enable state from the database
+			// Remove the plugin enable state from the database
 			m.Options.Database.Delete("plugins", pluginID)
 		}
 	}
 
 	m.loadedPluginsMutex.Unlock()
 
-	//Scan the plugin directory for new plugins
+	// Scan the plugin directory for new plugins
 	foldersInPluginDir, err := os.ReadDir(m.Options.PluginDir)
 	if err != nil {
 		m.Log("Failed to read plugin directory", err)
@@ -101,12 +101,12 @@ func (m *Manager) ReloadPluginFromDisk() {
 				continue
 			}
 
-			//Check if the plugin id is already loaded into the runtime
+			// Check if the plugin id is already loaded into the runtime
 			m.loadedPluginsMutex.RLock()
 			_, ok := m.LoadedPlugins[thisPlugin.Spec.ID]
 			m.loadedPluginsMutex.RUnlock()
 			if ok {
-				//Plugin already loaded, skip it
+				// Plugin already loaded, skip it
 				continue
 			}
 
@@ -116,14 +116,14 @@ func (m *Manager) ReloadPluginFromDisk() {
 			m.LoadedPlugins[thisPlugin.Spec.ID] = thisPlugin
 			m.loadedPluginsMutex.Unlock()
 			versionNumber := strconv.Itoa(thisPlugin.Spec.VersionMajor) + "." + strconv.Itoa(thisPlugin.Spec.VersionMinor) + "." + strconv.Itoa(thisPlugin.Spec.VersionPatch)
-			//Check if the plugin is enabled
+			// Check if the plugin is enabled
 			m.Log("Found plugin: "+thisPlugin.Spec.Name+" (v"+versionNumber+")", nil)
 
 			// The default state of the plugin is disabled, so no need to start it
 		}
 	}
 
-	//Generate a hash list for plugins
+	// Generate a hash list for plugins
 	m.InitPluginHashList()
 }
 
@@ -151,7 +151,7 @@ func (m *Manager) LoadPluginsFromDisk() error {
 			m.Log("Loaded plugin: "+thisPlugin.Spec.Name, nil)
 
 			// If the plugin was enabled, start it now
-			//fmt.Println("Plugin enabled state", m.GetPluginPreviousEnableState(thisPlugin.Spec.ID))
+			// fmt.Println("Plugin enabled state", m.GetPluginPreviousEnableState(thisPlugin.Spec.ID))
 			if m.GetPluginPreviousEnableState(thisPlugin.Spec.ID) {
 				err = m.StartPlugin(thisPlugin.Spec.ID)
 				if err != nil {
@@ -162,17 +162,17 @@ func (m *Manager) LoadPluginsFromDisk() error {
 	}
 
 	if m.Options.PluginGroupsConfig != "" {
-		//Load the plugin groups from the config file
+		// Load the plugin groups from the config file
 		err = m.LoadPluginGroupsFromConfig()
 		if err != nil {
 			m.Log("Failed to load plugin groups", err)
 		}
 	}
 
-	//Generate the static forwarder radix tree
+	// Generate the static forwarder radix tree
 	m.UpdateTagsToPluginMaps()
 
-	//Generate a hash list for plugins
+	// Generate a hash list for plugins
 	m.InitPluginHashList()
 	return nil
 }
@@ -195,7 +195,7 @@ func (m *Manager) EnablePlugin(pluginID string) error {
 	if err != nil {
 		return err
 	}
-	//Generate the static forwarder radix tree
+	// Generate the static forwarder radix tree
 	m.UpdateTagsToPluginMaps()
 	return nil
 }
@@ -207,7 +207,7 @@ func (m *Manager) DisablePlugin(pluginID string) error {
 	if err != nil {
 		return err
 	}
-	//Generate the static forwarder radix tree
+	// Generate the static forwarder radix tree
 	m.UpdateTagsToPluginMaps()
 	return nil
 }
@@ -217,7 +217,7 @@ func (m *Manager) GetPluginPreviousEnableState(pluginID string) bool {
 	enableState := true
 	err := m.Options.Database.Read("plugins", pluginID, &enableState)
 	if err != nil {
-		//Default to true
+		// Default to true
 		return true
 	}
 	return enableState
@@ -259,14 +259,13 @@ func (m *Manager) Close() {
 		m.Options.Logger.PrintAndLog("plugin-manager", "Stopping plugin: "+thisPlugin.Spec.Name, nil)
 		m.StopPlugin(thisPlugin.Spec.ID)
 	}
-
 }
 
 /* Plugin Functions */
 func (m *Plugin) StartAllStaticPathRouters() {
 	// Create a dpcore object for each of the static capture paths of the plugin
 	for _, captureRule := range m.Spec.StaticCapturePaths {
-		//Make sure the captureRule consists / prefix and no trailing /
+		// Make sure the captureRule consists / prefix and no trailing /
 		if captureRule.CapturePath == "" {
 			continue
 		}
@@ -307,7 +306,7 @@ func (p *Plugin) HandleStaticRoute(w http.ResponseWriter, r *http.Request, longe
 
 	originalRequestURI := r.RequestURI
 
-	//Rewrite the request path to the plugin UI path
+	// Rewrite the request path to the plugin UI path
 	rewrittenURL := r.RequestURI
 	rewrittenURL = strings.TrimPrefix(rewrittenURL, longestPrefix)
 	rewrittenURL = strings.ReplaceAll(rewrittenURL, "//", "/")
@@ -328,7 +327,6 @@ func (p *Plugin) HandleStaticRoute(w http.ResponseWriter, r *http.Request, longe
 			{"X-Zoraxy-URI", originalRequestURI},
 		},
 	})
-
 }
 
 // IsRunning checks if the plugin is currently running

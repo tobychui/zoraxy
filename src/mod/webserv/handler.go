@@ -17,17 +17,17 @@ import (
 */
 
 type StaticWebServerStatus struct {
-	ListeningPort                int
-	EnableDirectoryListing       bool
-	WebRoot                      string
-	Running                      bool
-	EnableWebDirManager          bool
-	DisableListenToAllInterface  bool
-	EnableWebDAV                 bool
-	WebDAVPort                   int
-	WebDAVRunning                bool
-	UseCustomCredentials         bool
-	CustomCredentialsUsername    string
+	ListeningPort               int
+	EnableDirectoryListing      bool
+	WebRoot                     string
+	Running                     bool
+	EnableWebDirManager         bool
+	DisableListenToAllInterface bool
+	EnableWebDAV                bool
+	WebDAVPort                  int
+	WebDAVRunning               bool
+	UseCustomCredentials        bool
+	CustomCredentialsUsername   string
 }
 
 // Handle getting current static web server status
@@ -251,4 +251,3 @@ func (ws *WebServer) HandleSetCustomCredentials(w http.ResponseWriter, r *http.R
 
 	utils.SendOK(w)
 }
-

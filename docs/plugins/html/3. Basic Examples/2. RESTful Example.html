@@ -1,25 +1,40 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en" class="is-white">
   <head>
-    <meta charset="UTF-8">
-    <link rel="icon" type="image/png" href="/favicon.png">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>
-      RESTful Example | Zoraxy Documentation
-    </title>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RESTful Example | Zoraxy Documentation</title>
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/showdown/2.1.0/showdown.min.js" integrity="sha512-LhccdVNGe2QMEfI3x4DVV3ckMRe36TfydKss6mJpdHjNFiV07dFpS2xzeZedptKZrwxfICJpez09iNioiSZ3hA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script
+      src="https://cdnjs.cloudflare.com/ajax/libs/showdown/2.1.0/showdown.min.js"
+      integrity="sha512-LhccdVNGe2QMEfI3x4DVV3ckMRe36TfydKss6mJpdHjNFiV07dFpS2xzeZedptKZrwxfICJpez09iNioiSZ3hA=="
+      crossorigin="anonymous"
+      referrerpolicy="no-referrer"
+    ></script>
     <!-- css -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tocas-ui/5.0.2/tocas.min.css">
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/tocas-ui/5.0.2/tocas.min.css"
+    />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/tocas-ui/5.0.2/tocas.min.js"></script>
     <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, shrink-to-fit=no"
+    />
     <!-- Code highlight -->
     <!-- <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/default.min.css"> -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/vs2015.css">
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/vs2015.css"
+    />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
     <!-- additional languages -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/languages/go.min.js"></script>
@@ -28,28 +43,28 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/languages/css.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/languages/xml.min.js"></script>
     <style>
-      #msgbox{
-      position: fixed;
-      bottom: 1em;
-      right: 1em;
-      z-index: 9999;
+      #msgbox {
+        position: fixed;
+        bottom: 1em;
+        right: 1em;
+        z-index: 9999;
       }
 
       @keyframes fadeIn {
-      from {
-      opacity: 0;
-      }
-      to {
-      opacity: 1;
-      }
+        from {
+          opacity: 0;
+        }
+        to {
+          opacity: 1;
+        }
       }
 
       dialog[open] {
-      animation: fadeIn 0.3s ease-in-out;
+        animation: fadeIn 0.3s ease-in-out;
       }
 
-      code{
-      border-radius: 0.5rem;
+      code {
+        border-radius: 0.5rem;
       }
     </style>
     <script src="/plugins/html/assets/theme.js"></script>
@@ -57,19 +72,28 @@
   <body>
     <div class="ts-content">
       <div class="ts-container">
-        <div style="float: right;">
+        <div style="float: right">
           <button class="ts-button is-icon" id="darkModeToggle">
             <span class="ts-icon is-moon-icon"></span>
           </button>
         </div>
         <div class="ts-tab is-pilled">
-          <a href="" class="item" style="user-select: none;">
-            <img id="sysicon" class="ts-image" style="height: 30px" white_src="/plugins/html/assets/logo.png" dark_src="/plugins/html/assets/logo_white.png" src="/plugins/html/assets/logo.png"></img>
+          <a href="" class="item" style="user-select: none">
+            <img
+              id="sysicon"
+              class="ts-image"
+              style="height: 30px"
+              white_src="/plugins/html/assets/logo.png"
+              dark_src="/plugins/html/assets/logo_white.png"
+              src="/plugins/html/assets/logo.png"
+            />
           </a>
-          <a href="#!" class="is-active item">
-            Documents
-          </a>
-          <a href="https://github.com/tobychui/zoraxy/tree/main/example/plugins" target="_blank" class="item">
+          <a href="#!" class="is-active item"> Documents </a>
+          <a
+            href="https://github.com/tobychui/zoraxy/tree/main/example/plugins"
+            target="_blank"
+            class="item"
+          >
             Examples
             <span class="ts-icon is-arrow-up-right-from-square-icon"></span>
           </a>
@@ -88,19 +112,34 @@
                   <span class="ts-icon is-caret-down-icon"></span>
                 </a>
                 <div class="ts-menu is-dense is-small is-horizontally-padded">
-                  <a class="item" href="/plugins/html/1. Introduction/1. What is Zoraxy Plugin.html">
+                  <a
+                    class="item"
+                    href="/plugins/html/1. Introduction/1. What is Zoraxy Plugin.html"
+                  >
                     What is Zoraxy Plugin
                   </a>
-                  <a class="item" href="/plugins/html/1. Introduction/2. Getting Started.html">
+                  <a
+                    class="item"
+                    href="/plugins/html/1. Introduction/2. Getting Started.html"
+                  >
                     Getting Started
                   </a>
-                  <a class="item" href="/plugins/html/1. Introduction/3. Installing Plugin.html">
+                  <a
+                    class="item"
+                    href="/plugins/html/1. Introduction/3. Installing Plugin.html"
+                  >
                     Installing Plugin
                   </a>
-                  <a class="item" href="/plugins/html/1. Introduction/4. Enable Plugins.html">
+                  <a
+                    class="item"
+                    href="/plugins/html/1. Introduction/4. Enable Plugins.html"
+                  >
                     Enable Plugins
                   </a>
-                  <a class="item" href="/plugins/html/1. Introduction/5. Viewing Plugin Info.html">
+                  <a
+                    class="item"
+                    href="/plugins/html/1. Introduction/5. Viewing Plugin Info.html"
+                  >
                     Viewing Plugin Info
                   </a>
                 </div>
@@ -109,22 +148,40 @@
                   <span class="ts-icon is-caret-down-icon"></span>
                 </a>
                 <div class="ts-menu is-dense is-small is-horizontally-padded">
-                  <a class="item" href="/plugins/html/2. Architecture/1. Plugin Architecture.html">
+                  <a
+                    class="item"
+                    href="/plugins/html/2. Architecture/1. Plugin Architecture.html"
+                  >
                     Plugin Architecture
                   </a>
-                  <a class="item" href="/plugins/html/2. Architecture/2. Introspect.html">
+                  <a
+                    class="item"
+                    href="/plugins/html/2. Architecture/2. Introspect.html"
+                  >
                     Introspect
                   </a>
-                  <a class="item" href="/plugins/html/2. Architecture/3. Configure.html">
+                  <a
+                    class="item"
+                    href="/plugins/html/2. Architecture/3. Configure.html"
+                  >
                     Configure
                   </a>
-                  <a class="item" href="/plugins/html/2. Architecture/4. Capture Modes.html">
+                  <a
+                    class="item"
+                    href="/plugins/html/2. Architecture/4. Capture Modes.html"
+                  >
                     Capture Modes
                   </a>
-                  <a class="item" href="/plugins/html/2. Architecture/5. Plugin UI.html">
+                  <a
+                    class="item"
+                    href="/plugins/html/2. Architecture/5. Plugin UI.html"
+                  >
                     Plugin UI
                   </a>
-                  <a class="item" href="/plugins/html/2. Architecture/6. Compile a Plugin.html">
+                  <a
+                    class="item"
+                    href="/plugins/html/2. Architecture/6. Compile a Plugin.html"
+                  >
                     Compile a Plugin
                   </a>
                 </div>
@@ -133,22 +190,32 @@
                   <span class="ts-icon is-caret-down-icon"></span>
                 </a>
                 <div class="ts-menu is-dense is-small is-horizontally-padded">
-                  <a class="item" href="/plugins/html/3. Basic Examples/1. Hello World.html">
+                  <a
+                    class="item"
+                    href="/plugins/html/3. Basic Examples/1. Hello World.html"
+                  >
                     Hello World
                   </a>
-                  <a class="item is-active" href="/plugins/html/3. Basic Examples/2. RESTful Example.html">
+                  <a
+                    class="item is-active"
+                    href="/plugins/html/3. Basic Examples/2. RESTful Example.html"
+                  >
                     RESTful Example
                   </a>
-                  <a class="item" href="/plugins/html/3. Basic Examples/3. Static Capture Example.html">
+                  <a
+                    class="item"
+                    href="/plugins/html/3. Basic Examples/3. Static Capture Example.html"
+                  >
                     Static Capture Example
                   </a>
-                  <a class="item" href="/plugins/html/3. Basic Examples/4. Dynamic Capture Example.html">
+                  <a
+                    class="item"
+                    href="/plugins/html/3. Basic Examples/4. Dynamic Capture Example.html"
+                  >
                     Dynamic Capture Example
                   </a>
                 </div>
-                <a class="item" href="/plugins/html/index.html">
-                  index
-                </a>
+                <a class="item" href="/plugins/html/index.html"> index </a>
                 <a class="item" href="/plugins/html/zoraxy_plugin API.html">
                   zoraxy_plugin API
                 </a>
@@ -161,54 +228,43 @@
                 <h1 id="restful-api-call-in-web-ui">
                   RESTful API Call in Web UI
                 </h1>
-                <p>
-                  <p class="ts-text">
-                    Last Update: 29/05/2025
-                  </p>
-                </p>
+                <p class="ts-text">Last Update: 29/05/2025</p>
                 <div class="ts-divider has-top-spaced-large"></div>
-                <p>
-                  <p class="ts-text">
-                    When developing a UI for your plugin, sometime you might need to make RESTFUL API calls to your plugin backend for setting up something or getting latest information from your plugin. In this example, I will show you how to create a plugin with RESTful api call capabilities with the embedded web server and the custom
-                    <span class="ts-text is-code">
-                      cjax
-                    </span>
-                    function.
-                  </p>
+                <p class="ts-text">
+                  When developing a UI for your plugin, sometime you might need
+                  to make RESTFUL API calls to your plugin backend for setting
+                  up something or getting latest information from your plugin.
+                  In this example, I will show you how to create a plugin with
+                  RESTful api call capabilities with the embedded web server and
+                  the custom
+                  <span class="ts-text is-code"> cjax </span>
+                  function.
                 </p>
-                <p>
-                  <p class="ts-text">
-                    <span class="ts-text is-heavy">
-                      Notes: This example assumes you have basic understanding on how to use jQuery
-                      <span class="ts-text is-code">
-                        ajax
-                      </span>
-                      request.
-                    </span>
-                  </p>
+                <p class="ts-text">
+                  <span class="ts-text is-heavy">
+                    Notes: This example assumes you have basic understanding on
+                    how to use jQuery
+                    <span class="ts-text is-code"> ajax </span>
+                    request.
+                  </span>
                 </p>
-                <p>
-                  <p class="ts-text">
-                    Lets get started!
-                  </p>
-                </p>
+                <p class="ts-text">Lets get started!</p>
                 <div class="ts-divider has-top-spaced-large"></div>
                 <h2 id="1-create-the-plugin-folder-structures">
                   1. Create the plugin folder structures
                 </h2>
-                <p>
-                  <p class="ts-text">
-                    This step is identical to the Hello World example, where you create a plugin folder with the required go project structure in the folder. Please refer to the Hello World example section 1 to 5 for details.
-                  </p>
+                <p class="ts-text">
+                  This step is identical to the Hello World example, where you
+                  create a plugin folder with the required go project structure
+                  in the folder. Please refer to the Hello World example section
+                  1 to 5 for details.
                 </p>
                 <div class="ts-divider has-top-spaced-large"></div>
-                <h2 id="2-create-introspect">
-                  2. Create Introspect
-                </h2>
-                <p>
-                  <p class="ts-text">
-                    This is quite similar to the Hello World example as well, but we are changing some of the IDs to match what we want to do in this plugin.
-                  </p>
+                <h2 id="2-create-introspect">2. Create Introspect</h2>
+                <p class="ts-text">
+                  This is quite similar to the Hello World example as well, but
+                  we are changing some of the IDs to match what we want to do in
+                  this plugin.
                 </p>
                 <pre><code class="language-go">runtimeCfg, err := plugin.ServeAndRecvSpec(&amp;plugin.IntroSpect{
 		ID:            &quot;com.example.restful-example&quot;,
@@ -235,14 +291,13 @@
                 <h2 id="3-create-an-embedded-web-server-with-handlers">
                   3. Create an embedded web server with handlers
                 </h2>
-                <p>
-                  <p class="ts-text">
-                    In this step, we create a basic embedded web file handler similar to the Hello World example, however, we will need to add a
-                    <span class="ts-text is-code">
-                      http.HandleFunc
-                    </span>
-                    to the plugin so our front-end can request and communicate with the backend.
-                  </p>
+                <p class="ts-text">
+                  In this step, we create a basic embedded web file handler
+                  similar to the Hello World example, however, we will need to
+                  add a
+                  <span class="ts-text is-code"> http.HandleFunc </span>
+                  to the plugin so our front-end can request and communicate
+                  with the backend.
                 </p>
                 <pre><code class="language-go">embedWebRouter := plugin.NewPluginEmbedUIRouter(PLUGIN_ID, &amp;content, WEB_ROOT, UI_PATH)
 embedWebRouter.RegisterTerminateHandler(func() {
@@ -256,71 +311,62 @@ embedWebRouter.HandleFunc(&quot;/api/echo&quot;, func(w http.ResponseWriter, r *
     //Some handler code here
 }, nil)
 </code></pre>
-                <p>
-                  <p class="ts-text">
-                    The
-                    <span class="ts-text is-code">
-                      embedWebRouter.HandleFunc
-                    </span>
-                    last parameter is the
-                    <span class="ts-text is-code">
-                      http.Mux
-                    </span>
-                    , where if you have multiple web server listening interface, you can fill in different Mux based on your implementation. On of the examples is that, when you are developing a static web server plugin, where you need a dedicated HTTP listening endpoint that is not the one Zoraxy assigned to your plugin, you need to create two http.Mux and assign one of them for Zoraxy plugin UI purpose.
-                  </p>
+                <p class="ts-text">
+                  The
+                  <span class="ts-text is-code">
+                    embedWebRouter.HandleFunc
+                  </span>
+                  last parameter is the
+                  <span class="ts-text is-code"> http.Mux </span>
+                  , where if you have multiple web server listening interface,
+                  you can fill in different Mux based on your implementation. On
+                  of the examples is that, when you are developing a static web
+                  server plugin, where you need a dedicated HTTP listening
+                  endpoint that is not the one Zoraxy assigned to your plugin,
+                  you need to create two http.Mux and assign one of them for
+                  Zoraxy plugin UI purpose.
                 </p>
                 <div class="ts-divider has-top-spaced-large"></div>
-                <h2 id="4-modify-the-front-end-html-file-to-make-request-to-backend">
+                <h2
+                  id="4-modify-the-front-end-html-file-to-make-request-to-backend"
+                >
                   4. Modify the front-end HTML file to make request to backend
                 </h2>
-                <p>
-                  <p class="ts-text">
-                    To make a RESTFUL API to your plugin,
-                    <span class="ts-text is-heavy">
-                      you must use relative path in your request URL
-                    </span>
-                    .
-                  </p>
-                </p>
-                <p>
-                  <p class="ts-text">
-                    Absolute path that start with
-                    <span class="ts-text is-code">
-                      /
-                    </span>
-                    is only use for accessing Zoraxy resouces. For example, when you access
-                    <span class="ts-text is-code">
-                      /img/logo.svg
-                    </span>
-                    , Zoraxy webmin HTTP router will return the logo of Zoraxy for you instead of
-                    <span class="ts-text is-code">
-                      /plugins/your_plugin_name/{your_web_root}/img/logo.svg
-                    </span>
-                    .
-                  </p>
-                </p>
-                <h3 id="making-get-request">
-                  Making GET request
-                </h3>
-                <p>
-                  Making GET request is similar to what you would do in ordinary web development, but only limited to relative paths like
-                  <span class="ts-text is-code">
-                    ./api/foo/bar
+                <p class="ts-text">
+                  To make a RESTFUL API to your plugin,
+                  <span class="ts-text is-heavy">
+                    you must use relative path in your request URL
                   </span>
-                  instead. Here is an example on a front-end and back-end implementation of a simple &ldquo;echo&rdquo; API.
+                  .
                 </p>
+                <p class="ts-text">
+                  Absolute path that start with
+                  <span class="ts-text is-code"> / </span>
+                  is only use for accessing Zoraxy resouces. For example, when
+                  you access
+                  <span class="ts-text is-code"> /img/logo.svg </span>
+                  , Zoraxy webmin HTTP router will return the logo of Zoraxy for
+                  you instead of
+                  <span class="ts-text is-code">
+                    /plugins/your_plugin_name/{your_web_root}/img/logo.svg
+                  </span>
+                  .
+                </p>
+                <h3 id="making-get-request">Making GET request</h3>
                 <p>
-                  <p class="ts-text">
-                    The API logic is simple: when you make a GET request to the API with
-                    <span class="ts-text is-code">
-                      ?name=foobar
-                    </span>
-                    , it returns
-                    <span class="ts-text is-code">
-                      Hello foobar
-                    </span>
-                    . Here is the backend implementation in your plugin code.
-                  </p>
+                  Making GET request is similar to what you would do in ordinary
+                  web development, but only limited to relative paths like
+                  <span class="ts-text is-code"> ./api/foo/bar </span>
+                  instead. Here is an example on a front-end and back-end
+                  implementation of a simple &ldquo;echo&rdquo; API.
+                </p>
+                <p class="ts-text">
+                  The API logic is simple: when you make a GET request to the
+                  API with
+                  <span class="ts-text is-code"> ?name=foobar </span>
+                  , it returns
+                  <span class="ts-text is-code"> Hello foobar </span>
+                  . Here is the backend implementation in your plugin code.
                 </p>
                 <pre><code class="language-go">embedWebRouter.HandleFunc(&quot;/api/echo&quot;, func(w http.ResponseWriter, r *http.Request) {
 		// This is a simple echo API that will return the request body as response
@@ -336,10 +382,8 @@ embedWebRouter.HandleFunc(&quot;/api/echo&quot;, func(w http.ResponseWriter, r *
 		}
 	}, nil)
 </code></pre>
-                <p>
-                  <p class="ts-text">
-                    And here is the front-end code in your HTML file
-                  </p>
+                <p class="ts-text">
+                  And here is the front-end code in your HTML file
                 </p>
                 <pre><code class="language-html">&lt;!-- The example below show how HTTP GET is used with Zoraxy plugin --&gt;
 &lt;h3&gt;Echo Test (HTTP GET)&lt;/h3&gt;
@@ -378,22 +422,25 @@ embedWebRouter.HandleFunc(&quot;/api/echo&quot;, func(w http.ResponseWriter, r *
     });
 &lt;/script&gt;
 </code></pre>
-                <h3 id="making-post-request">
-                  Making POST request
-                </h3>
-                <p>
-                  <p class="ts-text">
-                    Making POST request is also similar to GET request, except when making the request, you will need pass the CSRF-Token with the payload. This is required due to security reasons (See
-                    <a href="https://github.com/tobychui/zoraxy/issues/267" target="_blank">
-                      #267
-                    </a>
-                    for more details).
-                  </p>
+                <h3 id="making-post-request">Making POST request</h3>
+                <p class="ts-text">
+                  Making POST request is also similar to GET request, except
+                  when making the request, you will need pass the CSRF-Token
+                  with the payload. This is required due to security reasons
+                  (See
+                  <a
+                    href="https://github.com/tobychui/zoraxy/issues/267"
+                    target="_blank"
+                  >
+                    #267
+                  </a>
+                  for more details).
                 </p>
-                <p>
-                  <p class="ts-text">
-                    Since the CSRF validation is done by Zoraxy, your plugin backend code can be implemented just like an ordinary handler. Here is an example POST handling function that receive a FORM POST and print it in an HTML response.
-                  </p>
+                <p class="ts-text">
+                  Since the CSRF validation is done by Zoraxy, your plugin
+                  backend code can be implemented just like an ordinary handler.
+                  Here is an example POST handling function that receive a FORM
+                  POST and print it in an HTML response.
                 </p>
                 <pre><code class="language-go">embedWebRouter.HandleFunc(&quot;/api/post&quot;, func(w http.ResponseWriter, r *http.Request) {
     if r.Method != http.MethodPost {
@@ -416,18 +463,13 @@ embedWebRouter.HandleFunc(&quot;/api/echo&quot;, func(w http.ResponseWriter, r *
 }, nil)
 	
 </code></pre>
-                <p>
-                  <p class="ts-text">
-                    For the front-end, you will need to use the
-                    <span class="ts-text is-code">
-                      $.cjax
-                    </span>
-                    function implemented in Zoraxy
-                    <span class="ts-text is-code">
-                      utils.js
-                    </span>
-                    file. You can include this file by adding these two lines to your HTML file.
-                  </p>
+                <p class="ts-text">
+                  For the front-end, you will need to use the
+                  <span class="ts-text is-code"> $.cjax </span>
+                  function implemented in Zoraxy
+                  <span class="ts-text is-code"> utils.js </span>
+                  file. You can include this file by adding these two lines to
+                  your HTML file.
                 </p>
                 <pre><code class="language-html">&lt;script src=&quot;/script/jquery-3.6.0.min.js&quot;&gt;&lt;/script&gt;
 &lt;script src=&quot;/script/utils.js&quot;&gt;&lt;/script&gt;
@@ -458,18 +500,12 @@ embedWebRouter.HandleFunc(&quot;/api/echo&quot;, func(w http.ResponseWriter, r *
     &lt;div class=&quot;ui message&quot; id=&quot;postResponseMessage&quot; style=&quot;display: none;&quot;&gt;&lt;/div&gt;
 &lt;/div&gt;
 </code></pre>
-                <p>
-                  <p class="ts-text">
-                    After that, you can call to the
-                    <span class="ts-text is-code">
-                      $.cjax
-                    </span>
-                    function just like what you would usually do with the
-                    <span class="ts-text is-code">
-                      $ajax
-                    </span>
-                    function.
-                  </p>
+                <p class="ts-text">
+                  After that, you can call to the
+                  <span class="ts-text is-code"> $.cjax </span>
+                  function just like what you would usually do with the
+                  <span class="ts-text is-code"> $ajax </span>
+                  function.
                 </p>
                 <pre><code class="language-javascript">// .cjax (defined in /script/utils.js) is used to make POST request with CSRF token support
 // alternatively you can use $.ajax with CSRF token in headers
@@ -492,10 +528,11 @@ $.cjax({
                 <h3 id="post-request-with-vanilla-js">
                   POST Request with Vanilla JS
                 </h3>
-                <p>
-                  <p class="ts-text">
-                    It is possible to make POST request with Vanilla JS. Note that you will need to populate the csrf-token field yourself to make the request pass through the plugin UI request router in Zoraxy. Here is a basic example on how it could be done.
-                  </p>
+                <p class="ts-text">
+                  It is possible to make POST request with Vanilla JS. Note that
+                  you will need to populate the csrf-token field yourself to
+                  make the request pass through the plugin UI request router in
+                  Zoraxy. Here is a basic example on how it could be done.
                 </p>
                 <pre><code class="language-javascript">fetch('./api/post', {
     method: 'POST',
@@ -507,22 +544,16 @@ $.cjax({
 })
 </code></pre>
                 <div class="ts-divider has-top-spaced-large"></div>
-                <h2 id="5-full-code">
-                  5. Full Code
-                </h2>
-                <p>
-                  <p class="ts-text">
-                    Here is the full code of the RESTFUL example for reference.
-                  </p>
+                <h2 id="5-full-code">5. Full Code</h2>
+                <p class="ts-text">
+                  Here is the full code of the RESTFUL example for reference.
                 </p>
-                <p>
-                  <p class="ts-text">
-                    Front-end (
-                    <span class="ts-text is-code">
-                      plugins/restful-example/www/index.html
-                    </span>
-                    )
-                  </p>
+                <p class="ts-text">
+                  Front-end (
+                  <span class="ts-text is-code">
+                    plugins/restful-example/www/index.html
+                  </span>
+                  )
                 </p>
                 <pre><code class="language-html">&lt;!DOCTYPE html&gt;
 &lt;html lang=&quot;en&quot;&gt;
@@ -651,14 +682,12 @@ $.cjax({
 &lt;/body&gt;
 &lt;/html&gt;
 </code></pre>
-                <p>
-                  <p class="ts-text">
-                    Backend (
-                    <span class="ts-text is-code">
-                      plugins/restful-example/main.go
-                    </span>
-                    )
-                  </p>
+                <p class="ts-text">
+                  Backend (
+                  <span class="ts-text is-code">
+                    plugins/restful-example/main.go
+                  </span>
+                  )
                 </p>
                 <pre><code class="language-go">package main
 
@@ -765,19 +794,19 @@ func main() {
 }
 
 </code></pre>
-                <p>
-                  <p class="ts-text">
-                    What you should expect to see if everything is correctly loaded and working in Zoray
-                  </p>
+                <p class="ts-text">
+                  What you should expect to see if everything is correctly
+                  loaded and working in Zoray
                 </p>
-                <p>
-                  <div class="ts-image is-rounded" style="max-width: 800px">
-                    <img src="img/2. RESTful Example/image-20250530153148506.png" alt="image-20250530153148506" />
-                  </div>
-                </p>
+                <div class="ts-image is-rounded" style="max-width: 800px">
+                  <img
+                    src="img/2. RESTful Example/image-20250530153148506.png"
+                    alt="image-20250530153148506"
+                  />
+                </div>
               </div>
-              <br>
-              <br>
+              <br />
+              <br />
             </div>
           </div>
         </div>
@@ -788,9 +817,7 @@ func main() {
       <div class="ts-content">
         <div class="ts-text">
           Zoraxy © tobychui
-          <span class="thisyear">
-            2025
-          </span>
+          <span class="thisyear"> 2025 </span>
         </div>
       </div>
     </div>

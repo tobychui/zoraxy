@@ -19,8 +19,8 @@ import (
 */
 
 type Options struct {
-	Enabled      bool   //If the pathrule is enabled.
-	ConfigFolder string //The folder to store the path blocking config files
+	Enabled      bool   // If the pathrule is enabled.
+	ConfigFolder string // The folder to store the path blocking config files
 }
 
 type BlockingPath struct {
@@ -41,13 +41,13 @@ type Handler struct {
 
 // Create a new path blocker handler
 func NewPathRuleHandler(options *Options) *Handler {
-	//Create folder if not exists
+	// Create folder if not exists
 	if !utils.FileExists(options.ConfigFolder) {
-		os.Mkdir(options.ConfigFolder, 0775)
+		os.Mkdir(options.ConfigFolder, 0o775)
 	}
 
-	//Load the configs from file
-	//TODO
+	// Load the configs from file
+	// TODO
 
 	return &Handler{
 		Options:       options,
@@ -83,17 +83,17 @@ func (h *Handler) GetPathBlockerFromUUID(UUID string) *BlockingPath {
 }
 
 func (h *Handler) AddBlockingPath(pathBlocker *BlockingPath) error {
-	//Check if the blocker exists
+	// Check if the blocker exists
 	blockerPath := pathBlocker.MatchingPath
 	targetBlocker := h.GetPathBlockerFromMatchingPath(blockerPath)
 	if targetBlocker != nil {
-		//Blocker with the same matching path already exists
+		// Blocker with the same matching path already exists
 		return errors.New("path blocker with the same path already exists")
 	}
 
 	h.BlockingPaths = append(h.BlockingPaths, pathBlocker)
 
-	//Write the new config to file
+	// Write the new config to file
 	return h.SaveBlockerToFile(pathBlocker)
 }
 
@@ -106,7 +106,7 @@ func (h *Handler) RemoveBlockingPathByUUID(uuid string) error {
 	}
 
 	if len(h.BlockingPaths) == len(newBlockingList) {
-		//Nothing is removed
+		// Nothing is removed
 		return errors.New("given matching path blocker not exists")
 	}
 
@@ -118,7 +118,7 @@ func (h *Handler) RemoveBlockingPathByUUID(uuid string) error {
 func (h *Handler) SaveBlockerToFile(pathBlocker *BlockingPath) error {
 	saveFilename := filepath.Join(h.Options.ConfigFolder, pathBlocker.UUID)
 	js, _ := json.MarshalIndent(pathBlocker, "", " ")
-	return os.WriteFile(saveFilename, js, 0775)
+	return os.WriteFile(saveFilename, js, 0o775)
 }
 
 func (h *Handler) RemoveBlockerFromFile(uuid string) error {
@@ -137,8 +137,8 @@ func (h *Handler) GetMatchingBlockers(urlPath string) ([]*BlockingPath, *Blockin
 	matchingBlockers := []*BlockingPath{}
 	var longestMatchingPrefix *BlockingPath = nil
 	for _, thisBlocker := range h.BlockingPaths {
-		if thisBlocker.Enabled == false {
-			//This blocker is not enabled. Ignore this
+		if !thisBlocker.Enabled {
+			// This blocker is not enabled. Ignore this
 			continue
 		}
 
@@ -146,13 +146,13 @@ func (h *Handler) GetMatchingBlockers(urlPath string) ([]*BlockingPath, *Blockin
 		matchingPath := strings.TrimSuffix(thisBlocker.MatchingPath, "/")
 
 		if !thisBlocker.CaseSenitive {
-			//This is not case sensitive
+			// This is not case sensitive
 			incomingURLPath = strings.ToLower(incomingURLPath)
 			matchingPath = strings.ToLower(matchingPath)
 		}
 
 		if matchingPath == incomingURLPath {
-			//This blocker have exact url path match
+			// This blocker have exact url path match
 			matchingBlockers = append(matchingBlockers, thisBlocker)
 			if longestMatchingPrefix == nil || len(thisBlocker.MatchingPath) > len(longestMatchingPrefix.MatchingPath) {
 				longestMatchingPrefix = thisBlocker
@@ -161,7 +161,7 @@ func (h *Handler) GetMatchingBlockers(urlPath string) ([]*BlockingPath, *Blockin
 		}
 
 		if !thisBlocker.ExactMatch && strings.HasPrefix(incomingURLPath, matchingPath) {
-			//This blocker have prefix url match
+			// This blocker have prefix url match
 			matchingBlockers = append(matchingBlockers, thisBlocker)
 			if longestMatchingPrefix == nil || len(thisBlocker.MatchingPath) > len(longestMatchingPrefix.MatchingPath) {
 				longestMatchingPrefix = thisBlocker

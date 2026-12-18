@@ -124,7 +124,7 @@ type DynamicSniffForwardRequest struct {
 	URL        string              `json:"url"`
 	Header     map[string][]string `json:"header"`
 	RemoteAddr string              `json:"remote_addr"`
-	ClientIP   string              `json:"client_ip"` //Trusted-proxy resolved client IP; use this instead of the Header or RemoteAddr fields to identify the client
+	ClientIP   string              `json:"client_ip"` // Trusted-proxy resolved client IP; use this instead of the Header or RemoteAddr fields to identify the client
 	Host       string              `json:"host"`
 	RequestURI string              `json:"request_uri"`
 	Proto      string              `json:"proto"`

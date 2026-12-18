@@ -13,9 +13,9 @@ import (
 */
 
 type RoutingRule struct {
-	ID                     string //ID of the routing rule
-	Enabled                bool   //If the routing rule enabled
-	UseSystemAccessControl bool   //Pass access control check to system white/black list, set this to false to bypass white/black list
+	ID                     string // ID of the routing rule
+	Enabled                bool   // If the routing rule enabled
+	UseSystemAccessControl bool   // Pass access control check to system white/black list, set this to false to bypass white/black list
 	MatchRule              func(r *http.Request) bool
 	RoutingHandler         func(http.ResponseWriter, *http.Request)
 }
@@ -36,7 +36,7 @@ func (router *Router) GetRoutingRuleById(rrid string) (*RoutingRule, error) {
 func (router *Router) AddRoutingRules(rr *RoutingRule) error {
 	_, err := router.GetRoutingRuleById(rr.ID)
 	if err == nil {
-		//routing rule with given id already exists
+		// routing rule with given id already exists
 		return errors.New("routing rule with same id already exists")
 	}
 

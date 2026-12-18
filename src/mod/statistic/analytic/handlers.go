@@ -37,7 +37,7 @@ func (d *DataLoader) HandleLoadTargetDaySummary(w http.ResponseWriter, r *http.R
 	}
 
 	if strings.Contains(day, "-") {
-		//Must be underscore
+		// Must be underscore
 		day = strings.ReplaceAll(day, "-", "_")
 	}
 
@@ -51,7 +51,7 @@ func (d *DataLoader) HandleLoadTargetDaySummary(w http.ResponseWriter, r *http.R
 	if day == time.Now().Format("2006_01_02") {
 		targetDailySummary = *d.StatisticCollector.GetExportSummary()
 	} else {
-		//Not today data
+		// Not today data
 		err = d.Database.Read("stats", day, &targetDailySummary)
 		if err != nil {
 			utils.SendErrorResponse(w, "target day data not found")
@@ -76,7 +76,7 @@ func (d *DataLoader) HandleLoadTargetRangeSummary(w http.ResponseWriter, r *http
 		return
 	}
 
-	//Merge the summaries into one
+	// Merge the summaries into one
 	mergedSummary := mergeDailySummaryExports(dailySummaries)
 
 	js, _ := json.Marshal(struct {
@@ -208,7 +208,7 @@ func (d *DataLoader) HandleRangeReset(w http.ResponseWriter, r *http.Request) {
 		d.Database.Delete("stats", key)
 
 		if isTodayDate(key) {
-			//It is today's date. Also reset statistic collector value
+			// It is today's date. Also reset statistic collector value
 			log.Println("RESETING today's in-memory statistics")
 			d.StatisticCollector.ResetSummaryOfDay()
 		}
@@ -236,7 +236,7 @@ func (d *DataLoader) HandleResetAllStats(w http.ResponseWriter, r *http.Request)
 		d.Database.Delete("stats", key)
 	}
 
-	//Also reset the in-memory statistic collector
+	// Also reset the in-memory statistic collector
 	log.Println("RESETING in-memory statistics")
 	d.StatisticCollector.ResetSummaryOfDay()
 

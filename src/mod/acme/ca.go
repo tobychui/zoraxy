@@ -48,7 +48,7 @@ func loadCAApiServerFromName(caName string, acmeTestMode bool) (string, error) {
 	}
 
 	if !ok {
-		return "", errors.New("This CA is not supported")
+		return "", errors.New("this CA is not supported")
 	}
 
 	return val, nil

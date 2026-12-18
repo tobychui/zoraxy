@@ -13,7 +13,6 @@ import (
 )
 
 func GetCPUInfo(w http.ResponseWriter, r *http.Request) {
-
 	CPUInfo := CPUInfo{
 		Freq:        wmicGetinfo("cpu", "CurrentClockSpeed")[0],
 		Hardware:    "unknown",
@@ -45,16 +44,15 @@ func Ifconfig(w http.ResponseWriter, r *http.Request) {
 }
 
 func GetDriveStat(w http.ResponseWriter, r *http.Request) {
-
 	var DeviceID []string = wmicGetinfo("logicaldisk", "DeviceID")
 	var FileSystem []string = wmicGetinfo("logicaldisk", "FileSystem")
 	var FreeSpace []string = wmicGetinfo("logicaldisk", "FreeSpace")
 
-	//These are three independent wmic queries and they do not always return the
-	//same number of rows: a drive with no media (e.g. an empty optical drive or
-	//card reader) reports a DeviceID but omits FileSystem and FreeSpace. Index
-	//each slice defensively so a mismatch degrades to "unknown" instead of
-	//panicking with an index out of range.
+	// These are three independent wmic queries and they do not always return the
+	// same number of rows: a drive with no media (e.g. an empty optical drive or
+	// card reader) reports a DeviceID but omits FileSystem and FreeSpace. Index
+	// each slice defensively so a mismatch degrades to "unknown" instead of
+	// panicking with an index out of range.
 	valueAt := func(values []string, i int) string {
 		if i < len(values) {
 			return values[i]

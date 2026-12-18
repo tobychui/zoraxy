@@ -42,7 +42,7 @@ func main() {
 		*/
 	})
 	if err != nil {
-		//Terminate or enter standalone mode here
+		// Terminate or enter standalone mode here
 		panic(err)
 	}
 
@@ -54,8 +54,8 @@ func main() {
 		Dynamic Captures
 	*/
 	pathRouter.RegisterDynamicSniffHandler("/d_sniff", http.DefaultServeMux, func(dsfr *plugin.DynamicSniffForwardRequest) plugin.SniffResult {
-		//In this example, we want to capture all URI
-		//that start with /foobar and forward it to the dynamic capture handler
+		// In this example, we want to capture all URI
+		// that start with /foobar and forward it to the dynamic capture handler
 		if strings.HasPrefix(dsfr.RequestURI, "/foobar") {
 			reqUUID := dsfr.GetRequestUUID()
 			fmt.Println("Accepting request with UUID: " + reqUUID)

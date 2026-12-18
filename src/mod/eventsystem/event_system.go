@@ -10,11 +10,13 @@ import (
 	"imuslab.com/zoraxy/mod/plugins/zoraxy_plugin/events"
 )
 
-type ListenerID string
-type Listener interface {
-	Notify(event events.Event) error
-	GetID() ListenerID
-}
+type (
+	ListenerID string
+	Listener   interface {
+		Notify(event events.Event) error
+		GetID() ListenerID
+	}
+)
 
 // eventManager manages event subscriptions and dispatching events to listeners
 type eventManager struct {

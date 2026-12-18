@@ -10,14 +10,14 @@ import (
 )
 
 func UpdateFrom314To315() error {
-	//Load the configs
+	// Load the configs
 	oldConfigFiles, err := filepath.Glob("./conf/proxy/*.config")
 	if err != nil {
 		return err
 	}
 
-	//Backup all the files
-	err = os.MkdirAll("./conf/proxy-314.old/", 0775)
+	// Backup all the files
+	err = os.MkdirAll("./conf/proxy-314.old/", 0o775)
 	if err != nil {
 		return err
 	}
@@ -35,7 +35,7 @@ func UpdateFrom314To315() error {
 		}
 	}
 
-	//read the config into the old struct
+	// read the config into the old struct
 	for _, oldConfigFile := range oldConfigFiles {
 		configContent, err := os.ReadFile(oldConfigFile)
 		if err != nil {
@@ -50,17 +50,17 @@ func UpdateFrom314To315() error {
 			continue
 		}
 
-		//Convert the old struct to the new struct
+		// Convert the old struct to the new struct
 		thisNewConfigStruct := convertV314ToV315(thisOldConfigStruct)
 
-		//Write the new config to file
+		// Write the new config to file
 		newConfigContent, err := json.MarshalIndent(thisNewConfigStruct, "", "    ")
 		if err != nil {
 			log.Println("Unable to marshal new config "+filepath.Base(oldConfigFile), err.Error())
 			continue
 		}
 
-		err = os.WriteFile(oldConfigFile, newConfigContent, 0664)
+		err = os.WriteFile(oldConfigFile, newConfigContent, 0o664)
 		if err != nil {
 			log.Println("Unable to write new config "+filepath.Base(oldConfigFile), err.Error())
 			continue
@@ -71,7 +71,7 @@ func UpdateFrom314To315() error {
 }
 
 func convertV314ToV315(thisOldConfigStruct v314ProxyEndpoint) v315ProxyEndpoint {
-	//Move old header and auth configs into struct
+	// Move old header and auth configs into struct
 	newHeaderRewriteRules := HeaderRewriteRules{
 		UserDefinedHeaders:           thisOldConfigStruct.UserDefinedHeaders,
 		RequestHostOverwrite:         thisOldConfigStruct.RequestHostOverwrite,
@@ -87,7 +87,7 @@ func convertV314ToV315(thisOldConfigStruct v314ProxyEndpoint) v315ProxyEndpoint 
 		BasicAuthExceptionRules: thisOldConfigStruct.BasicAuthExceptionRules,
 	}
 
-	//Convert proxy type int to enum
+	// Convert proxy type int to enum
 	var newConfigProxyType ProxyType
 	if thisOldConfigStruct.ProxyType == 0 {
 		newConfigProxyType = ProxyTypeRoot
@@ -97,7 +97,7 @@ func convertV314ToV315(thisOldConfigStruct v314ProxyEndpoint) v315ProxyEndpoint 
 		newConfigProxyType = ProxyTypeVdir
 	}
 
-	//Update the config struct
+	// Update the config struct
 	thisNewConfigStruct := v315ProxyEndpoint{
 		ProxyType:            newConfigProxyType,
 		RootOrMatchingDomain: thisOldConfigStruct.RootOrMatchingDomain,
@@ -115,7 +115,7 @@ func convertV314ToV315(thisOldConfigStruct v314ProxyEndpoint) v315ProxyEndpoint 
 		DefaultSiteOption:    thisOldConfigStruct.DefaultSiteOption,
 		DefaultSiteValue:     thisOldConfigStruct.DefaultSiteValue,
 
-		//Append the new struct into the new config
+		// Append the new struct into the new config
 		HeaderRewriteRules:     &newHeaderRewriteRules,
 		AuthenticationProvider: &newAuthenticationProvider,
 	}

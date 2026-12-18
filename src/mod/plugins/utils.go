@@ -60,7 +60,7 @@ func (m *Manager) Log(message string, err error) {
 // getRandomPortNumber generates a random port number between 49152 and 65535
 func getRandomPortNumber() int {
 	portNo := rand.Intn(RND_PORT_MAX-RND_PORT_MIN) + RND_PORT_MIN
-	//Check if the port is already in use
+	// Check if the port is already in use
 	for netutils.CheckIfPortOccupied(portNo) {
 		portNo = rand.Intn(RND_PORT_MAX-RND_PORT_MIN) + RND_PORT_MIN
 	}

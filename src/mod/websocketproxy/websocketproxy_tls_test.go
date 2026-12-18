@@ -28,7 +28,7 @@ func newSelfSignedBackend(t *testing.T) *httptest.Server {
 		}
 		conn.Close()
 	}))
-	//Failed TLS handshakes are expected here, keep them out of the test output
+	// Failed TLS handshakes are expected here, keep them out of the test output
 	backend.Config.ErrorLog = log.New(io.Discard, "", 0)
 	backend.StartTLS()
 	t.Cleanup(backend.Close)

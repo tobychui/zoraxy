@@ -22,11 +22,11 @@ import (
 */
 
 type PluginUpdateInfo struct {
-	PluginID         string `json:"pluginID"`         //The ID of the plugin
-	Name             string `json:"name"`             //The name of the plugin
-	InstalledVersion string `json:"installedVersion"` //The version currently installed
-	LatestVersion    string `json:"latestVersion"`    //The latest version available on the plugin store
-	UpdateAvailable  bool   `json:"updateAvailable"`  //Whether the store version is newer than the installed one
+	PluginID         string `json:"pluginID"`         // The ID of the plugin
+	Name             string `json:"name"`             // The name of the plugin
+	InstalledVersion string `json:"installedVersion"` // The version currently installed
+	LatestVersion    string `json:"latestVersion"`    // The latest version available on the plugin store
+	UpdateAvailable  bool   `json:"updateAvailable"`  // Whether the store version is newer than the installed one
 }
 
 // versionToString formats a plugin version tuple as a string
@@ -82,7 +82,7 @@ func (m *Manager) GetPluginUpdateInfos() []*PluginUpdateInfo {
 	for pluginID, plugin := range m.LoadedPlugins {
 		storeCopy := m.getDownloadablePluginByID(pluginID)
 		if storeCopy == nil {
-			//Not from the plugin store, cannot check for updates
+			// Not from the plugin store, cannot check for updates
 			continue
 		}
 		updateInfos = append(updateInfos, &PluginUpdateInfo{
@@ -119,7 +119,7 @@ func (m *Manager) UpdatePlugin(pluginID string) error {
 		return fmt.Errorf("no download URL available for the current platform")
 	}
 
-	//Locate the plugin binary to overwrite
+	// Locate the plugin binary to overwrite
 	entryPoint, err := m.GetPluginEntryPoint(installedPlugin.RootDir)
 	if err != nil {
 		return fmt.Errorf("failed to locate plugin entry point: %w", err)
@@ -129,7 +129,7 @@ func (m *Manager) UpdatePlugin(pluginID string) error {
 		return fmt.Errorf("script based plugins cannot be updated automatically")
 	}
 
-	//Stop the plugin if it is running
+	// Stop the plugin if it is running
 	wasRunning := installedPlugin.IsRunning()
 	if wasRunning {
 		err = m.StopPlugin(pluginID)
@@ -138,8 +138,8 @@ func (m *Manager) UpdatePlugin(pluginID string) error {
 		}
 	}
 
-	//Download the new binary to a temporary file next to the current one
-	//so a failed download never corrupts the existing installation
+	// Download the new binary to a temporary file next to the current one
+	// so a failed download never corrupts the existing installation
 	tmpPath := entryPoint + ".download"
 	err = downloadFileTo(downloadURL, tmpPath)
 	if err != nil {
@@ -147,7 +147,7 @@ func (m *Manager) UpdatePlugin(pluginID string) error {
 		return fmt.Errorf("failed to download plugin update: %w", err)
 	}
 
-	//Replace the old binary with the downloaded one
+	// Replace the old binary with the downloaded one
 	err = os.Remove(entryPoint)
 	if err != nil {
 		os.Remove(tmpPath)
@@ -157,22 +157,22 @@ func (m *Manager) UpdatePlugin(pluginID string) error {
 	if err != nil {
 		return fmt.Errorf("failed to replace plugin binary: %w", err)
 	}
-	err = os.Chmod(entryPoint, 0755)
+	err = os.Chmod(entryPoint, 0o755)
 	if err != nil {
 		return fmt.Errorf("failed to set executable permissions: %w", err)
 	}
 
-	//Update the plugin icon if one is provided by the store
+	// Update the plugin icon if one is provided by the store
 	iconURL := strings.TrimSpace(storeCopy.IconPath)
 	if strings.HasPrefix(iconURL, "http://") || strings.HasPrefix(iconURL, "https://") {
 		err = downloadFileTo(iconURL, filepath.Join(installedPlugin.RootDir, "icon.png"))
 		if err != nil {
-			//Icon is not critical, log and continue
+			// Icon is not critical, log and continue
 			m.Log("Failed to update plugin icon for "+pluginID, err)
 		}
 	}
 
-	//Reload the plugin spec from the updated binary
+	// Reload the plugin spec from the updated binary
 	updatedPlugin, err := m.LoadPluginSpec(installedPlugin.RootDir)
 	if err != nil {
 		return fmt.Errorf("plugin updated but failed to reload plugin spec: %w", err)
@@ -180,7 +180,7 @@ func (m *Manager) UpdatePlugin(pluginID string) error {
 
 	m.loadedPluginsMutex.Lock()
 	if updatedPlugin.Spec.ID != pluginID {
-		//Plugin changed its ID after the update, re-register under the new ID
+		// Plugin changed its ID after the update, re-register under the new ID
 		delete(m.LoadedPlugins, pluginID)
 	}
 	installedPlugin.Spec = updatedPlugin.Spec
@@ -188,12 +188,12 @@ func (m *Manager) UpdatePlugin(pluginID string) error {
 	m.LoadedPlugins[updatedPlugin.Spec.ID] = installedPlugin
 	m.loadedPluginsMutex.Unlock()
 
-	//Update the plugin hash list to reflect the new binary
+	// Update the plugin hash list to reflect the new binary
 	m.InitPluginHashList()
 
 	m.Log("Plugin "+updatedPlugin.Spec.Name+" updated to v"+versionToString(updatedPlugin.Spec.VersionMajor, updatedPlugin.Spec.VersionMinor, updatedPlugin.Spec.VersionPatch), nil)
 
-	//Restart the plugin if it was running before the update
+	// Restart the plugin if it was running before the update
 	if wasRunning {
 		err = m.StartPlugin(updatedPlugin.Spec.ID)
 		if err != nil {

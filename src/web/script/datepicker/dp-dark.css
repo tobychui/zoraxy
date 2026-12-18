@@ -1,14 +1,21 @@
 /* (A) WRAPPER - POPUP MODE */
-.picker-wrap, .picker-wrap * { box-sizing: border-box; }
+.picker-wrap,
+.picker-wrap * {
+  box-sizing: border-box;
+}
 .picker-wrap.popup {
   /* (A1) FULLSCREEN COVER */
   position: fixed;
-  top: 0; left: 0; z-index: 99;
-  width: 100vw; height: 100vh;
+  top: 0;
+  left: 0;
+  z-index: 99;
+  width: 100vw;
+  height: 100vh;
 
   /* (A2) BACKGROUND + HIDE BY DEFAULT */
   background: rgba(0, 0, 0, 0.5);
-  opacity: 0; visibility: hidden;
+  opacity: 0;
+  visibility: hidden;
   transition: opacity 0.2s;
 
   /* (A3) CENTER DATE PICKER */
@@ -37,22 +44,30 @@
   display: flex;
   background: #333;
 }
-.picker-b, .picker-n {
+.picker-b,
+.picker-n {
   font-weight: 700;
   padding: 10px;
   color: #fff;
   background: #1a1a1a;
   cursor: pointer;
 }
-.picker-m, .picker-y {
+.picker-m,
+.picker-y {
   flex-grow: 1;
   padding: 10px;
   border: 0;
   color: #fff;
   background: none;
 }
-.picker-m:focus, .picker-y:focus { outline: none; }
-.picker-m option, .picker-y option { color: #000; }
+.picker-m:focus,
+.picker-y:focus {
+  outline: none;
+}
+.picker-m option,
+.picker-y option {
+  color: #000;
+}
 
 /* (D) DAYS IN MONTH */
 /* (D1) GRID LAYOUT */
@@ -61,16 +76,24 @@
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
 }
-.picker-d div { padding: 5px; }
+.picker-d div {
+  padding: 5px;
+}
 
 /* (D2) HEADER - DAY NAMES */
-.picker-d-h { font-weight: 700; }
+.picker-d-h {
+  font-weight: 700;
+}
 
 /* (D3) BLANK DATES */
-.picker-d-b { background: #4e4e4e; }
+.picker-d-b {
+  background: #4e4e4e;
+}
 
 /* (D4) TODAY */
-.picker-d-td { background: #6e1c18; }
+.picker-d-td {
+  background: #6e1c18;
+}
 
 /* (D5) PICKABLE DATES */
 .picker-d-d:hover {

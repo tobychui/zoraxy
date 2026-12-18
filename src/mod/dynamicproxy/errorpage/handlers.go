@@ -67,7 +67,7 @@ func (m *Manager) HandleSaveTemplate(w http.ResponseWriter, r *http.Request) {
 	}
 	name = NormalizeTemplateName(name)
 
-	//Content can be empty, read it from the form directly
+	// Content can be empty, read it from the form directly
 	content := r.PostForm.Get("content")
 	createOnly, _ := utils.PostBool(r, "create")
 

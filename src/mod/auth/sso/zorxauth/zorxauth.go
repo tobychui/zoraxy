@@ -46,12 +46,12 @@ func NewAuthRouter(db *database.Database, log *logger.Logger) *AuthRouter {
 	db.NewTable(DB_GATEWAY_SESSIONS_TABLE)
 
 	if !db.KeyExists(DB_NAME, "options") {
-		//Write default options to database
+		// Write default options to database
 		defaultOptions := getDefaultOptions()
 		db.Write(DB_NAME, "options", defaultOptions)
 	}
 
-	//Load options from database
+	// Load options from database
 	options := AuthRouterOptions{}
 	db.Read(DB_NAME, "options", &options)
 
@@ -77,7 +77,7 @@ func NewAuthRouter(db *database.Database, log *logger.Logger) *AuthRouter {
 	// Start the per-minute login attempt counter reset ticker
 	go authRouter.startLoginRateLimitTicker()
 
-	//Start the authentication gateway if enabled
+	// Start the authentication gateway if enabled
 	if options.EnableAuthGateway {
 		gatewayServer := NewGatewayServer(authRouter)
 		if err := gatewayServer.Start(); err != nil {
@@ -94,7 +94,8 @@ func NewAuthRouter(db *database.Database, log *logger.Logger) *AuthRouter {
 
 // generateValidationCodeForUser generates a one-time validation code for the given user and stores the mapping in sessionIdStore.
 // this is not the cookie session ID, for cookie session ID, see generateSessionToken() instead.
-func (ar *AuthRouter) generateValidationCodeForUser(user *User) string {
+// The code can only be redeemed on host, which must come from a validated loginTarget.
+func (ar *AuthRouter) generateValidationCodeForUser(user *User, host string) string {
 	buf := make([]byte, 24)
 	if _, err := rand.Read(buf); err != nil {
 		// Fallback to time-derived code when entropy source fails
@@ -105,6 +106,7 @@ func (ar *AuthRouter) generateValidationCodeForUser(user *User) string {
 	ar.sessionIdStore.Store(validationCode, &ValidationCodeSession{
 		Username: user.Username,
 		UserID:   user.ID,
+		Host:     normalizeHostname(host),
 	})
 
 	// Validation code is short-lived and one-time use.
@@ -187,8 +189,9 @@ func (ar *AuthRouter) loadBrowserSessions() {
 			continue
 		}
 
-		// Sessions from before user ID binding cannot be tied to a user record, drop them
-		if session.UserID == "" {
+		// Sessions from before user ID or host binding cannot be tied to a user record
+		// or host, drop them. The gateway session signs the user back in.
+		if session.UserID == "" || session.Host == "" {
 			legacyCount++
 			ar.Database.Delete(DB_BROWSER_SESSIONS_TABLE, key)
 			continue

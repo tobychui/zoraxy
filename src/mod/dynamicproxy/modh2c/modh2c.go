@@ -16,8 +16,7 @@ import (
 	"golang.org/x/net/http2"
 )
 
-type H2CRoundTripper struct {
-}
+type H2CRoundTripper struct{}
 
 func NewH2CRoundTripper() *H2CRoundTripper {
 	return &H2CRoundTripper{}

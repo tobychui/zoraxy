@@ -23,14 +23,14 @@ const (
 )
 
 type OAuth2RouterOptions struct {
-	OAuth2ServerURL              string //The URL of the OAuth 2.0 server server
-	OAuth2TokenURL               string //The URL of the OAuth 2.0 token server
-	OAuth2ClientId               string //The client id for OAuth 2.0 Application
-	OAuth2ClientSecret           string //The client secret for OAuth 2.0 Application
-	OAuth2WellKnownUrl           string //The well-known url for OAuth 2.0 server
-	OAuth2UserInfoUrl            string //The URL of the OAuth 2.0 user info endpoint
-	OAuth2Scopes                 string //The scopes for OAuth 2.0 Application
-	OAuth2CodeChallengeMethod    string //The authorization code challenge method
+	OAuth2ServerURL              string // The URL of the OAuth 2.0 server server
+	OAuth2TokenURL               string // The URL of the OAuth 2.0 token server
+	OAuth2ClientId               string // The client id for OAuth 2.0 Application
+	OAuth2ClientSecret           string // The client secret for OAuth 2.0 Application
+	OAuth2WellKnownUrl           string // The well-known url for OAuth 2.0 server
+	OAuth2UserInfoUrl            string // The URL of the OAuth 2.0 user info endpoint
+	OAuth2Scopes                 string // The scopes for OAuth 2.0 Application
+	OAuth2CodeChallengeMethod    string // The authorization code challenge method
 	OAuth2ConfigurationCacheTime *time.Duration
 	Logger                       *logger.Logger
 	Database                     *database.Database
@@ -61,7 +61,7 @@ type OAuth2Router struct {
 func NewOAuth2Router(options *OAuth2RouterOptions) *OAuth2Router {
 	options.Database.NewTable("oauth2")
 
-	//Read settings from database, if exists
+	// Read settings from database, if exists
 	options.Database.Read("oauth2", "oauth2WellKnownUrl", &options.OAuth2WellKnownUrl)
 	options.Database.Read("oauth2", "oauth2ServerUrl", &options.OAuth2ServerURL)
 	options.Database.Read("oauth2", "oauth2TokenUrl", &options.OAuth2TokenURL)
@@ -105,7 +105,7 @@ func (ar *OAuth2Router) HandleSetOAuth2Settings(w http.ResponseWriter, r *http.R
 }
 
 func (ar *OAuth2Router) handleSetOAuthSettingsGET(w http.ResponseWriter, r *http.Request) {
-	//Return the current settings
+	// Return the current settings
 	js, _ := json.Marshal(map[string]interface{}{
 		"oauth2WellKnownUrl":           ar.options.OAuth2WellKnownUrl,
 		"oauth2ServerUrl":              ar.options.OAuth2ServerURL,
@@ -122,7 +122,7 @@ func (ar *OAuth2Router) handleSetOAuthSettingsGET(w http.ResponseWriter, r *http
 }
 
 func (ar *OAuth2Router) handleSetOAuthSettingsPOST(w http.ResponseWriter, r *http.Request) {
-	//Update the settings
+	// Update the settings
 	var oauth2ServerUrl, oauth2TokenURL, oauth2Scopes, oauth2UserInfoUrl, oauth2CodeChallengeMethod string
 	var oauth2ConfigurationCacheTime *time.Duration
 
@@ -179,7 +179,7 @@ func (ar *OAuth2Router) handleSetOAuthSettingsPOST(w http.ResponseWriter, r *htt
 		oauth2Scopes, _ = utils.PostPara(r, "oauth2Scopes")
 	}
 
-	//Write changes to runtime
+	// Write changes to runtime
 	ar.options.OAuth2WellKnownUrl = oauth2WellKnownUrl
 	ar.options.OAuth2ServerURL = oauth2ServerUrl
 	ar.options.OAuth2TokenURL = oauth2TokenURL
@@ -190,7 +190,7 @@ func (ar *OAuth2Router) handleSetOAuthSettingsPOST(w http.ResponseWriter, r *htt
 	ar.options.OAuth2CodeChallengeMethod = oauth2CodeChallengeMethod
 	ar.options.OAuth2ConfigurationCacheTime = oauth2ConfigurationCacheTime
 
-	//Write changes to database
+	// Write changes to database
 	ar.options.Database.Write("oauth2", "oauth2WellKnownUrl", oauth2WellKnownUrl)
 	ar.options.Database.Write("oauth2", "oauth2ServerUrl", oauth2ServerUrl)
 	ar.options.Database.Write("oauth2", "oauth2TokenUrl", oauth2TokenURL)
@@ -285,6 +285,23 @@ func (ar *OAuth2Router) newOAuth2Conf(redirectUrl string) (*oauth2.Config, error
 	return config, nil
 }
 
+// newOAuth2Cookie builds the cookies used by the OAuth2 flow (access token and
+// PKCE verifier). They are never read by page JavaScript, so HttpOnly and
+// SameSite=Lax are always set; Secure is set when the request arrived over TLS.
+// SameSite=Lax still allows the cookies on the top-level GET redirect back from
+// the IdP to the callback endpoint.
+func newOAuth2Cookie(name string, value string, expires time.Time, secure bool) http.Cookie {
+	return http.Cookie{
+		Name:     name,
+		Value:    value,
+		Path:     "/",
+		Expires:  expires,
+		HttpOnly: true,
+		Secure:   secure,
+		SameSite: http.SameSiteLaxMode,
+	}
+}
+
 // HandleOAuth2Auth is the internal handler for OAuth authentication
 // Set useHTTPS to true if your OAuth server is using HTTPS
 // Set OAuthURL to the URL of the OAuth server, e.g. OAuth.example.com
@@ -349,31 +366,23 @@ func (ar *OAuth2Router) HandleOAuth2Auth(w http.ResponseWriter, r *http.Request)
 		if cookieExpiry.IsZero() || cookieExpiry.Before(time.Now()) {
 			cookieExpiry = time.Now().Add(time.Hour)
 		}
-		cookie := http.Cookie{Name: tokenCookie, Value: token.AccessToken, Path: "/", Expires: cookieExpiry}
-		if scheme == "https" {
-			cookie.Secure = true
-			cookie.SameSite = http.SameSiteLaxMode
-		}
+		cookie := newOAuth2Cookie(tokenCookie, token.AccessToken, cookieExpiry, scheme == "https")
 		w.Header().Add("Set-Cookie", cookie.String())
 
 		if ar.options.OAuth2CodeChallengeMethod == "PKCE" || ar.options.OAuth2CodeChallengeMethod == "PKCE_S256" {
-			cookie := http.Cookie{Name: verifierCookie, Value: "", Path: "/", Expires: time.Now().Add(-time.Hour * 1)}
-			if scheme == "https" {
-				cookie.Secure = true
-				cookie.SameSite = http.SameSiteLaxMode
-			}
+			cookie := newOAuth2Cookie(verifierCookie, "", time.Now().Add(-time.Hour*1), scheme == "https")
 			w.Header().Add("Set-Cookie", cookie.String())
 		}
 
-		//Fix for #695
+		// Fix for #695
 		location := strings.TrimPrefix(state, "/internal/")
-		//Check if the location starts with http:// or https://. if yes, this is full URL
+		// Check if the location starts with http:// or https://. if yes, this is full URL
 		decodedLocation, err := url.PathUnescape(location)
 		if err == nil && (strings.HasPrefix(decodedLocation, "http://") || strings.HasPrefix(decodedLocation, "https://")) {
-			//Redirect to the full URL
+			// Redirect to the full URL
 			http.Redirect(w, r, decodedLocation, http.StatusTemporaryRedirect)
 		} else {
-			//Redirect to a relative path
+			// Redirect to a relative path
 			http.Redirect(w, r, state, http.StatusTemporaryRedirect)
 		}
 
@@ -387,15 +396,17 @@ func (ar *OAuth2Router) HandleOAuth2Auth(w http.ResponseWriter, r *http.Request)
 		} else {
 			ctx := context.Background()
 			client := oauthConfig.Client(ctx, &oauth2.Token{AccessToken: cookie.Value})
-			req, err := client.Get(ar.options.OAuth2UserInfoUrl)
+			resp, err := client.Get(ar.options.OAuth2UserInfoUrl)
 			if err != nil {
+				// resp is nil on error, do not touch its body
 				ar.options.Logger.PrintAndLog("OAuth2", "Failed to get user info", err)
 				unauthorized = true
-			}
-			defer req.Body.Close()
-			if req.StatusCode != http.StatusOK {
-				ar.options.Logger.PrintAndLog("OAuth2", "Failed to get user info", err)
-				unauthorized = true
+			} else {
+				defer resp.Body.Close()
+				if resp.StatusCode != http.StatusOK {
+					ar.options.Logger.PrintAndLog("OAuth2", "Failed to get user info", fmt.Errorf("userinfo endpoint returned status %d", resp.StatusCode))
+					unauthorized = true
+				}
 			}
 		}
 	} else {
@@ -405,11 +416,7 @@ func (ar *OAuth2Router) HandleOAuth2Auth(w http.ResponseWriter, r *http.Request)
 		state := url.QueryEscape(reqUrl)
 		var url string
 		if ar.options.OAuth2CodeChallengeMethod == "PKCE" || ar.options.OAuth2CodeChallengeMethod == "PKCE_S256" {
-			cookie := http.Cookie{Name: verifierCookie, Value: oauth2.GenerateVerifier(), Path: "/", Expires: time.Now().Add(time.Hour * 1)}
-			if scheme == "https" {
-				cookie.Secure = true
-				cookie.SameSite = http.SameSiteLaxMode
-			}
+			cookie := newOAuth2Cookie(verifierCookie, oauth2.GenerateVerifier(), time.Now().Add(time.Hour*1), scheme == "https")
 
 			w.Header().Add("Set-Cookie", cookie.String())
 

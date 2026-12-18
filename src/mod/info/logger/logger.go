@@ -19,12 +19,12 @@ import (
 */
 
 type Logger struct {
-	Prefix         string        //Prefix for log files
-	LogFolder      string        //Folder to store the log  file
-	CurrentLogFile string        //Current writing filename
-	RotateOption   *RotateOption //Options for log rotation, see rotate.go
+	Prefix         string        // Prefix for log files
+	LogFolder      string        // Folder to store the log  file
+	CurrentLogFile string        // Current writing filename
+	RotateOption   *RotateOption // Options for log rotation, see rotate.go
 
-	//Internal
+	// Internal
 	logRotateTicker *time.Ticker
 	logger          *log.Logger
 	file            *os.File
@@ -32,7 +32,7 @@ type Logger struct {
 
 // Create a new logger that log to files
 func NewLogger(logFilePrefix string, logFolder string) (*Logger, error) {
-	err := os.MkdirAll(logFolder, 0775)
+	err := os.MkdirAll(logFolder, 0o775)
 	if err != nil {
 		return nil, err
 	}
@@ -42,16 +42,16 @@ func NewLogger(logFilePrefix string, logFolder string) (*Logger, error) {
 		LogFolder: logFolder,
 	}
 
-	//Create the log file if not exists
+	// Create the log file if not exists
 	logFilePath := thisLogger.getLogFilepath()
-	f, err := os.OpenFile(logFilePath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0755)
+	f, err := os.OpenFile(logFilePath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o755)
 	if err != nil {
 		return nil, err
 	}
 	thisLogger.CurrentLogFile = logFilePath
 	thisLogger.file = f
 
-	//Initiate the log rotation ticker
+	// Initiate the log rotation ticker
 	thisLogger.logRotateTicker = time.NewTicker(1 * time.Hour)
 	go func() {
 		for range thisLogger.logRotateTicker.C {
@@ -62,7 +62,7 @@ func NewLogger(logFilePrefix string, logFolder string) (*Logger, error) {
 		}
 	}()
 
-	//Start the logger
+	// Start the logger
 	logger := log.New(f, "", log.Flags()&^(log.Ldate|log.Ltime))
 	logger.SetFlags(0)
 	logger.SetOutput(f)
@@ -100,7 +100,7 @@ func (l *Logger) PrintAndLog(title string, message string, originalError error) 
 
 // Println is a fast snap-in replacement for log.Println
 func (l *Logger) Println(v ...interface{}) {
-	//Convert the array of interfaces into string
+	// Convert the array of interfaces into string
 	message := fmt.Sprint(v...)
 	go func() {
 		l.Log("internal", string(message), nil, true)
@@ -117,7 +117,7 @@ func (l *Logger) Log(title string, errorMessage string, originalError error, cop
 	}
 
 	if l.logger == nil || copyToSTDOUT {
-		//Use STDOUT instead of logger
+		// Use STDOUT instead of logger
 		fmt.Println(logLine)
 	}
 
@@ -142,18 +142,18 @@ func (l *Logger) ValidateAndUpdateLogFilepath() {
 	}
 	expectedCurrentLogFilepath := l.getLogFilepath()
 	if l.CurrentLogFile != expectedCurrentLogFilepath {
-		//Change of month. Update to a new log file
+		// Change of month. Update to a new log file
 		l.file.Close()
 		l.file = nil
 
-		//Archive the old log file
+		// Archive the old log file
 		err := l.ArchiveLog(l.CurrentLogFile)
 		if err != nil {
 			log.Println("Unable to archive old log file: ", err.Error())
 		}
 
-		//Create a new log file
-		f, err := os.OpenFile(expectedCurrentLogFilepath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0755)
+		// Create a new log file
+		f, err := os.OpenFile(expectedCurrentLogFilepath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o755)
 		if err != nil {
 			log.Println("Unable to create new log. Logging is disabled: ", err.Error())
 			l.logger = nil
@@ -162,7 +162,7 @@ func (l *Logger) ValidateAndUpdateLogFilepath() {
 		l.CurrentLogFile = expectedCurrentLogFilepath
 		l.file = f
 
-		//Start a new logger
+		// Start a new logger
 		logger := log.New(f, "", log.Default().Flags())
 		l.logger = logger
 	}

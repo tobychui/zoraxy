@@ -44,7 +44,7 @@ func HandleGeoDBUpdateNow(w http.ResponseWriter, r *http.Request) {
 func HandleGeoDBAutoUpdate(w http.ResponseWriter, r *http.Request) {
 	enable, err := utils.PostBool(r, "enable")
 	if err != nil {
-		//Not a set request. Return the current setting
+		// Not a set request. Return the current setting
 		js, _ := json.Marshal(geodbStore.GetUpdaterStatus().AutoUpdateEnabled)
 		utils.SendJSONResponse(w, string(js))
 		return

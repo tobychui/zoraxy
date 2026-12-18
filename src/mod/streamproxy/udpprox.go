@@ -145,14 +145,14 @@ func WriteProxyProtocolHeaderUDP(conn *net.UDPConn, srcAddr, dstAddr *net.UDPAdd
 }
 
 func (c *ProxyRelayInstance) ForwardUDP(address1, address2 string, stopChan chan bool) error {
-	//By default the incoming listen Address is int
-	//We need to add the loopback address into it
+	// By default the incoming listen Address is int
+	// We need to add the loopback address into it
 	if isValidPort(address1) {
-		//Port number only. Missing the : in front
+		// Port number only. Missing the : in front
 		address1 = ":" + address1
 	}
 	if strings.HasPrefix(address1, ":") {
-		//Prepend 0.0.0.0 to the address
+		// Prepend 0.0.0.0 to the address
 		address1 = "0.0.0.0" + address1
 	}
 
@@ -162,22 +162,21 @@ func (c *ProxyRelayInstance) ForwardUDP(address1, address2 string, stopChan chan
 	}
 
 	go func() {
-		//Stop channel receiver
+		// Stop channel receiver
 		for {
 			select {
 			case <-stopChan:
-				//Stop signal received
-				//Stop server -> client forwarder
+				// Stop signal received
+				// Stop server -> client forwarder
 				c.CloseAllUDPConnections()
-				//Stop client -> server forwarder
-				//Force close, will terminate ReadFromUDP for inbound listener
+				// Stop client -> server forwarder
+				// Force close, will terminate ReadFromUDP for inbound listener
 				lisener.Close()
 				return
 			default:
 				time.Sleep(100 * time.Millisecond)
 			}
 		}
-
 	}()
 
 	var buffer [1500]byte
@@ -185,7 +184,7 @@ func (c *ProxyRelayInstance) ForwardUDP(address1, address2 string, stopChan chan
 		n, cliaddr, err := lisener.ReadFromUDP(buffer[0:])
 		if err != nil {
 			if errors.Is(err, net.ErrClosed) {
-				//Proxy stopped
+				// Proxy stopped
 				return nil
 			}
 			continue

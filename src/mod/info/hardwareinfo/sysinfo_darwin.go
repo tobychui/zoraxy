@@ -33,14 +33,16 @@ import (
 */
 
 // usbinfo from https://apple.stackexchange.com/questions/170105/list-usb-devices-on-osx-command-line
-const unknown_string = "??? "
-const query_frequency_command = "sysctl machdep.cpu.brand_string | awk '{print $NF}'"
-const query_cpumodel_command = "sysctl machdep.cpu.brand_string | awk '{for(i=1;++i<=NF-3;) printf $i\" \"; print $(NF-2)}'"
-const query_cpuarch_command = "sysctl hw.machine | awk '{print $NF}'"
-const query_cpuhardware_command = "sysctl machdep.cpu.stepping | awk '{print $NF}'"
-const query_netinfo_command = "networksetup -listallhardwareports"
-const query_usbinfo_command = "ioreg -p IOUSB -w0 | sed 's/[^o]*o //; s/@.*$//' | grep -v '^Root.*'"
-const query_memsize_command = "sysctl hw.memsize | awk '{print $NF}'"
+const (
+	unknown_string            = "??? "
+	query_frequency_command   = "sysctl machdep.cpu.brand_string | awk '{print $NF}'"
+	query_cpumodel_command    = "sysctl machdep.cpu.brand_string | awk '{for(i=1;++i<=NF-3;) printf $i\" \"; print $(NF-2)}'"
+	query_cpuarch_command     = "sysctl hw.machine | awk '{print $NF}'"
+	query_cpuhardware_command = "sysctl machdep.cpu.stepping | awk '{print $NF}'"
+	query_netinfo_command     = "networksetup -listallhardwareports"
+	query_usbinfo_command     = "ioreg -p IOUSB -w0 | sed 's/[^o]*o //; s/@.*$//' | grep -v '^Root.*'"
+	query_memsize_command     = "sysctl hw.memsize | awk '{print $NF}'"
+)
 
 // GetCPUFreq() -> String
 // Returns the CPU frequency in the terms of MHz
@@ -144,7 +146,7 @@ func Ifconfig(w http.ResponseWriter, r *http.Request) {
 	utils.SendTextResponse(w, string(jsonData))
 }
 
-//GetDriveStat is shared by all unix platforms, see drivestat_unix.go
+// GetDriveStat is shared by all unix platforms, see drivestat_unix.go
 
 // GetUSB(ResponseWriter, HttpRequest) -> nil
 // Takes in http.ResponseWriter w and *http.Request r,

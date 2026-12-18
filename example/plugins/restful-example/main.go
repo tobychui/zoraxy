@@ -40,7 +40,7 @@ func main() {
 		UIPath: UI_PATH,
 	})
 	if err != nil {
-		//Terminate or enter standalone mode here
+		// Terminate or enter standalone mode here
 		panic(err)
 	}
 
@@ -53,7 +53,7 @@ func main() {
 		fmt.Println("Restful-example Exited")
 	}, nil)
 
-	//Register a simple API endpoint that will echo the request body
+	// Register a simple API endpoint that will echo the request body
 	// Since we are using the default http.ServeMux, we can register the handler directly with the last
 	// parameter as nil
 	embedWebRouter.HandleFunc("/api/echo", func(w http.ResponseWriter, r *http.Request) {
@@ -99,5 +99,4 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-
 }

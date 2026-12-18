@@ -61,7 +61,7 @@ func (t *RuleTable) HandleRedirect(w http.ResponseWriter, r *http.Request) int {
 		redirectTarget := rr.TargetURL
 
 		if rr.ForwardChildpath {
-			//Remove the first / in the path if the redirect target already have tailing slash
+			// Remove the first / in the path if the redirect target already have tailing slash
 			if strings.HasSuffix(redirectTarget, "/") {
 				redirectTarget += strings.TrimPrefix(r.URL.Path, "/")
 			} else {
@@ -80,7 +80,7 @@ func (t *RuleTable) HandleRedirect(w http.ResponseWriter, r *http.Request) int {
 		http.Redirect(w, r, redirectTarget, rr.StatusCode)
 		return rr.StatusCode
 	} else {
-		//Invalid usage
+		// Invalid usage
 		w.WriteHeader(http.StatusInternalServerError)
 		w.Write([]byte("500 - Internal Server Error"))
 		t.log("Target request URL do not have matching redirect rule. Check with IsRedirectable before calling HandleRedirect!", errors.New("invalid usage"))

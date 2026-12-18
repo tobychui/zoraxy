@@ -18,14 +18,13 @@ const (
 )
 
 type WhitelistEntry struct {
-	EntryType int    //Entry type of whitelist, Country Code or IP
-	CC        string //ISO Country Code
-	IP        string //IP address or range
-	Comment   string //Comment for this entry
+	EntryType int    // Entry type of whitelist, Country Code or IP
+	CC        string // ISO Country Code
+	IP        string // IP address or range
+	Comment   string // Comment for this entry
 }
 
-//Geo Whitelist
-
+// Geo Whitelist
 func (s *AccessRule) AddCountryCodeToWhitelist(countryCode string, comment string) {
 	countryCode = strings.ToLower(countryCode)
 	newWhitelistCC := deepCopy(*s.WhiteListCountryCode)
@@ -62,8 +61,7 @@ func (s *AccessRule) GetAllWhitelistedCountryCode() []*WhitelistEntry {
 	return whitelistedCountryCode
 }
 
-//IP Whitelist
-
+// IP Whitelist
 func (s *AccessRule) AddIPToWhiteList(ipAddr string, comment string) {
 	newWhitelistIP := deepCopy(*s.WhiteListIP)
 	newWhitelistIP[ipAddr] = comment
@@ -79,9 +77,9 @@ func (s *AccessRule) RemoveIPFromWhiteList(ipAddr string) {
 }
 
 func (s *AccessRule) IsIPWhitelisted(ipAddr string) bool {
-	//Check for IP wildcard and CIRD rules
+	// Check for IP wildcard and CIRD rules
 	WhitelistedIP := *s.WhiteListIP
-	for ipOrCIDR, _ := range WhitelistedIP {
+	for ipOrCIDR := range WhitelistedIP {
 		wildcardMatch := netutils.MatchIpWildcard(ipAddr, ipOrCIDR)
 		if wildcardMatch {
 			return true
@@ -93,7 +91,7 @@ func (s *AccessRule) IsIPWhitelisted(ipAddr string) bool {
 		}
 	}
 
-	//Check for loopback match
+	// Check for loopback match
 	if s.WhitelistAllowLocalAndLoopback {
 		if s.parent.IsLoopbackRequest(ipAddr) || s.parent.IsPrivateIPRange(ipAddr) {
 			return true

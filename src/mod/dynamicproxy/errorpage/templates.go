@@ -18,7 +18,7 @@ import (
 	path stays inside the template folder
 */
 
-const MaxTemplateSize = 1 << 20 //1MB
+const MaxTemplateSize = 1 << 20 // 1MB
 
 var (
 	ErrInvalidTemplateName = errors.New("invalid template name, only letters, numbers, dash, underscore and dot are allowed and it must end with .html")
@@ -39,8 +39,8 @@ type TemplateInfo struct {
 	Name       string
 	Size       int64
 	ModTime    int64
-	StatusCode int      //Status code if this is a generic status code template (e.g. 404.html), otherwise 0
-	UsedBy     []string //Name of the actions or system functions currently serving this template
+	StatusCode int      // Status code if this is a generic status code template (e.g. 404.html), otherwise 0
+	UsedBy     []string // Name of the actions or system functions currently serving this template
 }
 
 // Check if the status code is an error status code that can have a template
@@ -63,7 +63,7 @@ func ValidateTemplateName(name string) error {
 		return ErrInvalidTemplateName
 	}
 
-	//Windows device names are reserved even with an extension
+	// Windows device names are reserved even with an extension
 	basename := strings.SplitN(name, ".", 2)[0]
 	if windowsReservedNames.MatchString(basename) {
 		return ErrInvalidTemplateName
@@ -136,7 +136,7 @@ func (m *Manager) ListTemplates() ([]*TemplateInfo, error) {
 		return nil, err
 	}
 
-	//Map of template name to the actions serving it
+	// Map of template name to the actions serving it
 	usedBy := map[string][]string{}
 	for _, status := range m.ListActions() {
 		if status.Effective != "" {
@@ -145,7 +145,7 @@ func (m *Manager) ListTemplates() ([]*TemplateInfo, error) {
 	}
 
 	for _, entry := range entries {
-		//Skip folders, symlinks and files that cannot be managed (e.g. .tmpl captcha templates)
+		// Skip folders, symlinks and files that cannot be managed (e.g. .tmpl captcha templates)
 		if !entry.Type().IsRegular() || ValidateTemplateName(entry.Name()) != nil {
 			continue
 		}
@@ -209,11 +209,11 @@ func (m *Manager) WriteTemplate(name string, content []byte, createOnly bool) er
 	}
 
 	templateDir := filepath.Dir(templatePath)
-	if err := os.MkdirAll(templateDir, 0775); err != nil {
+	if err := os.MkdirAll(templateDir, 0o775); err != nil {
 		return err
 	}
 
-	//Write to a temp file and rename, so the proxy never serves a half written template
+	// Write to a temp file and rename, so the proxy never serves a half written template
 	tmpFile, err := os.CreateTemp(templateDir, ".tmp-*")
 	if err != nil {
 		return err
@@ -224,7 +224,7 @@ func (m *Manager) WriteTemplate(name string, content []byte, createOnly bool) er
 		err = closeErr
 	}
 	if err == nil {
-		err = os.Chmod(tmpName, 0664)
+		err = os.Chmod(tmpName, 0o664)
 	}
 	if err == nil {
 		err = os.Rename(tmpName, templatePath)

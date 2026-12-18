@@ -209,17 +209,18 @@ func (gs *GatewayServer) handleAuthPage(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 
-		host := ""
-		parsedRedirectURL, err := url.Parse(redirectURL)
-		if err == nil {
-			host = parsedRedirectURL.Hostname()
-		} else {
-			if gs.router.Logger != nil {
-				gs.router.Logger.PrintAndLog("zorxauth", fmt.Sprintf("Error parsing redirect URL: %v", err), err)
-			}
+		target, err := gs.resolveRedirect(r, redirectURL)
+		if err != nil {
+			http.Error(w, "Invalid redirect target", http.StatusBadRequest)
+			return
+		}
+		if target.isGateway {
+			// Already signed in on the gateway, no session_id is needed
+			http.Redirect(w, r, target.url.String(), http.StatusSeeOther)
+			return
 		}
 
-		if gs.router.ValidateUserAccessToHost(ssoUser.Username, host) {
+		if gs.router.ValidateUserAccessToHost(ssoUser.Username, target.host) {
 			// Renew the gateway session expiry time since the user is actively using it
 			rememberMe := false
 			cookie, cookieErr := r.Cookie(gs.router.Options.CookieName)
@@ -242,32 +243,16 @@ func (gs *GatewayServer) handleAuthPage(w http.ResponseWriter, r *http.Request) 
 				}
 			}
 
-			sessionId := gs.router.generateValidationCodeForUser(ssoUser)
-			// Parse the redirect target so we can build the session-set URL on the target host.
-			parsedTarget, parseErr := url.Parse(redirectURL)
-			if parseErr == nil && parsedTarget.Host != "" {
-				host := parsedTarget.Hostname()
-				port := parsedTarget.Port()
-				targetProtocol := parsedTarget.Scheme
-				if targetProtocol == "" {
-					targetProtocol = "http"
-				}
-				hostWithPort := host
-				if port != "" {
-					hostWithPort = host + ":" + port
-				}
-				sessionSetURL := fmt.Sprintf("%s://%s/%s?session_id=%s&redirect=%s",
-					targetProtocol, hostWithPort,
-					strings.TrimPrefix(gs.router.Options.SSOSessionSetURL, "/"),
-					sessionId, url.QueryEscape(redirectURL))
-				if rememberMe {
-					// Carry the "Remember Me" choice over so the target host issues
-					// its session cookie with the remember-me duration as well
-					sessionSetURL += "&remember_me=true"
-				}
-				http.Redirect(w, r, sessionSetURL, http.StatusSeeOther)
-				return
+			sessionId := gs.router.generateValidationCodeForUser(ssoUser, target.host)
+			sessionSetURL := fmt.Sprintf("%s?session_id=%s&redirect=%s",
+				gs.router.sessionSetURL(target), sessionId, url.QueryEscape(redirectURL))
+			if rememberMe {
+				// Carry the "Remember Me" choice over so the target host issues
+				// its session cookie with the remember-me duration as well
+				sessionSetURL += "&remember_me=true"
 			}
+			http.Redirect(w, r, sessionSetURL, http.StatusSeeOther)
+			return
 		} else {
 			// User doesn't have access to this host — send them to the no-access page
 			// so they can choose to logout and switch to an account that has access.
@@ -282,6 +267,47 @@ func (gs *GatewayServer) handleAuthPage(w http.ResponseWriter, r *http.Request) 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	w.Write(gs.router.RenderAuthPage())
+}
+
+// resolveRedirect validates a redirect target and logs it when it is rejected
+func (gs *GatewayServer) resolveRedirect(r *http.Request, redirectURL string) (*loginTarget, error) {
+	target, err := gs.router.resolveLoginTarget(redirectURL, r.Host)
+	if err != nil && gs.router.Logger != nil {
+		gs.router.Logger.PrintAndLog("zorxauth", fmt.Sprintf("Rejected login redirect to %q: %v", redirectURL, err), nil)
+	}
+	return target, err
+}
+
+// writeInvalidRedirect answers a login request whose redirect target was rejected
+func writeInvalidRedirect(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusBadRequest)
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": false,
+		"error":   "Invalid redirect target",
+	})
+}
+
+// writeLoginSuccess tells the login page where to go after a completed login.
+// A session_id is only issued when the user continues to a protected host.
+func (gs *GatewayServer) writeLoginSuccess(w http.ResponseWriter, user *User, target *loginTarget, isDirectLogin bool, rememberMe bool) {
+	response := map[string]interface{}{"success": true}
+	if isDirectLogin {
+		// User accessed the gateway domain directly with no redirect target,
+		// send them to the user-management panel
+		response["redirectTarget"] = "/user"
+	} else if target.isGateway {
+		response["redirectTarget"] = target.url.String()
+	} else {
+		response["sessionId"] = gs.router.generateValidationCodeForUser(user, target.host)
+		response["redirectTarget"] = target.url.String()
+		response["sessionSetURL"] = gs.router.sessionSetURL(target)
+		response["rememberMe"] = rememberMe
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(response)
 }
 
 // handleLogin processes login requests
@@ -355,24 +381,10 @@ func (gs *GatewayServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 		redirectTarget = protocolScheme + "://" + r.Host + "/user" // default to user portal if redirect URL is missing
 	}
 
-	parsedTarget, err := url.Parse(redirectTarget)
-
-	if err != nil || parsedTarget.Host == "" {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]interface{}{
-			"success": false,
-			"error":   "Invalid redirect target",
-		})
+	target, err := gs.resolveRedirect(r, redirectTarget)
+	if err != nil {
+		writeInvalidRedirect(w)
 		return
-	}
-
-	host := parsedTarget.Hostname()
-	port := parsedTarget.Port()
-
-	targetProtocol := parsedTarget.Scheme
-	if targetProtocol == "" {
-		targetProtocol = "http"
 	}
 
 	u, err := gs.router.getUserByUsernameOrEmail(username)
@@ -386,7 +398,7 @@ func (gs *GatewayServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !gs.router.ValidateUserAccessToHost(u.Username, host) {
+	if !gs.router.ValidateUserAccessToHost(u.Username, target.host) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
 		json.NewEncoder(w).Encode(map[string]interface{}{
@@ -396,7 +408,7 @@ func (gs *GatewayServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//User can access this host
+	// User can access this host
 	rememberMe := false
 	if r.FormValue("remember_me") == "on" || strings.EqualFold(r.FormValue("remember_me"), "true") {
 		rememberMe = true
@@ -411,9 +423,6 @@ func (gs *GatewayServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 		totpToken := gs.router.generateSessionToken()
 		gs.router.pendingTOTPSessions.Store(totpToken, &PendingTOTPSession{
 			Username:       u.Username,
-			Host:           host,
-			Port:           port,
-			Protocol:       targetProtocol,
 			RedirectTarget: redirectTarget,
 			IsDirectLogin:  isDirectLogin,
 			RememberMe:     rememberMe,
@@ -432,7 +441,7 @@ func (gs *GatewayServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Generate a cookie for the authentication gateway domain with Domain
+	// Generate a cookie for the authentication gateway domain with Domain
 	// this way next time this user is redirected to the gateway for authentication,
 	// the cookie will be included in the request and the gateway can recognize the user and skip the login step
 	cookieDuration := gs.router.Options.CookieDuration
@@ -468,34 +477,7 @@ func (gs *GatewayServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 		gs.router.removeGatewaySession(sessionToken)
 	})
 
-	// Direct login: user accessed the gateway domain directly with no redirect target.
-	// Issue the session cookie and send them to the user-management panel.
-	if isDirectLogin {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(map[string]interface{}{
-			"success":        true,
-			"redirectTarget": "/user",
-		})
-		return
-	}
-
-	sessionId := gs.router.generateValidationCodeForUser(u)
-	hostWithPort := host
-	if port != "" {
-		hostWithPort = host + ":" + port
-	}
-	sessionSetURL := fmt.Sprintf("%s://%s/%s", targetProtocol, hostWithPort, strings.TrimPrefix(gs.router.Options.SSOSessionSetURL, "/"))
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"success":        true,
-		"sessionId":      sessionId,
-		"redirectTarget": redirectTarget,
-		"sessionSetURL":  sessionSetURL,
-		"rememberMe":     rememberMe,
-	})
+	gs.writeLoginSuccess(w, u, target, isDirectLogin, rememberMe)
 }
 
 // handleNoAccessPage serves the access-denied page when an authenticated user
@@ -676,6 +658,14 @@ func (gs *GatewayServer) handleTOTPVerify(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	// The target was valid when the password was accepted, but the proxy rules
+	// may have changed since
+	target, err := gs.resolveRedirect(r, pending.RedirectTarget)
+	if err != nil {
+		writeInvalidRedirect(w)
+		return
+	}
+
 	// TOTP is valid – create the gateway session exactly as handleLogin would.
 	cookieDuration := gs.router.Options.CookieDuration
 	if pending.RememberMe {
@@ -705,33 +695,5 @@ func (gs *GatewayServer) handleTOTPVerify(w http.ResponseWriter, r *http.Request
 		MaxAge:   cookieDuration,
 	})
 
-	// Direct login: user accessed the gateway domain directly with no redirect target.
-	// Issue the session cookie and send them to the user-management panel.
-	if pending.IsDirectLogin {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(map[string]interface{}{
-			"success":        true,
-			"redirectTarget": "/user",
-		})
-		return
-	}
-
-	sessionId := gs.router.generateValidationCodeForUser(u)
-	hostWithPort := pending.Host
-	if pending.Port != "" {
-		hostWithPort = pending.Host + ":" + pending.Port
-	}
-	sessionSetURL := fmt.Sprintf("%s://%s/%s", pending.Protocol, hostWithPort,
-		strings.TrimPrefix(gs.router.Options.SSOSessionSetURL, "/"))
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"success":        true,
-		"sessionId":      sessionId,
-		"redirectTarget": pending.RedirectTarget,
-		"sessionSetURL":  sessionSetURL,
-		"rememberMe":     pending.RememberMe,
-	})
+	gs.writeLoginSuccess(w, u, target, pending.IsDirectLogin, pending.RememberMe)
 }

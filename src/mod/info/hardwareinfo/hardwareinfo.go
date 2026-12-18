@@ -110,10 +110,11 @@ func (s *Server) GetArOZInfo(w http.ResponseWriter, r *http.Request) {
 }
 
 func wmicGetinfo(wmicName string, itemName string) []string {
-	//get systeminfo
+	// get systeminfo
 	var InfoStorage []string
 
 	cmd := exec.Command("chcp", "65001")
+	cmd.CombinedOutput() // execute the command to change code page to UTF-8
 
 	cmd = exec.Command("wmic", wmicName, "list", "full", "/format:list")
 	if wmicName == "os" {
@@ -137,7 +138,6 @@ func wmicGetinfo(wmicName string, itemName string) []string {
 				InfoStorage = append(InfoStorage, strSplitedConfigReplaced)
 			}
 		}
-
 	}
 	if len(InfoStorage) == 0 {
 		InfoStorage = append(InfoStorage, "Undefined")
@@ -146,7 +146,7 @@ func wmicGetinfo(wmicName string, itemName string) []string {
 }
 
 func filterGrepResults(result string, sep string) string {
-	if strings.Contains(result, sep) == false {
+	if !strings.Contains(result, sep) {
 		return result
 	}
 	tmp := strings.Split(result, sep)

@@ -14,8 +14,8 @@ import (
 )
 
 type AuthentikRouterOptions struct {
-	UseHTTPS     bool   //If the Authentik server is using HTTPS
-	AuthentikURL string //The URL of the Authentik server
+	UseHTTPS     bool   // If the Authentik server is using HTTPS
+	AuthentikURL string // The URL of the Authentik server
 	Logger       *logger.Logger
 	Database     *database.Database
 }
@@ -28,7 +28,7 @@ type AuthentikRouter struct {
 func NewAuthentikRouter(options *AuthentikRouterOptions) *AuthentikRouter {
 	options.Database.NewTable("authentik")
 
-	//Read settings from database, if exists
+	// Read settings from database, if exists
 	options.Database.Read("authentik", "authentikURL", &options.AuthentikURL)
 	options.Database.Read("authentik", "useHTTPS", &options.UseHTTPS)
 
@@ -40,7 +40,7 @@ func NewAuthentikRouter(options *AuthentikRouterOptions) *AuthentikRouter {
 // HandleSetAuthentikURLAndHTTPS is the internal handler for setting the Authentik URL and HTTPS
 func (ar *AuthentikRouter) HandleSetAuthentikURLAndHTTPS(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
-		//Return the current settings
+		// Return the current settings
 		js, _ := json.Marshal(map[string]interface{}{
 			"useHTTPS":     ar.options.UseHTTPS,
 			"authentikURL": ar.options.AuthentikURL,
@@ -49,7 +49,7 @@ func (ar *AuthentikRouter) HandleSetAuthentikURLAndHTTPS(w http.ResponseWriter, 
 		utils.SendJSONResponse(w, string(js))
 		return
 	} else if r.Method == http.MethodPost {
-		//Update the settings
+		// Update the settings
 		AuthentikURL, err := utils.PostPara(r, "authentikURL")
 		if err != nil {
 			utils.SendErrorResponse(w, "authentikURL not found")
@@ -61,11 +61,11 @@ func (ar *AuthentikRouter) HandleSetAuthentikURLAndHTTPS(w http.ResponseWriter, 
 			useHTTPS = false
 		}
 
-		//Write changes to runtime
+		// Write changes to runtime
 		ar.options.AuthentikURL = AuthentikURL
 		ar.options.UseHTTPS = useHTTPS
 
-		//Write changes to database
+		// Write changes to database
 		ar.options.Database.Write("authentik", "authentikURL", AuthentikURL)
 		ar.options.Database.Write("authentik", "useHTTPS", useHTTPS)
 
@@ -74,7 +74,6 @@ func (ar *AuthentikRouter) HandleSetAuthentikURLAndHTTPS(w http.ResponseWriter, 
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-
 }
 
 // HandleAuthentikAuth is the internal handler for Authentik authentication
@@ -96,7 +95,7 @@ func (ar *AuthentikRouter) HandleAuthentikAuth(w http.ResponseWriter, r *http.Re
 	}
 
 	authentikBaseURL := protocol + "://" + ar.options.AuthentikURL
-	//Remove tailing slash if any
+	// Remove tailing slash if any
 	authentikBaseURL = strings.TrimSuffix(authentikBaseURL, "/")
 
 	scheme := "http"
@@ -136,7 +135,7 @@ func (ar *AuthentikRouter) HandleAuthentikAuth(w http.ResponseWriter, r *http.Re
 		return nil
 	}
 
-	//Make a request to Authentik to verify the request
+	// Make a request to Authentik to verify the request
 	req, err := http.NewRequest(http.MethodGet, authentikBaseURL+"/"+outpostPrefix+"/auth/nginx", nil)
 	if err != nil {
 		ar.options.Logger.PrintAndLog("Authentik", "Unable to create request", err)

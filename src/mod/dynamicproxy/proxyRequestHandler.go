@@ -7,14 +7,17 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
+	"imuslab.com/zoraxy/mod/access"
 	"imuslab.com/zoraxy/mod/dynamicproxy/dpcore"
 	"imuslab.com/zoraxy/mod/dynamicproxy/errorpage"
 	"imuslab.com/zoraxy/mod/dynamicproxy/loadbalance"
 	"imuslab.com/zoraxy/mod/dynamicproxy/rewrite"
+	"imuslab.com/zoraxy/mod/netutils"
 	"imuslab.com/zoraxy/mod/plugins"
 	"imuslab.com/zoraxy/mod/statistic"
 	"imuslab.com/zoraxy/mod/websocketproxy"
@@ -41,45 +44,45 @@ func (router *Router) GetProxyEndpointFromHostname(hostname string) *ProxyEndpoi
 	hostname = strings.ToLower(hostname)
 	ep, ok := router.ProxyEndpoints.Load(hostname)
 	if ok {
-		//Exact hit
+		// Exact hit
 		targetSubdomainEndpoint = ep.(*ProxyEndpoint)
 		if !targetSubdomainEndpoint.Disabled {
 			return targetSubdomainEndpoint
 		}
 	}
 
-	//No hit. Try with wildcard and alias
+	// No hit. Try with wildcard and alias
 	matchProxyEndpoints := []*ProxyEndpoint{}
 	router.ProxyEndpoints.Range(func(k, v interface{}) bool {
 		ep := v.(*ProxyEndpoint)
 		if ep.Disabled {
-			//Skip disabled endpoint
+			// Skip disabled endpoint
 			return true
 		}
 
 		match, err := filepath.Match(ep.RootOrMatchingDomain, hostname)
 		if err != nil {
-			//Bad pattern. Skip this rule
+			// Bad pattern. Skip this rule
 			return true
 		}
 
 		if match {
-			//Wildcard matches. Skip checking alias
+			// Wildcard matches. Skip checking alias
 			matchProxyEndpoints = append(matchProxyEndpoints, ep)
 			return true
 		}
 
-		//Wildcard not match. Check for alias
+		// Wildcard not match. Check for alias
 		if len(ep.MatchingDomainAlias) > 0 {
 			for _, aliasDomain := range ep.MatchingDomainAlias {
 				match, err := filepath.Match(aliasDomain, hostname)
 				if err != nil {
-					//Bad pattern. Skip this alias
+					// Bad pattern. Skip this alias
 					continue
 				}
 
 				if match {
-					//This alias match
+					// This alias match
 					matchProxyEndpoints = append(matchProxyEndpoints, ep)
 					return true
 				}
@@ -120,7 +123,7 @@ func (router *Router) rewriteURL(rooturl string, requestURL string) string {
 	rewrittenURL := requestURL
 	rewrittenURL = strings.TrimPrefix(rewrittenURL, strings.TrimSuffix(rooturl, "/"))
 
-	path, query, hasQuery := strings.Cut(rewrittenURL, "?") //Fixed #1216
+	path, query, hasQuery := strings.Cut(rewrittenURL, "?") // Fixed #1216
 	if strings.Contains(path, "//") {
 		path = strings.ReplaceAll(path, "//", "/")
 	}
@@ -141,12 +144,12 @@ func (h *ProxyHandler) upstreamHostSwap(w http.ResponseWriter, r *http.Request, 
 	}
 	loopbackProxyEndpoint := h.Parent.GetProxyEndpointFromHostname(upstreamHostname)
 	if loopbackProxyEndpoint != nil && loopbackProxyEndpoint != currentTarget {
-		//This is a loopback request. Swap the target to the loopback target
-		//h.Parent.Option.Logger.PrintAndLog("proxy", "Detected a loopback request to self. Swap the target to "+loopbackProxyEndpoint.RootOrMatchingDomain, nil)
+		// This is a loopback request. Swap the target to the loopback target
+		// h.Parent.Option.Logger.PrintAndLog("proxy", "Detected a loopback request to self. Swap the target to "+loopbackProxyEndpoint.RootOrMatchingDomain, nil)
 		if loopbackProxyEndpoint.IsEnabled() {
 			h.hostRequest(w, r, loopbackProxyEndpoint)
 		} else {
-			//Endpoint disabled, return 521
+			// Endpoint disabled, return 521
 			serveProxyRequestError(w, 521, h.Parent, errorpage.ActionProxyError)
 			h.Parent.logRequest(r, false, 521, "host-http", r.Host, upstreamHostname, currentTarget)
 		}
@@ -155,10 +158,33 @@ func (h *ProxyHandler) upstreamHostSwap(w http.ResponseWriter, r *http.Request, 
 	return false
 }
 
+// Client IP headers that are only forwarded when set by a trusted proxy
+var clientIPHeaders = []string{"Forwarded", "X-Forwarded-For", "X-Real-Ip", "CF-Connecting-IP", "Fastly-Client-IP"}
+
+// setForwardedHeaders prepares the forwarding headers of a request before it is sent to the upstream
+func (router *Router) setForwardedHeaders(r *http.Request) {
+	r.Header.Set("X-Forwarded-Host", r.Host)
+	r.Header.Set("X-Forwarded-Server", "zoraxy-"+router.Option.HostUUID)
+
+	accessController := router.Option.AccessController
+	if accessController != nil && accessController.IsTrustedProxy(netutils.GetRequesterIPUntrusted(r)) {
+		if clientIP := access.CloudflareClientIP(r); clientIP != "" {
+			r.Header.Set("X-Real-Ip", clientIP)
+		}
+		return
+	}
+	for name := range r.Header {
+		if slices.ContainsFunc(clientIPHeaders, func(h string) bool {
+			return strings.EqualFold(h, strings.ReplaceAll(name, "_", "-"))
+		}) {
+			delete(r.Header, name)
+		}
+	}
+}
+
 // Handle host request
 func (h *ProxyHandler) hostRequest(w http.ResponseWriter, r *http.Request, target *ProxyEndpoint) {
-	r.Header.Set("X-Forwarded-Host", r.Host)
-	r.Header.Set("X-Forwarded-Server", "zoraxy-"+h.Parent.Option.HostUUID)
+	h.Parent.setForwardedHeaders(r)
 	reqHostname := r.Host
 
 	/* Load balancing */
@@ -172,7 +198,7 @@ func (h *ProxyHandler) hostRequest(w http.ResponseWriter, r *http.Request, targe
 
 	/* Upstream Host Swap (use to detect loopback to self) */
 	if h.upstreamHostSwap(w, r, selectedUpstream, target) {
-		//Request handled by the loopback handler
+		// Request handled by the loopback handler
 		return
 	}
 
@@ -185,18 +211,18 @@ func (h *ProxyHandler) hostRequest(w http.ResponseWriter, r *http.Request, targe
 	if r.URL != nil {
 		r.Host = r.URL.Host
 	} else {
-		//Fallback when the upstream proxy screw something up in the header
+		// Fallback when the upstream proxy screw something up in the header
 		r.URL, _ = url.Parse(reqHostname)
 	}
 
-	//Populate the user-defined headers with the values from the request
+	// Populate the user-defined headers with the values from the request
 	headerRewriteOptions := GetDefaultHeaderRewriteRules()
 	if target.HeaderRewriteRules != nil {
 		headerRewriteOptions = target.HeaderRewriteRules
 	}
 	rewrittenUserDefinedHeaders := rewrite.PopulateRequestHeaderVariables(r, headerRewriteOptions.UserDefinedHeaders)
 
-	//Build downstream and upstream header rules
+	// Build downstream and upstream header rules
 	upstreamHeaders, downstreamHeaders := rewrite.SplitUpDownStreamHeaders(&rewrite.HeaderRewriteOptions{
 		UserDefinedHeaders:           rewrittenUserDefinedHeaders,
 		HSTSMaxAge:                   headerRewriteOptions.HSTSMaxAge,
@@ -205,7 +231,7 @@ func (h *ProxyHandler) hostRequest(w http.ResponseWriter, r *http.Request, targe
 		PermissionPolicy:             headerRewriteOptions.PermissionPolicy,
 	})
 
-	//Handle the request reverse proxy
+	// Handle the request reverse proxy
 	rrr := &dpcore.ResponseRewriteRuleSet{
 		ProxyDomain:                    selectedUpstream.OriginIpOrDomain,
 		OriginalHost:                   reqHostname,
@@ -227,7 +253,7 @@ func (h *ProxyHandler) hostRequest(w http.ResponseWriter, r *http.Request, targe
 	}
 	statusCode, err := selectedUpstream.ServeHTTP(w, r, rrr)
 
-	//validate the error
+	// validate the error
 	var dnsError *net.DNSError
 	upstreamHostname := selectedUpstream.OriginIpOrDomain
 	if err != nil {
@@ -235,12 +261,13 @@ func (h *ProxyHandler) hostRequest(w http.ResponseWriter, r *http.Request, targe
 			serveProxyRequestError(w, 404, h.Parent, errorpage.ActionHostError)
 			h.Parent.logRequest(r, false, 404, "host-http", reqHostname, upstreamHostname, target)
 		} else if errors.Is(err, context.Canceled) {
-			//Request canceled by client, usually due to manual refresh before page load
+			// Request canceled by client, usually due to manual refresh before page load
 			http.Error(w, "Request canceled", http.StatusRequestTimeout)
 			h.Parent.logRequest(r, false, http.StatusRequestTimeout, "host-http", reqHostname, upstreamHostname, target)
 		} else {
-			serveProxyRequestError(w, 521, h.Parent, errorpage.ActionProxyError)
-			h.Parent.logRequest(r, false, 521, "host-http", reqHostname, upstreamHostname, target)
+			errAction, errStatusCode := upstreamErrorResponse(statusCode, err)
+			serveProxyRequestError(w, errStatusCode, h.Parent, errAction)
+			h.Parent.logRequest(r, false, errStatusCode, "host-http", reqHostname, upstreamHostname, target)
 		}
 		return
 	}
@@ -254,16 +281,16 @@ func (h *ProxyHandler) hostWebSocketRequest(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "WebSocket connections are disabled for this endpoint", http.StatusForbidden)
 		return
 	}
-	//Handle WebSocket request. Forward the custom Upgrade header and rewrite origin
+	// Handle WebSocket request. Forward the custom Upgrade header and rewrite origin
 	r.Header.Set("Zr-Origin-Upgrade", "websocket")
 	requestURL := r.URL.String()
 	wsRedirectionEndpoint := selectedUpstream.OriginIpOrDomain
 	if wsRedirectionEndpoint[len(wsRedirectionEndpoint)-1:] != "/" {
-		//Append / to the end of the redirection endpoint if not exists
+		// Append / to the end of the redirection endpoint if not exists
 		wsRedirectionEndpoint = wsRedirectionEndpoint + "/"
 	}
 	if len(requestURL) > 0 && requestURL[:1] == "/" {
-		//Remove starting / from request URL if exists
+		// Remove starting / from request URL if exists
 		requestURL = requestURL[1:]
 	}
 	u, _ := url.Parse("ws://" + wsRedirectionEndpoint + requestURL)
@@ -292,7 +319,7 @@ func (h *ProxyHandler) hostWebSocketRequest(w http.ResponseWriter, r *http.Reque
 // Handle vdir type request
 func (h *ProxyHandler) vdirRequest(w http.ResponseWriter, r *http.Request, target *VirtualDirectoryEndpoint) {
 	if target.BlockAccess {
-		//Virtual directory set to block access. Respond with error page instead of proxying
+		// Virtual directory set to block access. Respond with error page instead of proxying
 		statusCode := target.GetBlockStatusCode()
 		h.Parent.errorPages().ServeErrorPage(w, errorpage.ActionVdirBlock, statusCode)
 		h.Parent.logRequest(r, false, statusCode, "vdir-block", r.Host, "", target.parent)
@@ -301,15 +328,14 @@ func (h *ProxyHandler) vdirRequest(w http.ResponseWriter, r *http.Request, targe
 
 	rewriteURL := h.Parent.rewriteURL(target.MatchingPath, r.RequestURI)
 	r.URL, _ = url.Parse(rewriteURL)
-	r.Header.Set("X-Forwarded-Host", r.Host)
-	r.Header.Set("X-Forwarded-Server", "zoraxy-"+h.Parent.Option.HostUUID)
+	h.Parent.setForwardedHeaders(r)
 
 	if isWebSocketRequest(r) {
 		if target.parent.DisableWebSocket {
 			http.Error(w, "WebSocket connections are disabled for this endpoint", http.StatusForbidden)
 			return
 		}
-		//Handle WebSocket request. Forward the custom Upgrade header and rewrite origin
+		// Handle WebSocket request. Forward the custom Upgrade header and rewrite origin
 		r.Header.Set("Zr-Origin-Upgrade", "websocket")
 		wsRedirectionEndpoint := target.Domain
 		if wsRedirectionEndpoint[len(wsRedirectionEndpoint)-1:] != "/" {
@@ -327,8 +353,8 @@ func (h *ProxyHandler) vdirRequest(w http.ResponseWriter, r *http.Request, targe
 		h.Parent.logRequest(r, true, 101, "vdir-websocket", r.Host, target.Domain, target.parent)
 		wspHandler := websocketproxy.NewProxy(u, websocketproxy.Options{
 			SkipTLSValidation:              target.SkipCertValidations,
-			SkipOriginCheck:                true,                                       //You should not use websocket via virtual directory. But keep this to true for compatibility
-			CopyAllHeaders:                 target.parent.EnableWebsocketCustomHeaders, //Left this as default to prevent nginx user setting / as vdir
+			SkipOriginCheck:                true,                                       // You should not use websocket via virtual directory. But keep this to true for compatibility
+			CopyAllHeaders:                 target.parent.EnableWebsocketCustomHeaders, // Left this as default to prevent nginx user setting / as vdir
 			UserDefinedHeaders:             target.parent.HeaderRewriteRules.UserDefinedHeaders,
 			Logger:                         h.Parent.Option.Logger,
 			Timeout:                        target.parent.WebsocketTimeout,
@@ -343,11 +369,11 @@ func (h *ProxyHandler) vdirRequest(w http.ResponseWriter, r *http.Request, targe
 	if r.URL != nil {
 		r.Host = r.URL.Host
 	} else {
-		//Fallback when the upstream proxy screw something up in the header
+		// Fallback when the upstream proxy screw something up in the header
 		r.URL, _ = url.Parse(reqHostname)
 	}
 
-	//Populate the user-defined headers with the values from the request
+	// Populate the user-defined headers with the values from the request
 	headerRewriteOptions := GetDefaultHeaderRewriteRules()
 	if target.parent.HeaderRewriteRules != nil {
 		headerRewriteOptions = target.parent.HeaderRewriteRules
@@ -355,7 +381,7 @@ func (h *ProxyHandler) vdirRequest(w http.ResponseWriter, r *http.Request, targe
 
 	rewrittenUserDefinedHeaders := rewrite.PopulateRequestHeaderVariables(r, headerRewriteOptions.UserDefinedHeaders)
 
-	//Build downstream and upstream header rules, use the parent (subdomain) endpoint's headers
+	// Build downstream and upstream header rules, use the parent (subdomain) endpoint's headers
 	upstreamHeaders, downstreamHeaders := rewrite.SplitUpDownStreamHeaders(&rewrite.HeaderRewriteOptions{
 		UserDefinedHeaders:           rewrittenUserDefinedHeaders,
 		HSTSMaxAge:                   headerRewriteOptions.HSTSMaxAge,
@@ -364,7 +390,7 @@ func (h *ProxyHandler) vdirRequest(w http.ResponseWriter, r *http.Request, targe
 		PermissionPolicy:             headerRewriteOptions.PermissionPolicy,
 	})
 
-	//Handle the virtual directory reverse proxy request
+	// Handle the virtual directory reverse proxy request
 	rrr := &dpcore.ResponseRewriteRuleSet{
 		ProxyDomain:                    target.Domain,
 		OriginalHost:                   reqHostname,
@@ -392,14 +418,14 @@ func (h *ProxyHandler) vdirRequest(w http.ResponseWriter, r *http.Request, targe
 			//log.Println(err.Error())
 			h.Parent.logRequest(r, false, 404, "vdir-http", reqHostname, target.Domain, target.parent)
 		} else {
-			serveProxyRequestError(w, 521, h.Parent, errorpage.ActionProxyError)
+			errAction, errStatusCode := upstreamErrorResponse(statusCode, err)
+			serveProxyRequestError(w, errStatusCode, h.Parent, errAction)
 			//log.Println(err.Error())
-			h.Parent.logRequest(r, false, 521, "vdir-http", reqHostname, target.Domain, target.parent)
+			h.Parent.logRequest(r, false, errStatusCode, "vdir-http", reqHostname, target.Domain, target.parent)
 		}
 		return
 	}
 	h.Parent.logUpstreamResponse(r, statusCode, "vdir-http", reqHostname, target.Domain, target.parent, rrr)
-
 }
 
 // Check if a request should be written to the request log. succ follows the statistic
@@ -428,16 +454,16 @@ func (ep *ProxyEndpoint) shouldCollectStatistic(succ bool) bool {
 
 // Forward types of requests that are rejected by Zoraxy's own rules instead of being served by an upstream
 var blockedForwardTypes = map[string]bool{
-	"blacklist":        true, //Access rule blacklist
-	"whitelist":        true, //Access rule whitelist
-	"ratelimit":        true, //Rate limit exceeded
-	"exploit-blocked":  true, //Exploit detection
-	"captcha-required": true, //Captcha challenge not passed
-	"mtls-blocked":     true, //Client certificate rejected
-	"plugin-deny":      true, //Dynamic capture plugin denied the request
-	"vdir-block":       true, //Virtual directory set to block access
-	"root-no_resp":     true, //Unknown host dropped by the default site
-	"root-teapot":      true, //Unknown host rejected by the default site
+	"blacklist":        true, // Access rule blacklist
+	"whitelist":        true, // Access rule whitelist
+	"ratelimit":        true, // Rate limit exceeded
+	"exploit-blocked":  true, // Exploit detection
+	"captcha-required": true, // Captcha challenge not passed
+	"mtls-blocked":     true, // Client certificate rejected
+	"plugin-deny":      true, // Dynamic capture plugin denied the request
+	"vdir-block":       true, // Virtual directory set to block access
+	"root-no_resp":     true, // Unknown host dropped by the default site
+	"root-teapot":      true, // Unknown host rejected by the default site
 }
 
 // Log a request that has been served by an upstream, carrying the upstream response information for statistics
@@ -523,6 +549,29 @@ func (router *Router) errorPages() *errorpage.Manager {
 		return nil
 	}
 	return router.Option.ErrorPageManager
+}
+
+// upstreamErrorResponse returns the error page action and status code used
+// when the request to the upstream failed. An upstream that cannot be reached
+// (connection refused, reset, TLS failure...) is a 502 Bad Gateway and one
+// that does not answer in time is a 504 Gateway Timeout, so clients, monitors
+// and retry logic see the standard gateway errors. Anything else keeps the
+// legacy proxy error action and its 521.
+func upstreamErrorResponse(proxyStatusCode int, err error) (errorpage.Action, int) {
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return errorpage.ActionUpstreamTimeout, http.StatusGatewayTimeout
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return errorpage.ActionUpstreamTimeout, http.StatusGatewayTimeout
+	}
+	switch proxyStatusCode {
+	case http.StatusBadGateway:
+		return errorpage.ActionUpstreamUnreachable, http.StatusBadGateway
+	case http.StatusGatewayTimeout:
+		return errorpage.ActionUpstreamTimeout, http.StatusGatewayTimeout
+	}
+	return errorpage.ActionProxyError, 521
 }
 
 // Serve error page with status code, using the template assigned to the action in the error page manager

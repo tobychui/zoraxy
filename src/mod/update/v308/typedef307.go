@@ -74,8 +74,8 @@ type v307BasicAuthExceptionRule struct {
 type v307HeaderDirection int
 
 const (
-	HeaderDirection_ZoraxyToUpstream   v307HeaderDirection = 0 //Inject (or remove) header to request out-going from Zoraxy to backend server
-	HeaderDirection_ZoraxyToDownstream v307HeaderDirection = 1 //Inject (or remove) header to request out-going from Zoraxy to client (e.g. browser)
+	HeaderDirection_ZoraxyToUpstream   v307HeaderDirection = 0 // Inject (or remove) header to request out-going from Zoraxy to backend server
+	HeaderDirection_ZoraxyToDownstream v307HeaderDirection = 1 // Inject (or remove) header to request out-going from Zoraxy to client (e.g. browser)
 )
 
 // User defined headers to add into a proxy endpoint
@@ -83,56 +83,56 @@ type v307UserDefinedHeader struct {
 	Direction v307HeaderDirection
 	Key       string
 	Value     string
-	IsRemove  bool //Instead of set, remove this key instead
+	IsRemove  bool // Instead of set, remove this key instead
 }
 
 // The original proxy endpoint structure from v3.0.7
 type v307ProxyEndpoint struct {
-	ProxyType            int      //The type of this proxy, see const def
-	RootOrMatchingDomain string   //Matching domain for host, also act as key
-	MatchingDomainAlias  []string //A list of domains that alias to this rule
-	Domain               string   //Domain or IP to proxy to
+	ProxyType            int      // The type of this proxy, see const def
+	RootOrMatchingDomain string   // Matching domain for host, also act as key
+	MatchingDomainAlias  []string // A list of domains that alias to this rule
+	Domain               string   // Domain or IP to proxy to
 
-	//TLS/SSL Related
-	RequireTLS               bool //Target domain require TLS
-	BypassGlobalTLS          bool //Bypass global TLS setting options if TLS Listener enabled (parent.tlsListener != nil)
-	SkipCertValidations      bool //Set to true to accept self signed certs
-	SkipWebSocketOriginCheck bool //Skip origin check on websocket upgrade connections
+	// TLS/SSL Related
+	RequireTLS               bool // Target domain require TLS
+	BypassGlobalTLS          bool // Bypass global TLS setting options if TLS Listener enabled (parent.tlsListener != nil)
+	SkipCertValidations      bool // Set to true to accept self signed certs
+	SkipWebSocketOriginCheck bool // Skip origin check on websocket upgrade connections
 
-	//Virtual Directories
+	// Virtual Directories
 	VirtualDirectories []*v307VirtualDirectoryEndpoint
 
-	//Custom Headers
-	UserDefinedHeaders           []*v307UserDefinedHeader //Custom headers to append when proxying requests from this endpoint
-	HSTSMaxAge                   int64                    //HSTS max age, set to 0 for disable HSTS headers
-	EnablePermissionPolicyHeader bool                     //Enable injection of permission policy header
-	PermissionPolicy             *v307PermissionsPolicy   //Permission policy header
+	// Custom Headers
+	UserDefinedHeaders           []*v307UserDefinedHeader // Custom headers to append when proxying requests from this endpoint
+	HSTSMaxAge                   int64                    // HSTS max age, set to 0 for disable HSTS headers
+	EnablePermissionPolicyHeader bool                     // Enable injection of permission policy header
+	PermissionPolicy             *v307PermissionsPolicy   // Permission policy header
 
-	//Authentication
-	RequireBasicAuth        bool                          //Set to true to request basic auth before proxy
-	BasicAuthCredentials    []*v307BasicAuthCredentials   //Basic auth credentials
-	BasicAuthExceptionRules []*v307BasicAuthExceptionRule //Path to exclude in a basic auth enabled proxy target
+	// Authentication
+	RequireBasicAuth        bool                          // Set to true to request basic auth before proxy
+	BasicAuthCredentials    []*v307BasicAuthCredentials   // Basic auth credentials
+	BasicAuthExceptionRules []*v307BasicAuthExceptionRule // Path to exclude in a basic auth enabled proxy target
 
 	// Rate Limiting
 	RequireRateLimit bool
 	RateLimit        int64 // Rate limit in requests per second
 
-	//Access Control
-	AccessFilterUUID string //Access filter ID
+	// Access Control
+	AccessFilterUUID string // Access filter ID
 
-	Disabled bool //If the rule is disabled
+	Disabled bool // If the rule is disabled
 
-	//Fallback routing logic (Special Rule Sets Only)
-	DefaultSiteOption int    //Fallback routing logic options
-	DefaultSiteValue  string //Fallback routing target, optional
+	// Fallback routing logic (Special Rule Sets Only)
+	DefaultSiteOption int    // Fallback routing logic options
+	DefaultSiteValue  string // Fallback routing target, optional
 }
 
 // A Virtual Directory endpoint, provide a subset of ProxyEndpoint for better
 // program structure than directly using ProxyEndpoint
 type v307VirtualDirectoryEndpoint struct {
-	MatchingPath        string //Matching prefix of the request path, also act as key
-	Domain              string //Domain or IP to proxy to
-	RequireTLS          bool   //Target domain require TLS
-	SkipCertValidations bool   //Set to true to accept self signed certs
-	Disabled            bool   //If the rule is enabled
+	MatchingPath        string // Matching prefix of the request path, also act as key
+	Domain              string // Domain or IP to proxy to
+	RequireTLS          bool   // Target domain require TLS
+	SkipCertValidations bool   // Set to true to accept self signed certs
+	Disabled            bool   // If the rule is enabled
 }

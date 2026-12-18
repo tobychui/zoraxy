@@ -33,7 +33,7 @@ func removeHeaders(header http.Header) {
 		}
 	}
 
-	//Restore the Upgrade header if any
+	// Restore the Upgrade header if any
 	if header.Get("Zr-Origin-Upgrade") != "" {
 		header.Set("Upgrade", header.Get("Zr-Origin-Upgrade"))
 		header.Del("Zr-Origin-Upgrade")
@@ -48,7 +48,7 @@ func setNoCacheHeader(header http.Header) {
 
 // rewriteUserAgent rewrite the user agent based on incoming request
 func rewriteUserAgent(header http.Header, UA string) {
-	//Hide Go-HTTP-Client UA if the client didnt sent us one
+	// Hide Go-HTTP-Client UA if the client didnt sent us one
 	if header.Get("User-Agent") == "" {
 		// If the outbound request doesn't have a User-Agent header set,
 		// don't send the default Go HTTP client User-Agent
@@ -74,14 +74,14 @@ func addXForwardedForHeader(req *http.Request) {
 		}
 
 		if req.Header.Get("X-Real-Ip") == "" {
-			//Check if CF-Connecting-IP header exists
+			// Check if CF-Connecting-IP header exists
 			CF_Connecting_IP := req.Header.Get("CF-Connecting-IP")
 			Fastly_Client_IP := req.Header.Get("Fastly-Client-IP")
 			if CF_Connecting_IP != "" {
-				//Use CF Connecting IP
+				// Use CF Connecting IP
 				req.Header.Set("X-Real-Ip", CF_Connecting_IP)
 			} else if Fastly_Client_IP != "" {
-				//Use Fastly Client IP
+				// Use Fastly Client IP
 				req.Header.Set("X-Real-Ip", Fastly_Client_IP)
 			} else {
 				// Not exists. Fill it in with first entry in X-Forwarded-For
@@ -101,19 +101,19 @@ func addXForwardedForHeader(req *http.Request) {
 func injectUserDefinedHeaders(header http.Header, userHeaders [][]string) {
 	for _, userHeader := range userHeaders {
 		if len(userHeader) == 0 {
-			//End of header slice
+			// End of header slice
 			return
 		}
 		headerKey := userHeader[0]
 		headerValue := userHeader[1]
 		if headerValue == "" {
-			//Remove header from head
+			// Remove header from head
 			header.Del(headerKey)
 			continue
 		}
 
-		//Default: Set header value
-		header.Del(headerKey) //Remove header if it already exists
+		// Default: Set header value
+		header.Del(headerKey) // Remove header if it already exists
 		header.Set(headerKey, headerValue)
 	}
 }

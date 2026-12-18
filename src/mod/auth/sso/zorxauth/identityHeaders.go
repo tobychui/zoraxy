@@ -176,10 +176,10 @@ func (ar *AuthRouter) setAuthHeaders(r *http.Request, user *User) {
 	names := ar.identityHeaderNames()
 
 	r.Header.Set("X-Auth-Method", "zoraxy_sso")
-	r.Header.Set("Remote-User", headerSafeValue(user.Username)) //Authelia compatibility
-	r.Header.Set("Remote-Name", headerSafeValue(user.Username)) //Authelia compatibility
+	r.Header.Set("Remote-User", headerSafeValue(user.Username)) // Authelia compatibility
+	r.Header.Set("Remote-Name", headerSafeValue(user.Username)) // Authelia compatibility
 	if email := headerSafeValue(user.Email); email != "" {
-		r.Header.Set("Remote-Email", email) //Authelia compatibility
+		r.Header.Set("Remote-Email", email) // Authelia compatibility
 	}
 	if userID := headerSafeValue(user.ID); userID != "" {
 		r.Header.Set(names.UserID, userID)
@@ -198,6 +198,6 @@ func (ar *AuthRouter) setAuthHeaders(r *http.Request, user *User) {
 	// Authelia's Remote-Groups is a comma separated list, so a comma inside
 	// the name must not be read as a second group
 	if groups := strings.TrimSpace(strings.ReplaceAll(headerSafeValue(group.Name), ",", " ")); groups != "" {
-		r.Header.Set("Remote-Groups", groups) //Authelia compatibility
+		r.Header.Set("Remote-Groups", groups) // Authelia compatibility
 	}
 }

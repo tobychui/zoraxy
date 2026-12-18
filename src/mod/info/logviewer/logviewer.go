@@ -18,7 +18,7 @@ import (
 )
 
 type ViewerOption struct {
-	RootFolder string //The root folder to scan for log
+	RootFolder string // The root folder to scan for log
 }
 
 type Viewer struct {
@@ -30,14 +30,14 @@ type LogSummary struct {
 	TotalValid     int64              `json:"total_valid"`
 	TotalErrors    int64              `json:"total_errors"`
 	LogSource      string             `json:"log_source"`
-	RequestMethods map[string]int64   `json:"request_methods"` //Request methods (key: method, value: hit count)
-	HitPerDay      map[string]int64   `json:"hit_per_day"`     //Total hit count per day (key: date, value: hit count)
-	HiPerSite      map[string][]int64 `json:"hit_per_site"`    //origin to hit count per day (key: origin, value: []int64{hit count per day})
-	UniqueIPs      map[string]int64   `json:"unique_ips"`      //Unique IPs per day (key: date, value: unique IP count)
-	TopOrigins     map[string]int64   `json:"top_origins"`     //Top origins (key: origin, value: hit count)
-	TopUserAgents  map[string]int64   `json:"top_user_agents"` //Top user agents (key: user agent, value: hit count)
-	TopPaths       map[string]int64   `json:"top_paths"`       //Top paths (key: path, value: hit count)
-	TotalSize      int64              `json:"total_size"`      //Total size of the log file
+	RequestMethods map[string]int64   `json:"request_methods"` // Request methods (key: method, value: hit count)
+	HitPerDay      map[string]int64   `json:"hit_per_day"`     // Total hit count per day (key: date, value: hit count)
+	HiPerSite      map[string][]int64 `json:"hit_per_site"`    // origin to hit count per day (key: origin, value: []int64{hit count per day})
+	UniqueIPs      map[string]int64   `json:"unique_ips"`      // Unique IPs per day (key: date, value: unique IP count)
+	TopOrigins     map[string]int64   `json:"top_origins"`     // Top origins (key: origin, value: hit count)
+	TopUserAgents  map[string]int64   `json:"top_user_agents"` // Top user agents (key: user agent, value: hit count)
+	TopPaths       map[string]int64   `json:"top_paths"`       // Top paths (key: path, value: hit count)
+	TotalSize      int64              `json:"total_size"`      // Total size of the log file
 }
 
 type LogFile struct {
@@ -86,7 +86,7 @@ func (v *Viewer) HandleReadLog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//If filter is given, only return lines that contains the filter string
+	// If filter is given, only return lines that contains the filter string
 	if filter != "" {
 		lines := strings.Split(content, "\n")
 		filteredLines := []string{}
@@ -162,7 +162,7 @@ func (v *Viewer) HandleLogErrorSummary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Generate the error summary for log that is request and non 100 - 200 range status code
+	// Generate the error summary for log that is request and non 100 - 200 range status code
 	errorLines := [][]string{}
 	lines := strings.Split(content, "\n")
 	for _, line := range lines {
@@ -171,13 +171,13 @@ func (v *Viewer) HandleLogErrorSummary(w http.ResponseWriter, r *http.Request) {
 		}
 		// Only process router logs with a status code not in 1xx or 2xx
 		if strings.Contains(line, "[router:") {
-			//Extract date time from the line
+			// Extract date time from the line
 			timestamp := ""
 			if strings.HasPrefix(line, "[") && strings.Contains(line, "]") {
 				timestamp = line[1:strings.Index(line, "]")]
 			}
 
-			//Trim out the request metadata
+			// Trim out the request metadata
 			line = line[strings.LastIndex(line, "]")+1:]
 			fields := strings.Fields(strings.TrimSpace(line))
 
@@ -210,7 +210,7 @@ func (v *Viewer) ListLogFiles(showFullpath bool) map[string][]*LogFile {
 			catergory := filepath.Base(filepath.Dir(path))
 			logList, ok := result[catergory]
 			if !ok {
-				//this catergory hasn't been scanned before.
+				// this catergory hasn't been scanned before.
 				logList = []*LogFile{}
 			}
 
@@ -225,7 +225,7 @@ func (v *Viewer) ListLogFiles(showFullpath bool) map[string][]*LogFile {
 			}
 
 			filename := filepath.Base(path)
-			filename = strings.TrimSuffix(filename, ".log") //to handle cases where the filename ends of .log.gz
+			filename = strings.TrimSuffix(filename, ".log") // to handle cases where the filename ends of .log.gz
 
 			logList = append(logList, &LogFile{
 				Title:    strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)),
@@ -289,7 +289,7 @@ func (v *Viewer) senatizeLogFilenameInput(filename string) string {
 	if strings.Contains(filename, "..") {
 		return ""
 	}
-	//Check if .log.gz or .log exists
+	// Check if .log.gz or .log exists
 	if utils.FileExists(filepath.Join(v.option.RootFolder, filename+".log")) {
 		return filepath.Join(v.option.RootFolder, filename+".log")
 	}
@@ -304,7 +304,7 @@ func (v *Viewer) LoadLogFile(filename string) (string, error) {
 	// so we trim those first before proceeding
 	logFilepath := v.senatizeLogFilenameInput(filename)
 	if utils.FileExists(logFilepath) {
-		//Load it
+		// Load it
 		content, err := v.readLogFileContent(logFilepath)
 		if err != nil {
 			return "", err
@@ -313,7 +313,7 @@ func (v *Viewer) LoadLogFile(filename string) (string, error) {
 		return string(content), nil
 	}
 
-	//Also check .log.gz
+	// Also check .log.gz
 	logFilepathGz := logFilepath + ".gz"
 	if utils.FileExists(logFilepathGz) {
 		content, err := v.readLogFileContent(logFilepathGz)
@@ -341,7 +341,7 @@ func (v *Viewer) isMethodKeyword(part string) bool {
 func (v *Viewer) LoadLogSummary(filename string) (string, error) {
 	logFilepath := v.senatizeLogFilenameInput(filename)
 	if utils.FileExists(logFilepath) {
-		//Load it
+		// Load it
 		content, err := v.readLogFileContent(logFilepath)
 		if err != nil {
 			return "", err
@@ -378,7 +378,7 @@ func (v *Viewer) LoadLogSummary(filename string) (string, error) {
 				continue
 			}
 
-			//Check for new log format or older one
+			// Check for new log format or older one
 			datePart := ""
 			head := strings.TrimSpace(parts[0])
 			if strings.HasPrefix(head, "[") {
@@ -391,7 +391,7 @@ func (v *Viewer) LoadLogSummary(filename string) (string, error) {
 			}
 			date := datePart[:10] // Get the date part (YYYY-MM-DD)
 
-			//Get the day of month from date
+			// Get the day of month from date
 			dayIndex, err := strconv.Atoi(date[8:10])
 			if err != nil || dayIndex < 1 || dayIndex > 31 {
 				continue

@@ -40,7 +40,7 @@ func (s *AccessRule) IsCountryCodeBlacklisted(countryCode string) bool {
 func (s *AccessRule) GetAllBlacklistedCountryCode() []string {
 	bannedCountryCodes := []string{}
 	blacklistMap := *s.BlackListContryCode
-	for cc, _ := range blacklistMap {
+	for cc := range blacklistMap {
 		bannedCountryCodes = append(bannedCountryCodes, cc)
 	}
 	return bannedCountryCodes
@@ -64,7 +64,7 @@ func (s *AccessRule) RemoveIPFromBlackList(ipAddr string) {
 func (s *AccessRule) GetAllBlacklistedIp() []string {
 	bannedIps := []string{}
 	blacklistMap := *s.BlackListIP
-	for ip, _ := range blacklistMap {
+	for ip := range blacklistMap {
 		bannedIps = append(bannedIps, ip)
 	}
 
@@ -78,8 +78,8 @@ func (s *AccessRule) IsIPBlacklisted(ipAddr string) bool {
 		return true
 	}
 
-	//Check for CIDR
-	for ipOrCIDR, _ := range IPBlacklist {
+	// Check for CIDR
+	for ipOrCIDR := range IPBlacklist {
 		wildcardMatch := netutils.MatchIpWildcard(ipAddr, ipOrCIDR)
 		if wildcardMatch {
 			return true
@@ -112,7 +112,7 @@ func (s *AccessRule) GetBlacklistedIPComment(ipAddr string) (string, error) {
 		return comment, nil
 	}
 
-	//Check for CIDR
+	// Check for CIDR
 	for ipOrCIDR, comment := range IPBlacklist {
 		wildcardMatch := netutils.MatchIpWildcard(ipAddr, ipOrCIDR)
 		if wildcardMatch {

@@ -42,6 +42,13 @@ func (ar *AuthRouter) resolveSessionUser(username, userID string) (*User, error)
 	return user, nil
 }
 
+// isValidOnHost reports whether the session was issued for the host of a request.
+// Without this check a cookie leaked by one host, such as by a compromised backend
+// that receives it, would sign the user in on every other host.
+func (s *BrowserSession) isValidOnHost(requestHost string) bool {
+	return s.Host != "" && s.Host == normalizeHostname(requestHost)
+}
+
 // deleteBrowserSessionsOfUser removes every per-site browser session of a user
 func (ar *AuthRouter) deleteBrowserSessionsOfUser(userID string) {
 	if userID == "" {

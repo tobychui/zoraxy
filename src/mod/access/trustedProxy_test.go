@@ -263,7 +263,7 @@ func TestLoadTrustedProxies_DefaultsWhenNoFile(t *testing.T) {
 
 func TestLoadTrustedProxies_InvalidJSON(t *testing.T) {
 	c, _ := newTestController(t)
-	os.WriteFile(c.Options.TrustedProxiesFile, []byte("not valid json"), 0644)
+	os.WriteFile(c.Options.TrustedProxiesFile, []byte("not valid json"), 0o644)
 
 	if err := c.LoadTrustedProxies(); err == nil {
 		t.Error("expected error when loading invalid JSON")
@@ -397,6 +397,31 @@ func TestGetClientIP_CFConnectingIP(t *testing.T) {
 	ip := rule.GetClientIP(req)
 	if ip != "1.2.3.4" {
 		t.Errorf("expected CF-Connecting-IP (1.2.3.4), got %q", ip)
+	}
+}
+
+// Cloudflare sets CF-Connecting-IP itself, while another proxy may pass on the client's value
+func TestGetClientIP_HeaderPriorityDependsOnPeer(t *testing.T) {
+	c, _ := newTestController(t)
+	c.AddTrustedProxy("104.16.0.0/13", "cloudflare")
+	c.AddTrustedProxy("2606:4700::/32", "cloudflare")
+	c.AddTrustedProxy("10.0.0.1", "nginx")
+	rule := &AccessRule{TrustProxyHeadersOnly: true, parent: c}
+
+	for _, test := range []struct{ remoteAddr, cfConnectingIP, realIP, want string }{
+		{"104.16.5.1:443", "198.51.100.7", "203.0.113.9", "198.51.100.7"},
+		{"[2606:4700::1]:443", "2001:db8::7", "203.0.113.9", "2001:db8::7"},
+		{"104.16.5.1:443", "not-an-ip", "198.51.100.7", "198.51.100.7"},
+		{"10.0.0.1:12345", "203.0.113.9", "198.51.100.7", "198.51.100.7"},
+		{"162.158.0.1:443", "203.0.113.9", "203.0.113.9", "162.158.0.1"}, // Cloudflare range removed from the trusted list
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.RemoteAddr = test.remoteAddr
+		req.Header.Set("CF-Connecting-IP", test.cfConnectingIP)
+		req.Header.Set("X-Real-Ip", test.realIP)
+		if got := rule.GetClientIP(req); got != test.want {
+			t.Errorf("peer %s: got %q, want %q", test.remoteAddr, got, test.want)
+		}
 	}
 }
 

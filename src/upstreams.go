@@ -80,13 +80,13 @@ func ReverseProxyUpstreamAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Response timeout in seconds, set to 0 for default
+	// Response timeout in seconds, set to 0 for default
 	respTimeout, err := utils.PostInt(r, "respt")
 	if err != nil {
 		respTimeout = 0
 	}
 
-	//Max concurrent connection to dpcore instance, set to 0 for default
+	// Max concurrent connection to dpcore instance, set to 0 for default
 	maxConn, err := utils.PostInt(r, "maxconn")
 	if err != nil {
 		maxConn = 0
@@ -98,7 +98,7 @@ func ReverseProxyUpstreamAdd(w http.ResponseWriter, r *http.Request) {
 	disableKeepAlive, _ := utils.PostBool(r, "nokeepalive")
 	preactivate, _ := utils.PostBool(r, "active")
 
-	//Create a new upstream object
+	// Create a new upstream object
 	newUpstream := loadbalance.Upstream{
 		OriginIpOrDomain:         upstreamOrigin,
 		RequireTLS:               requireTLS,
@@ -110,14 +110,14 @@ func ReverseProxyUpstreamAdd(w http.ResponseWriter, r *http.Request) {
 		DisableKeepAlive:         disableKeepAlive,
 	}
 
-	//Add the new upstream to endpoint
+	// Add the new upstream to endpoint
 	err = targetEndpoint.AddUpstreamOrigin(&newUpstream, preactivate)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
-	//Save changes to configs
+	// Save changes to configs
 	err = SaveReverseProxyConfig(targetEndpoint)
 	if err != nil {
 		SystemWideLogger.PrintAndLog("INFO", "Unable to save new upstream to proxy config", err)
@@ -125,7 +125,7 @@ func ReverseProxyUpstreamAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Update Uptime Monitor
+	// Update Uptime Monitor
 	UpdateUptimeMonitorTargets()
 
 	utils.SendOK(w)
@@ -147,7 +147,7 @@ func ReverseProxyUpstreamUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Editing upstream origin IP
+	// Editing upstream origin IP
 	originIP, err := utils.PostPara(r, "origin")
 	if err != nil {
 		utils.SendErrorResponse(w, "origin ip or matching address not set")
@@ -155,7 +155,7 @@ func ReverseProxyUpstreamUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	originIP = strings.TrimSpace(originIP)
 
-	//Update content payload
+	// Update content payload
 	payload, err := utils.PostPara(r, "payload")
 	if err != nil {
 		utils.SendErrorResponse(w, "update payload not set")
@@ -170,17 +170,17 @@ func ReverseProxyUpstreamUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Deep copy the upstream so other request handling goroutine won't be effected
+	// Deep copy the upstream so other request handling goroutine won't be effected
 	newUpstream := targetUpstream.Clone()
 
-	//Overwrite the new value into the old upstream
+	// Overwrite the new value into the old upstream
 	err = json.Unmarshal([]byte(payload), &newUpstream)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
-	//Replace the old upstream with the new one
+	// Replace the old upstream with the new one
 	err = targetEndpoint.RemoveUpstreamOrigin(originIP)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
@@ -192,7 +192,7 @@ func ReverseProxyUpstreamUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Save changes to configs
+	// Save changes to configs
 	err = SaveReverseProxyConfig(targetEndpoint)
 	if err != nil {
 		SystemWideLogger.PrintAndLog("INFO", "Unable to save upstream update to proxy config", err)
@@ -200,7 +200,7 @@ func ReverseProxyUpstreamUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Update Uptime Monitor
+	// Update Uptime Monitor
 	UpdateUptimeMonitorTargets()
 	utils.SendOK(w)
 }
@@ -229,7 +229,7 @@ func ReverseProxyUpstreamSetPriority(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Editing upstream origin IP
+	// Editing upstream origin IP
 	originIP, err := utils.PostPara(r, "origin")
 	if err != nil {
 		utils.SendErrorResponse(w, "origin ip or matching address not set")
@@ -271,7 +271,7 @@ func ReverseProxyUpstreamDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Editing upstream origin IP
+	// Editing upstream origin IP
 	originIP, err := utils.PostPara(r, "origin")
 	if err != nil {
 		utils.SendErrorResponse(w, "origin ip or matching address not set")
@@ -289,7 +289,7 @@ func ReverseProxyUpstreamDelete(w http.ResponseWriter, r *http.Request) {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
-	//Save changes to configs
+	// Save changes to configs
 	err = SaveReverseProxyConfig(targetEndpoint)
 	if err != nil {
 		SystemWideLogger.PrintAndLog("INFO", "Unable to remove upstream", err)
@@ -297,7 +297,7 @@ func ReverseProxyUpstreamDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Update uptime monitor
+	// Update uptime monitor
 	UpdateUptimeMonitorTargets()
 
 	utils.SendOK(w)

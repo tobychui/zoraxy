@@ -91,7 +91,7 @@ func TestDefaultAssetsPassValidation(t *testing.T) {
 func TestValidateUploadContentRejectsExtensionMismatch(t *testing.T) {
 	spec := assetSpecs[ASSET_BRAND_MARK]
 
-	//An HTML payload renamed to look like an image must not be stored
+	// An HTML payload renamed to look like an image must not be stored
 	payload := []byte(`<html><script>alert(document.cookie)</script></html>`)
 	for _, ext := range []string{".png", ".jpg", ".jpeg", ".webp"} {
 		if err := validateUploadContent(payload, ext, spec); err == nil {
@@ -99,14 +99,14 @@ func TestValidateUploadContentRejectsExtensionMismatch(t *testing.T) {
 		}
 	}
 
-	//A real PNG carrying a .jpg extension is also a mismatch
+	// A real PNG carrying a .jpg extension is also a mismatch
 	if err := validateUploadContent(makePNG(t, 128, 128), ".jpg", spec); err == nil {
 		t.Error("expected PNG content with a .jpg extension to be rejected")
 	}
 }
 
 func TestValidateUploadContentEnforcesAspectRatio(t *testing.T) {
-	spec := assetSpecs[ASSET_WATERMARK] //600 x 200, 3:1
+	spec := assetSpecs[ASSET_WATERMARK] // 600 x 200, 3:1
 
 	if err := validateUploadContent(makePNG(t, 600, 200), ".png", spec); err != nil {
 		t.Errorf("expected matching ratio to be accepted, got: %v", err)
@@ -135,10 +135,10 @@ func TestUploadFileNameCannotEscapeBrandingFolder(t *testing.T) {
 	for _, name := range hostileNames {
 		ext := strings.ToLower(filepath.Ext(name))
 		if _, accepted := brandingUploadTypes[ext]; !accepted {
-			continue //Rejected before a path is ever built
+			continue // Rejected before a path is ever built
 		}
 
-		//This mirrors what HandleCustomizationUpload builds
+		// This mirrors what HandleCustomizationUpload builds
 		stored := ASSET_WALLPAPER + ext
 		if strings.ContainsAny(stored, `/\`) || stored != filepath.Base(stored) {
 			t.Errorf("stored name %q derived from %q is not a bare file name", stored, name)
