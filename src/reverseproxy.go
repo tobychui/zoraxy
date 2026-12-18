@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"net"
 	"net/http"
 	"path/filepath"
@@ -1024,21 +1023,8 @@ func ReverseProxyHandleAlias(w http.ResponseWriter, r *http.Request) {
 	newAlias := []string{}
 	err = json.Unmarshal([]byte(newAliasJSON), &newAlias)
 	if err != nil {
-		if SystemWideLogger != nil {
-			SystemWideLogger.PrintAndLog("proxy-config", "Unable to parse new alias list", err)
-		}
+		SystemWideLogger.PrintAndLog("proxy-config", "Unable to parse new alias list", err)
 		utils.SendErrorResponse(w, "Invalid alias list given")
-		return
-	}
-	if newAlias == nil {
-		utils.SendErrorResponse(w, "Invalid alias list given")
-		return
-	}
-	for i := range newAlias {
-		newAlias[i] = strings.TrimSpace(newAlias[i])
-	}
-	if err := validateProxyAliases(dynamicProxyRouter, rootNameOrMatchingDomain, newAlias); err != nil {
-		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
@@ -1052,89 +1038,17 @@ func ReverseProxyHandleAlias(w http.ResponseWriter, r *http.Request) {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
+	targetProxyEntry.Remove()
+	dynamicProxyRouter.AddProxyRouteToRuntime(readyRoutingRule)
 
-	// Persist before changing the live route so a failed write leaves runtime unchanged.
+	// Save it to file
 	err = SaveReverseProxyConfig(newProxyEndpoint)
 	if err != nil {
 		utils.SendErrorResponse(w, "Alias update failed")
-		if SystemWideLogger != nil {
-			SystemWideLogger.PrintAndLog("proxy-config", "Unable to save alias update", err)
-		}
-		return
-	}
-
-	if err := dynamicProxyRouter.AddProxyRouteToRuntime(readyRoutingRule); err != nil {
-		utils.SendErrorResponse(w, "Alias update failed")
-		if SystemWideLogger != nil {
-			SystemWideLogger.PrintAndLog("proxy-config", "Unable to activate alias update", err)
-		}
-		return
+		SystemWideLogger.PrintAndLog("proxy-config", "Unable to save alias update", err)
 	}
 
 	utils.SendOK(w)
-}
-
-func domainPatternsOverlap(left, right string) bool {
-	left, right = strings.ToLower(strings.TrimSpace(left)), strings.ToLower(strings.TrimSpace(right))
-	matches := func(pattern, hostname string) bool {
-		if !strings.HasPrefix(pattern, "*.") {
-			return pattern == hostname
-		}
-		suffix := strings.TrimPrefix(pattern, "*.")
-		return hostname != suffix && strings.HasSuffix(hostname, "."+suffix)
-	}
-	if matches(left, right) || matches(right, left) {
-		return true
-	}
-	if strings.HasPrefix(left, "*.") && strings.HasPrefix(right, "*.") {
-		leftSuffix, rightSuffix := strings.TrimPrefix(left, "*."), strings.TrimPrefix(right, "*.")
-		return strings.HasSuffix(leftSuffix, "."+rightSuffix) || strings.HasSuffix(rightSuffix, "."+leftSuffix)
-	}
-	return false
-}
-
-func validateProxyAliases(router *dynamicproxy.Router, hostname string, aliases []string) error {
-	hostname = strings.TrimSpace(hostname)
-	if hostname == "" || hostname == "/" {
-		return errors.New("invalid hostname")
-	}
-	seen := []string{hostname}
-	for _, alias := range aliases {
-		if alias == "" || alias == "/" {
-			return errors.New("alias cannot be empty or reserved")
-		}
-		for _, prior := range seen {
-			if domainPatternsOverlap(prior, alias) {
-				return errors.New("duplicate hostname or alias")
-			}
-		}
-		seen = append(seen, alias)
-	}
-
-	var collision bool
-	router.ProxyEndpoints.Range(func(_, value interface{}) bool {
-		endpoint, ok := value.(*dynamicproxy.ProxyEndpoint)
-		if !ok || endpoint == nil || strings.EqualFold(endpoint.RootOrMatchingDomain, hostname) {
-			return true
-		}
-		for _, name := range seen {
-			if domainPatternsOverlap(endpoint.RootOrMatchingDomain, name) {
-				collision = true
-				return false
-			}
-			for _, existingAlias := range endpoint.MatchingDomainAlias {
-				if domainPatternsOverlap(existingAlias, name) {
-					collision = true
-					return false
-				}
-			}
-		}
-		return true
-	})
-	if collision {
-		return errors.New("hostname or alias already belongs to another proxy")
-	}
-	return nil
 }
 
 func ReverseProxyHandleSetTlsConfig(w http.ResponseWriter, r *http.Request) {
@@ -2416,26 +2330,19 @@ func HandleCustomHeaderAdd(w http.ResponseWriter, r *http.Request) {
 		IsRemove:  isRemove,
 	}
 
-	updatedProxyEndpoint := dynamicproxy.CopyEndpoint(targetProxyEndpoint)
-	if updatedProxyEndpoint == nil {
-		utils.SendErrorResponse(w, "unable to copy proxy config")
-		return
-	}
-
 	//Create a new custom header object
-	err = updatedProxyEndpoint.AddUserDefinedHeader(&headerRewriteDefinition)
+	err = targetProxyEndpoint.AddUserDefinedHeader(&headerRewriteDefinition)
 	if err != nil {
 		utils.SendErrorResponse(w, "unable to add header rewrite rule: "+err.Error())
 		return
 	}
 
 	//Save it (no need reload as header are not handled by dpcore)
-	err = SaveReverseProxyConfig(updatedProxyEndpoint)
+	err = SaveReverseProxyConfig(targetProxyEndpoint)
 	if err != nil {
 		utils.SendErrorResponse(w, "unable to save update")
 		return
 	}
-	targetProxyEndpoint.HeaderRewriteRules = updatedProxyEndpoint.HeaderRewriteRules
 
 	utils.SendOK(w)
 }
@@ -2460,23 +2367,17 @@ func HandleCustomHeaderRemove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	updatedProxyEndpoint := dynamicproxy.CopyEndpoint(targetProxyEndpoint)
-	if updatedProxyEndpoint == nil {
-		utils.SendErrorResponse(w, "unable to copy proxy config")
-		return
-	}
-	err = updatedProxyEndpoint.RemoveUserDefinedHeader(name)
+	err = targetProxyEndpoint.RemoveUserDefinedHeader(name)
 	if err != nil {
 		utils.SendErrorResponse(w, "unable to remove header rewrite rule: "+err.Error())
 		return
 	}
 
-	err = SaveReverseProxyConfig(updatedProxyEndpoint)
+	err = SaveReverseProxyConfig(targetProxyEndpoint)
 	if err != nil {
 		utils.SendErrorResponse(w, "unable to save update")
 		return
 	}
-	targetProxyEndpoint.HeaderRewriteRules = updatedProxyEndpoint.HeaderRewriteRules
 
 	utils.SendOK(w)
 
