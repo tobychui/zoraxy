@@ -24,23 +24,23 @@ import (
 // See https://github.com/aroz-online/zoraxy-official-plugins/blob/main/directories/index2.json for the standard format
 
 type DownloadablePlugin struct {
-	IconPath         string                   `json:"IconPath"`         //Icon path or URL for the plugin
-	PluginIntroSpect zoraxy_plugin.IntroSpect `json:"PluginIntroSpect"` //Plugin introspect information
-	DownloadURLs     map[string]string        `json:"DownloadURLs"`     //Download URLs for different platforms
-	Source           string                   `json:"Source"`           //The plugin store index URL this plugin was fetched from
+	IconPath         string                   `json:"IconPath"`         // Icon path or URL for the plugin
+	PluginIntroSpect zoraxy_plugin.IntroSpect `json:"PluginIntroSpect"` // Plugin introspect information
+	DownloadURLs     map[string]string        `json:"DownloadURLs"`     // Download URLs for different platforms
+	Source           string                   `json:"Source"`           // The plugin store index URL this plugin was fetched from
 }
 
 /* Plugin Store Index List Sync */
 //Update the plugin list from the plugin store URLs
 func (m *Manager) UpdateDownloadablePluginList() error {
-	//Get downloadable plugins from each of the plugin store URLS
+	// Get downloadable plugins from each of the plugin store URLS
 	newCache := []*DownloadablePlugin{}
 	var lastErr error
 	succCount := 0
 	for _, url := range m.GetAllStoreURLs() {
 		pluginList, err := m.getPluginListFromURL(url)
 		if err != nil {
-			//One broken source should not prevent the other sources from syncing
+			// One broken source should not prevent the other sources from syncing
 			lastErr = fmt.Errorf("failed to get plugin list from %s: %w", url, err)
 			m.Log("Failed to sync plugin list from "+url, err)
 			continue
@@ -64,7 +64,7 @@ func (m *Manager) UpdateDownloadablePluginList() error {
 
 // Get the plugin list from the URL
 func (m *Manager) getPluginListFromURL(url string) ([]*DownloadablePlugin, error) {
-	//Get the plugin list from the URL
+	// Get the plugin list from the URL
 	resp, err := http.Get(url)
 	if err != nil {
 		return nil, err
@@ -98,7 +98,7 @@ func (m *Manager) getPluginListFromURL(url string) ([]*DownloadablePlugin, error
 }
 
 func (m *Manager) ListDownloadablePlugins() []*DownloadablePlugin {
-	//List all downloadable plugins
+	// List all downloadable plugins
 	if len(m.Options.DownloadablePluginCache) == 0 {
 		return []*DownloadablePlugin{}
 	}
@@ -113,7 +113,7 @@ func (m *Manager) InstallPlugin(plugin *DownloadablePlugin) error {
 		pluginFile += ".exe"
 	}
 
-	//Check if the plugin id already exists in runtime plugin map
+	// Check if the plugin id already exists in runtime plugin map
 	if _, ok := m.LoadedPlugins[plugin.PluginIntroSpect.ID]; ok {
 		return fmt.Errorf("plugin already installed: %s", plugin.PluginIntroSpect.ID)
 	}
@@ -154,15 +154,15 @@ func (m *Manager) InstallPlugin(plugin *DownloadablePlugin) error {
 	}
 
 	// Make the plugin executable
-	err = os.Chmod(pluginPath, 0755)
+	err = os.Chmod(pluginPath, 0o755)
 	if err != nil {
 		out.Close()
 		return fmt.Errorf("failed to set executable permissions: %w", err)
 	}
 
-	//Ok, also download the icon if exists
-	//Note the IconPath might be a relative path pointing to the default
-	//icon on the webmin server, only download it if it is a full URL
+	// Ok, also download the icon if exists
+	// Note the IconPath might be a relative path pointing to the default
+	// icon on the webmin server, only download it if it is a full URL
 	iconURL := strings.TrimSpace(plugin.IconPath)
 	if strings.HasPrefix(iconURL, "http://") || strings.HasPrefix(iconURL, "https://") {
 		err = downloadFileTo(iconURL, filepath.Join(pluginDir, "icon.png"))
@@ -170,10 +170,10 @@ func (m *Manager) InstallPlugin(plugin *DownloadablePlugin) error {
 			return fmt.Errorf("failed to download plugin icon: %w", err)
 		}
 	}
-	//Close the plugin exeutable
+	// Close the plugin exeutable
 	out.Close()
 
-	//Reload the plugin list
+	// Reload the plugin list
 	m.ReloadPluginFromDisk()
 
 	return nil
@@ -181,8 +181,7 @@ func (m *Manager) InstallPlugin(plugin *DownloadablePlugin) error {
 
 // UninstallPlugin uninstalls the plugin by removing its directory.
 func (m *Manager) UninstallPlugin(pluginID string) error {
-
-	//Stop the plugin process if it's running
+	// Stop the plugin process if it's running
 	plugin, ok := m.LoadedPlugins[pluginID]
 	if !ok {
 		return fmt.Errorf("plugin not found: %s", pluginID)
@@ -195,7 +194,7 @@ func (m *Manager) UninstallPlugin(pluginID string) error {
 		}
 	}
 
-	//Make sure the plugin process is stopped
+	// Make sure the plugin process is stopped
 	m.Options.Logger.PrintAndLog("plugin-manager", "Removing plugin in 3 seconds...", nil)
 	time.Sleep(3 * time.Second)
 
@@ -205,7 +204,7 @@ func (m *Manager) UninstallPlugin(pluginID string) error {
 		return fmt.Errorf("failed to remove plugin directory: %w", err)
 	}
 
-	//Reload the plugin list
+	// Reload the plugin list
 	m.ReloadPluginFromDisk()
 	return nil
 }
@@ -215,7 +214,7 @@ func (m *Manager) UninstallPlugin(pluginID string) error {
 */
 
 func (m *Manager) HandleListDownloadablePlugins(w http.ResponseWriter, r *http.Request) {
-	//List all downloadable plugins
+	// List all downloadable plugins
 	plugins := m.ListDownloadablePlugins()
 	js, _ := json.Marshal(plugins)
 	utils.SendJSONResponse(w, string(js))
@@ -224,12 +223,12 @@ func (m *Manager) HandleListDownloadablePlugins(w http.ResponseWriter, r *http.R
 // HandleResyncPluginList is the handler for resyncing the plugin list from the plugin store URLs
 func (m *Manager) HandleResyncPluginList(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		//Make sure this function require csrf token
+		// Make sure this function require csrf token
 		utils.SendErrorResponse(w, "Method not allowed")
 		return
 	}
 
-	//Resync the plugin list from the plugin store URLs
+	// Resync the plugin list from the plugin store URLs
 	err := m.UpdateDownloadablePluginList()
 	if err != nil {
 		utils.SendErrorResponse(w, "Failed to resync plugin list: "+err.Error())

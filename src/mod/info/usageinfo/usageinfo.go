@@ -25,11 +25,13 @@ import (
 	helper executables shipped with arozos.
 */
 
-const query_cpuproc_command = "ps -eo pcpu,pid,user,args | sort -k 1 -r | head -10"
-const query_freemem_command = "top -d1 | sed '4q;d' | awk '{print $(NF-1)}'"
-const query_freemem_command_darwin = "ps -A -o %mem | awk '{mem += $1} END {print mem}'"
-const query_phymem_command = "sysctl hw.physmem | awk '{print $NF}'"
-const query_phymem_command_darwin = "sysctl hw.memsize | awk '{print $NF}'"
+const (
+	query_cpuproc_command        = "ps -eo pcpu,pid,user,args | sort -k 1 -r | head -10"
+	query_freemem_command        = "top -d1 | sed '4q;d' | awk '{print $(NF-1)}'"
+	query_freemem_command_darwin = "ps -A -o %mem | awk '{mem += $1} END {print mem}'"
+	query_phymem_command         = "sysctl hw.physmem | awk '{print $NF}'"
+	query_phymem_command_darwin  = "sysctl hw.memsize | awk '{print $NF}'"
+)
 
 // Get CPU Usage in percentage
 func GetCPUUsage() float64 {
@@ -64,7 +66,7 @@ func GetCPUUsage() float64 {
 			which has higher compatibility but less accurate
 		*/
 
-		//Get CPU first 10 processes uses most CPU resources
+		// Get CPU first 10 processes uses most CPU resources
 		cmd := shellexec.Command(query_cpuproc_command)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
@@ -143,12 +145,12 @@ func GetNumericRAMUsage() (int64, int64) {
 			return usedRam, totalRam
 		}
 
-		//If the output contain more than one Memory info, only use the first one
+		// If the output contain more than one Memory info, only use the first one
 		if strings.Contains(string(out), "\n") {
 			out = []byte(strings.Split(string(out), "\n")[0])
 		}
 
-		//Trim of double space to space
+		// Trim of double space to space
 		for strings.Contains(string(out), "  ") {
 			out = []byte(strings.ReplaceAll(string(out), "  ", " "))
 		}
@@ -255,12 +257,12 @@ func GetRAMUsage() (string, string, float64) {
 			return usedRam, totalRam, usedPercentage
 		}
 
-		//If the output contain more than one Memory info, only use the first one
+		// If the output contain more than one Memory info, only use the first one
 		if strings.Contains(string(out), "\n") {
 			out = []byte(strings.Split(string(out), "\n")[0])
 		}
 
-		//Trim of double space to space
+		// Trim of double space to space
 		for strings.Contains(string(out), "  ") {
 			out = []byte(strings.ReplaceAll(string(out), "  ", " "))
 		}
@@ -270,7 +272,7 @@ func GetRAMUsage() (string, string, float64) {
 			usedRam = data[2] + " MB"
 			totalRam = data[1] + " MB"
 
-			//Calculate used memory
+			// Calculate used memory
 			usedFloat, err := strconv.ParseFloat(data[2], 64)
 			if err != nil {
 				return usedRam, totalRam, usedPercentage

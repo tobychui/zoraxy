@@ -408,7 +408,7 @@ func (gs *GatewayServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//User can access this host
+	// User can access this host
 	rememberMe := false
 	if r.FormValue("remember_me") == "on" || strings.EqualFold(r.FormValue("remember_me"), "true") {
 		rememberMe = true
@@ -441,7 +441,7 @@ func (gs *GatewayServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Generate a cookie for the authentication gateway domain with Domain
+	// Generate a cookie for the authentication gateway domain with Domain
 	// this way next time this user is redirected to the gateway for authentication,
 	// the cookie will be included in the request and the gateway can recognize the user and skip the login step
 	cookieDuration := gs.router.Options.CookieDuration

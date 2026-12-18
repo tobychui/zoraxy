@@ -126,8 +126,8 @@ type Organization struct {
 }
 
 func ParseWhoisIpData(data string) (WhoisIpLookupEntry, error) {
-	var entry = WhoisIpLookupEntry{}
-	var org = Organization{}
+	entry := WhoisIpLookupEntry{}
+	org := Organization{}
 
 	lines := strings.Split(data, "\n")
 

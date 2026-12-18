@@ -94,7 +94,7 @@ func TestGRPCTrailersReachClient(t *testing.T) {
 				}
 				w.Header().Set("Content-Type", "application/grpc")
 				w.WriteHeader(http.StatusOK)
-				w.Write([]byte{0, 0, 0, 0, 0}) //an empty gRPC message
+				w.Write([]byte{0, 0, 0, 0, 0}) // an empty gRPC message
 				w.(http.Flusher).Flush()
 				w.Header().Set(prefix+"Grpc-Status", "0")
 				w.Header().Set(prefix+"Grpc-Message", "ok")

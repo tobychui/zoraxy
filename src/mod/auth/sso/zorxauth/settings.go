@@ -68,7 +68,7 @@ func (ar *AuthRouter) handleSettingsPOST(w http.ResponseWriter, r *http.Request)
 
 	ssoSessionSetURL, err := utils.PostPara(r, "ssoSessionSetURL")
 	if err != nil {
-		//Use the default value if not provided
+		// Use the default value if not provided
 		ssoSessionSetURL = getDefaultOptions().SSOSessionSetURL
 	}
 

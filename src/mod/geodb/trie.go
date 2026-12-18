@@ -77,8 +77,8 @@ func ipv6ToUint64Pair(ip net.IP) (uint64, uint64) {
 // given address is the last address of its address family
 func nextIP(ip net.IP) (next net.IP, ok bool) {
 	if ipv4 := ip.To4(); ipv4 != nil {
-		//Use the 4 bytes form so 255.255.255.255 does not overflow into
-		//the IPv6 address space
+		// Use the 4 bytes form so 255.255.255.255 does not overflow into
+		// the IPv6 address space
 		ip = ipv4
 	}
 	next = make(net.IP, len(ip))

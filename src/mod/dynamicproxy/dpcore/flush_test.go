@@ -22,12 +22,12 @@ func TestGetFlushInterval(t *testing.T) {
 			req: &http.Request{
 				Method:        "POST",
 				ProtoMajor:    2,
-				ContentLength: 512, //JSON asset id list
+				ContentLength: 512, // JSON asset id list
 				Header:        http.Header{"Accept-Encoding": {"gzip, deflate, br, zstd"}},
 			},
 			res: &http.Response{
 				ProtoMajor:    1,
-				ContentLength: -1, //Chunked, no Content-Length
+				ContentLength: -1, // Chunked, no Content-Length
 				Header:        http.Header{"Content-Type": {"application/zip"}},
 			},
 			expected: -1,
@@ -57,7 +57,7 @@ func TestGetFlushInterval(t *testing.T) {
 			},
 			res: &http.Response{
 				ProtoMajor:    1,
-				ContentLength: 4096, //Declared length, only the MIME type marks it a stream
+				ContentLength: 4096, // Declared length, only the MIME type marks it a stream
 				Header:        http.Header{"Content-Type": {"text/event-stream; charset=utf-8"}},
 			},
 			expected: -1,
@@ -112,7 +112,7 @@ func TestGetFlushInterval(t *testing.T) {
 			req: &http.Request{
 				Method:        "POST",
 				ProtoMajor:    2,
-				ContentLength: -1, //Unknown request length, the response is what matters
+				ContentLength: -1, // Unknown request length, the response is what matters
 				Header:        http.Header{"Accept-Encoding": {"gzip"}},
 			},
 			res: &http.Response{

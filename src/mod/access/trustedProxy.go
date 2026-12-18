@@ -118,7 +118,7 @@ func (c *Controller) LoadTrustedProxies() error {
 		if err != nil {
 			return err
 		}
-		err = os.WriteFile(c.Options.TrustedProxiesFile, data, 0775)
+		err = os.WriteFile(c.Options.TrustedProxiesFile, data, 0o775)
 		if err != nil {
 			return err
 		}
@@ -130,7 +130,7 @@ func (c *Controller) LoadTrustedProxies() error {
 		return nil
 	}
 
-	//Load from file
+	// Load from file
 	data, err := os.ReadFile(c.Options.TrustedProxiesFile)
 	if err != nil {
 		return err
@@ -181,7 +181,7 @@ func (c *Controller) SaveTrustedProxies() error {
 		return err
 	}
 
-	err = os.WriteFile(c.Options.TrustedProxiesFile, data, 0775)
+	err = os.WriteFile(c.Options.TrustedProxiesFile, data, 0o775)
 	return err
 }
 

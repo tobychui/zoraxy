@@ -25,17 +25,17 @@ func NewAccessController(options *Options) (*Controller, error) {
 		return nil, errors.New("missing database access")
 	}
 
-	//Create the config folder if not exists
+	// Create the config folder if not exists
 	confFolder := options.ConfigFolder
 	if !utils.FileExists(confFolder) {
-		err := os.MkdirAll(confFolder, 0775)
+		err := os.MkdirAll(confFolder, 0o775)
 		if err != nil {
 			return nil, err
 		}
 	}
 
 	// Create the global access rule if not exists
-	var defaultAccessRule = AccessRule{
+	defaultAccessRule := AccessRule{
 		ID:                    "default",
 		Name:                  "Default",
 		Desc:                  "Default access rule for all HTTP proxy hosts",
@@ -49,7 +49,7 @@ func NewAccessController(options *Options) (*Controller, error) {
 	}
 	defaultRuleSettingFile := filepath.Join(confFolder, "default.json")
 	if utils.FileExists(defaultRuleSettingFile) {
-		//Load from file
+		// Load from file
 		defaultRuleBytes, err := os.ReadFile(defaultRuleSettingFile)
 		if err == nil {
 			err = json.Unmarshal(defaultRuleBytes, &defaultAccessRule)
@@ -58,23 +58,23 @@ func NewAccessController(options *Options) (*Controller, error) {
 			}
 		}
 	} else {
-		//Create one
+		// Create one
 		js, _ := json.MarshalIndent(defaultAccessRule, "", " ")
-		os.WriteFile(defaultRuleSettingFile, js, 0775)
+		os.WriteFile(defaultRuleSettingFile, js, 0o775)
 
 	}
 
-	//Generate a controller object
+	// Generate a controller object
 	thisController := Controller{
 		DefaultAccessRule: &defaultAccessRule,
 		ProxyAccessRule:   &sync.Map{},
 		Options:           options,
 	}
 
-	//Assign default access rule parent
+	// Assign default access rule parent
 	thisController.DefaultAccessRule.parent = &thisController
 
-	//Load all acccess rules from file
+	// Load all acccess rules from file
 	configFiles, err := filepath.Glob(options.ConfigFolder + "/*.json")
 	if err != nil {
 		return nil, err
@@ -82,7 +82,7 @@ func NewAccessController(options *Options) (*Controller, error) {
 	ProxyAccessRules := sync.Map{}
 	for _, configFile := range configFiles {
 		if filepath.Base(configFile) == "default.json" {
-			//Skip this, as this was already loaded as default
+			// Skip this, as this was already loaded as default
 			continue
 		}
 
@@ -92,7 +92,7 @@ func NewAccessController(options *Options) (*Controller, error) {
 			continue
 		}
 
-		//Parse the config file into AccessRule
+		// Parse the config file into AccessRule
 		thisAccessRule := AccessRule{}
 		err = json.Unmarshal(configContent, &thisAccessRule)
 		if err != nil {
@@ -111,9 +111,9 @@ func NewAccessController(options *Options) (*Controller, error) {
 		return nil, err
 	}
 
-	//Start the public ip ticker
+	// Start the public ip ticker
 	if options.PublicIpCheckInterval <= 0 {
-		options.PublicIpCheckInterval = 12 * 60 * 60 //12 hours
+		options.PublicIpCheckInterval = 12 * 60 * 60 // 12 hours
 	}
 	thisController.ServerPublicIP = "127.0.0.1"
 	go func() {
@@ -141,7 +141,7 @@ func (c *Controller) GetAccessRuleByID(accessRuleID string) (*AccessRule, error)
 		return c.DefaultAccessRule, nil
 	}
 
-	//Load from sync.Map, should be O(1)
+	// Load from sync.Map, should be O(1)
 	targetRule, ok := c.ProxyAccessRule.Load(accessRuleID)
 	if !ok {
 		return nil, errors.New("target access rule not exists")
@@ -175,11 +175,11 @@ func (c *Controller) AccessRuleExists(ruleID string) bool {
 func (c *Controller) AddNewAccessRule(newRule *AccessRule) error {
 	r, _ := c.GetAccessRuleByID(newRule.ID)
 	if r != nil {
-		//An access rule with identical ID exists
+		// An access rule with identical ID exists
 		return errors.New("access rule already exists")
 	}
 
-	//Check if the blacklist and whitelist are populated with empty map
+	// Check if the blacklist and whitelist are populated with empty map
 	if newRule.BlackListContryCode == nil {
 		newRule.BlackListContryCode = &map[string]string{}
 	}
@@ -193,11 +193,11 @@ func (c *Controller) AddNewAccessRule(newRule *AccessRule) error {
 		newRule.WhiteListIP = &map[string]string{}
 	}
 
-	//Add access rule to runtime
+	// Add access rule to runtime
 	newRule.parent = c
 	c.ProxyAccessRule.Store(newRule.ID, newRule)
 
-	//Save rule to file
+	// Save rule to file
 	newRule.SaveChanges()
 
 	return nil
@@ -214,7 +214,7 @@ func (c *Controller) UpdateAccessRule(ruleID string, name string, desc string) e
 	targetAccessRule.Name = name
 	targetAccessRule.Desc = desc
 
-	//Overwrite the rule currently in sync map
+	// Overwrite the rule currently in sync map
 	if ruleID == "default" {
 		c.DefaultAccessRule = targetAccessRule
 	} else {
@@ -229,12 +229,12 @@ func (c *Controller) RemoveAccessRuleByID(ruleID string) error {
 		return errors.New("access rule not exists")
 	}
 
-	//Default cannot be removed
+	// Default cannot be removed
 	if ruleID == "default" {
 		return errors.New("default access rule cannot be removed")
 	}
 
-	//Remove it
+	// Remove it
 	return c.DeleteAccessRuleByID(ruleID)
 }
 

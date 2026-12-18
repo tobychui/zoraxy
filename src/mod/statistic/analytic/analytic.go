@@ -27,13 +27,13 @@ func NewDataLoader(db *database.Database, sc *statistic.Collector) *DataLoader {
 func (d *DataLoader) GetAllStatisticSummaryInRange(start, end string) ([]*statistic.DailySummaryExport, []string, error) {
 	dailySummaries := []*statistic.DailySummaryExport{}
 	collectedDates := []string{}
-	//Generate all the dates in between the range
+	// Generate all the dates in between the range
 	keys, err := generateDateRange(start, end)
 	if err != nil {
 		return dailySummaries, collectedDates, err
 	}
 
-	//Load all the data from database, today's data comes from the in-memory collector
+	// Load all the data from database, today's data comes from the in-memory collector
 	for _, key := range keys {
 		thisStat := d.loadDay(key)
 		if thisStat != nil {
@@ -43,7 +43,6 @@ func (d *DataLoader) GetAllStatisticSummaryInRange(start, end string) ([]*statis
 	}
 
 	return dailySummaries, collectedDates, nil
-
 }
 
 func (d *DataLoader) GetStartAndEndDatesFromRequest(r *http.Request) (string, string, error) {
@@ -53,7 +52,7 @@ func (d *DataLoader) GetStartAndEndDatesFromRequest(r *http.Request) (string, st
 		return "", "", errors.New("start date cannot be empty")
 	}
 	if strings.Contains(start, "-") {
-		//Must be underscore
+		// Must be underscore
 		start = strings.ReplaceAll(start, "-", "_")
 	}
 	// Get end date from POST para
@@ -62,7 +61,7 @@ func (d *DataLoader) GetStartAndEndDatesFromRequest(r *http.Request) (string, st
 		return "", "", errors.New("end date cannot be empty")
 	}
 	if strings.Contains(end, "-") {
-		//Must be underscore
+		// Must be underscore
 		end = strings.ReplaceAll(end, "-", "_")
 	}
 

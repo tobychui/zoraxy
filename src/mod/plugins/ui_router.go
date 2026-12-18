@@ -19,13 +19,13 @@ func (m *Manager) HandlePluginUI(pluginID string, w http.ResponseWriter, r *http
 		return
 	}
 
-	//Check if the plugin has UI
+	// Check if the plugin has UI
 	if plugin.Spec.UIPath == "" {
 		utils.SendErrorResponse(w, "Plugin does not have UI")
 		return
 	}
 
-	//Check if the plugin has UI handler
+	// Check if the plugin has UI handler
 	if plugin.uiProxy == nil {
 		utils.SendErrorResponse(w, "Plugin does not have UI handler")
 		return
@@ -34,7 +34,7 @@ func (m *Manager) HandlePluginUI(pluginID string, w http.ResponseWriter, r *http
 	upstreamOrigin := "127.0.0.1:" + strconv.Itoa(plugin.AssignedPort)
 	matchingPath := "/plugin.ui/" + plugin.Spec.ID
 
-	//Rewrite the request path to the plugin UI path
+	// Rewrite the request path to the plugin UI path
 	rewrittenURL := r.RequestURI
 	rewrittenURL = strings.TrimPrefix(rewrittenURL, matchingPath)
 	rewrittenURL = strings.ReplaceAll(rewrittenURL, "//", "/")
@@ -43,7 +43,7 @@ func (m *Manager) HandlePluginUI(pluginID string, w http.ResponseWriter, r *http
 	}
 	r.URL, _ = url.Parse(rewrittenURL)
 
-	//Call the plugin UI handler
+	// Call the plugin UI handler
 	_, err = plugin.uiProxy.ServeHTTP(w, r, &dpcore.ResponseRewriteRuleSet{
 		UseTLS:       false,
 		OriginalHost: r.Host,
@@ -55,9 +55,7 @@ func (m *Manager) HandlePluginUI(pluginID string, w http.ResponseWriter, r *http
 			{"X-Zoraxy-Csrf", m.Options.CSRFTokenGen(r)},
 		},
 	})
-
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
 	}
-
 }

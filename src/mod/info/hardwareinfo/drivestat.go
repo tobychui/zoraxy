@@ -69,7 +69,7 @@ func parseDfOutput(dfOutput string) []LogicalDisk {
 			// used, so address it from the back instead of a fixed index.
 			DriveLetter: driveInfoChunk[len(driveInfoChunk)-1],
 			FileSystem:  driveInfoChunk[0],
-			FreeSpace:   strconv.FormatInt(int64(freeSpaceInKB)*1024, 10), //df show disk space in 1KB blocks
+			FreeSpace:   strconv.FormatInt(int64(freeSpaceInKB)*1024, 10), // df show disk space in 1KB blocks
 		})
 	}
 

@@ -52,7 +52,7 @@ func main() {
 		*/
 	})
 	if err != nil {
-		//Terminate or enter standalone mode here
+		// Terminate or enter standalone mode here
 		panic(err)
 	}
 
@@ -66,9 +66,9 @@ func main() {
 	pathRouter.RegisterPathHandler("/test_a", http.HandlerFunc(HandleCaptureA))
 	pathRouter.RegisterPathHandler("/test_b", http.HandlerFunc(HandleCaptureB))
 	pathRouter.SetDefaultHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		//In theory this should never be called
-		//but just in case the request is not captured by the path handlers
-		//this will be the fallback handler
+		// In theory this should never be called
+		// but just in case the request is not captured by the path handlers
+		// this will be the fallback handler
 		w.Header().Set("Content-Type", "text/html")
 		w.Write([]byte("This request is captured by the default handler!<br>Request URI: " + r.URL.String()))
 	}))
@@ -81,8 +81,8 @@ func main() {
 		//fmt.Println("Dynamic Capture Sniffed Request:")
 		//fmt.Println("Request URI: " + dsfr.RequestURI)
 
-		//In this example, we want to capture all URI
-		//that start with /test_ and forward it to the dynamic capture handler
+		// In this example, we want to capture all URI
+		// that start with /test_ and forward it to the dynamic capture handler
 		if strings.HasPrefix(dsfr.RequestURI, "/test_") {
 			reqUUID := dsfr.GetRequestUUID()
 			fmt.Println("Accepting request with UUID: " + reqUUID)

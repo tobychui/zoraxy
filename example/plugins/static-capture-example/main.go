@@ -48,7 +48,7 @@ func main() {
 		*/
 	})
 	if err != nil {
-		//Terminate or enter standalone mode here
+		// Terminate or enter standalone mode here
 		panic(err)
 	}
 

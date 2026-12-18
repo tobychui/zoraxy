@@ -36,11 +36,13 @@ func (this *defaultProxy) streamAndClose(reader, writer Socket) {
 
 	this.waiter.Done()
 }
+
 func tryCloseRead(socket Socket) {
 	if tcp, ok := socket.(tcpSocket); ok {
 		_ = tcp.CloseRead()
 	}
 }
+
 func tryCloseWrite(socket Socket) {
 	if tcp, ok := socket.(tcpSocket); ok {
 		_ = tcp.CloseWrite()

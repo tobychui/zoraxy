@@ -43,9 +43,9 @@ type Instance struct {
 	RemotePort   int
 	AssignedPort int
 	Username     string
-	conn         *reverseproxy.ReverseProxy //HTTP proxy
-	tty          *exec.Cmd                  //SSH connection ported to web interface (Unix)
-	winttyServer *wintty.Server             //WinTTY server (Windows)
+	conn         *reverseproxy.ReverseProxy // HTTP proxy
+	tty          *exec.Cmd                  // SSH connection ported to web interface (Unix)
+	winttyServer *wintty.Server             // WinTTY server (Windows)
 	Parent       *Manager
 }
 
@@ -79,7 +79,7 @@ func (m *Manager) HandleHttpByInstanceId(instanceId string, w http.ResponseWrite
 	r.Header.Set("X-Forwarded-Host", r.Host)
 	requestURL := r.URL.String()
 	if r.Header["Upgrade"] != nil && strings.ToLower(r.Header["Upgrade"][0]) == "websocket" {
-		//Handle WebSocket request. Forward the custom Upgrade header and rewrite origin
+		// Handle WebSocket request. Forward the custom Upgrade header and rewrite origin
 		r.Header.Set("Zr-Origin-Upgrade", "websocket")
 		requestURL = strings.TrimPrefix(requestURL, "/")
 		u, _ := url.Parse("ws://127.0.0.1:" + strconv.Itoa(targetInstance.AssignedPort) + "/" + requestURL)
@@ -130,44 +130,44 @@ func (m *Manager) newWinTTYProxy() (*Instance, error) {
 
 // newGottyProxy creates a new SSH proxy instance using gotty binary (Unix)
 func (m *Manager) newGottyProxy(binaryRoot string) (*Instance, error) {
-	//Check if the binary exists in system/gotty/
+	// Check if the binary exists in system/gotty/
 	binary := "gotty_" + runtime.GOOS + "_" + runtime.GOARCH
 
 	if runtime.GOOS == "windows" {
 		binary = binary + ".exe"
 	}
 
-	//Extract it from embedfs if not exists locally
+	// Extract it from embedfs if not exists locally
 	execPath := filepath.Join(binaryRoot, binary)
 
-	//Create the storage folder structure
-	os.MkdirAll(filepath.Dir(execPath), 0775)
+	// Create the storage folder structure
+	os.MkdirAll(filepath.Dir(execPath), 0o775)
 
-	//Create config file if not exists
+	// Create config file if not exists
 	if !utils.FileExists(filepath.Join(filepath.Dir(execPath), ".gotty")) {
 		configFile, _ := gotty.ReadFile("gotty/.gotty")
-		os.WriteFile(filepath.Join(filepath.Dir(execPath), ".gotty"), configFile, 0775)
+		os.WriteFile(filepath.Join(filepath.Dir(execPath), ".gotty"), configFile, 0o775)
 	}
 
-	//Create web.ssh binary if not exists
+	// Create web.ssh binary if not exists
 	if !utils.FileExists(execPath) {
-		//Try to extract it from embedded fs
+		// Try to extract it from embedded fs
 		executable, err := gotty.ReadFile("gotty/" + binary)
 		if err != nil {
-			//Binary not found in embedded
+			// Binary not found in embedded
 			return nil, errors.New("platform not supported")
 		}
 
-		//Extract to target location
-		err = os.WriteFile(execPath, executable, 0777)
+		// Extract to target location
+		err = os.WriteFile(execPath, executable, 0o777)
 		if err != nil {
-			//Binary not found in embedded
+			// Binary not found in embedded
 			log.Println("Extract web.ssh failed: " + err.Error())
 			return nil, errors.New("web.ssh sub-program extract failed")
 		}
 	}
 
-	//Convert the binary path to realpath
+	// Convert the binary path to realpath
 	realpath, err := filepath.Abs(execPath)
 	if err != nil {
 		return nil, err
@@ -187,11 +187,11 @@ func (m *Manager) newGottyProxy(binaryRoot string) (*Instance, error) {
 
 // Create a new Connection to target address
 func (i *Instance) CreateNewConnection(listenPort int, username string, remoteIpAddr string, remotePort int) error {
-	//Trim the space in the username and remote address
+	// Trim the space in the username and remote address
 	username = strings.TrimSpace(username)
 	remoteIpAddr = strings.TrimSpace(remoteIpAddr)
 
-	//Validate the username and remote address
+	// Validate the username and remote address
 	err := ValidateUsernameAndRemoteAddr(username, remoteIpAddr)
 	if err != nil {
 		return err
@@ -249,7 +249,7 @@ func (i *Instance) createWinTTYConnection(listenPort int, username string, remot
 
 // createGottyConnection creates a connection using gotty binary (Unix)
 func (i *Instance) createGottyConnection(listenPort int, username string, remoteIpAddr string, remotePort int) error {
-	//Create a gotty instance
+	// Create a gotty instance
 	connAddr := remoteIpAddr
 	if username != "" {
 		connAddr = username + "@" + remoteIpAddr
@@ -273,13 +273,13 @@ func (i *Instance) createGottyConnection(listenPort int, username string, remote
 	}()
 	i.tty = cmd
 
-	//Create a new proxy agent for this root
+	// Create a new proxy agent for this root
 	path, err := url.Parse("http://127.0.0.1:" + strconv.Itoa(listenPort))
 	if err != nil {
 		return err
 	}
 
-	//Create new proxy objects to the proxy
+	// Create new proxy objects to the proxy
 	proxy := reverseproxy.NewReverseProxy(path)
 
 	i.conn = proxy

@@ -57,12 +57,12 @@ func (h *ProxyHandler) handleRateLimitRouting(w http.ResponseWriter, r *http.Req
 }
 
 func (router *Router) handleRateLimit(w http.ResponseWriter, r *http.Request, pe *ProxyEndpoint) error {
-	//Resolve the client IP using the same trusted proxy gated logic as the access
-	//control check, so a header supplied address can neither break the limiter nor
-	//be spoofed to escape it
+	// Resolve the client IP using the same trusted proxy gated logic as the access
+	// control check, so a header supplied address can neither break the limiter nor
+	// be spoofed to escape it
 	ip := router.GetClientIPForEndpoint(r, pe)
 	if ip == "" {
-		//Unable to resolve the client IP. Default allow passthrough
+		// Unable to resolve the client IP. Default allow passthrough
 		return nil
 	}
 

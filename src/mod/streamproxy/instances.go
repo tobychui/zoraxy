@@ -45,7 +45,7 @@ func (c *ProxyRelayInstance) Start() error {
 	tcpStopChan := make(chan bool)
 	udpStopChan := make(chan bool)
 
-	//Start the proxy service
+	// Start the proxy service
 	if c.UseUDP {
 		c.udpStopChan = udpStopChan
 		go func() {
@@ -64,7 +64,7 @@ func (c *ProxyRelayInstance) Start() error {
 	if c.UseTCP {
 		c.tcpStopChan = tcpStopChan
 		go func() {
-			//Default to transport mode
+			// Default to transport mode
 			err := c.Port2host(c.ListeningAddress, c.ProxyTargetAddr, tcpStopChan)
 			if err != nil {
 				c.Running = false
@@ -75,7 +75,7 @@ func (c *ProxyRelayInstance) Start() error {
 		}()
 	}
 
-	//Successfully spawned off the proxy routine
+	// Successfully spawned off the proxy routine
 	c.Running = true
 	c.parent.SaveConfigToDatabase()
 	return nil
@@ -114,6 +114,6 @@ func (c *ProxyRelayInstance) Stop() {
 	c.parent.logf("Stopped Stream Proxy "+c.Name, nil)
 	c.Running = false
 
-	//Update the running status
+	// Update the running status
 	c.parent.SaveConfigToDatabase()
 }

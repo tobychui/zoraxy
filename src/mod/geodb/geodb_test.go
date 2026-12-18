@@ -42,8 +42,8 @@ func TestTrieConstruct(t *testing.T) {
 func TestResolveCountryCodeFromIP(t *testing.T) {
 	// Create a new store
 	store, err := NewGeoDb(nil, &StoreOptions{
-		AllowSlowIpv4LookUp:          false, //false to use fast geodb mode for ipv4 lookup
-		AllowSlowIpv6Lookup:          false, //false to use fast geodb mode for ipv6 lookup
+		AllowSlowIpv4LookUp:          false, // false to use fast geodb mode for ipv4 lookup
+		AllowSlowIpv6Lookup:          false, // false to use fast geodb mode for ipv6 lookup
 		Logger:                       &logger.Logger{},
 		SlowLookupCacheClearInterval: 0,
 	})
@@ -66,8 +66,8 @@ func TestResolveCountryCodeFromIP(t *testing.T) {
 		{"2a01:4f9:3070:124a:1234:5678:9abc:def0", "DE"},
 		{"2a01:4f9:3070:124b:dead:beef:cafe:1", "DE"},
 		{"2a00:20:4290:164d:a4a3:efb6:aea1:4b8e", "DE"},
-		//Malaysian ISP prefixes previously resolved as AU by the deprecated
-		//geo-whois-asn-country dataset
+		// Malaysian ISP prefixes previously resolved as AU by the deprecated
+		// geo-whois-asn-country dataset
 		{"2001:d08:1234::1", "MY"},
 		{"2001:f40:1234::1", "MY"},
 		{"2001:e68:1234::1", "MY"},
@@ -132,5 +132,4 @@ func TestResolveCountryCodeFromIP(t *testing.T) {
 			}
 		}()
 	}
-
 }

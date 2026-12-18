@@ -7,10 +7,8 @@ package expose
 	(No, this is not ngrok)
 */
 
-type Router struct {
-}
+type Router struct{}
 
 // Create a new service expose router
 func NewServiceExposeRouter() {
-
 }

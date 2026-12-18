@@ -35,7 +35,7 @@ func DomainReachableWithError(domain string) error {
 // Check if a domain have TLS but it is self-signed or expired
 // Return false if sniff error
 func DomainIsSelfSigned(domain string) bool {
-	//Extract the domain from URl in case the user input the full URL
+	// Extract the domain from URl in case the user input the full URL
 	host, port, err := net.SplitHostPort(domain)
 	if err != nil {
 		host = domain
@@ -46,29 +46,29 @@ func DomainIsSelfSigned(domain string) bool {
 		domain = domain + ":443"
 	}
 
-	//Get the certificate
+	// Get the certificate
 	conn, err := net.Dial("tcp", domain)
 	if err != nil {
 		return false
 	}
 	defer conn.Close()
 
-	//Connect with TLS using secure verify
+	// Connect with TLS using secure verify
 	tlsConn := tls.Client(conn, nil)
 	err = tlsConn.Handshake()
 	if err == nil {
-		//This is a valid certificate
+		// This is a valid certificate
 		fmt.Println()
 		return false
 	}
 
-	//Connect with TLS using insecure skip verify
+	// Connect with TLS using insecure skip verify
 	config := &tls.Config{
 		InsecureSkipVerify: true,
 	}
 	tlsConn = tls.Client(conn, config)
 	err = tlsConn.Handshake()
-	//If the handshake is successful, this is a self-signed certificate
+	// If the handshake is successful, this is a self-signed certificate
 	return err == nil
 }
 
@@ -79,7 +79,7 @@ func DomainReachable(domain string) bool {
 
 // Check if domain is served by a web server using HTTPS
 func DomainUsesTLS(targetURL string) bool {
-	//Check if the site support https
+	// Check if the site support https
 	httpsUrl := fmt.Sprintf("https://%s", targetURL)
 	httpUrl := fmt.Sprintf("http://%s", targetURL)
 
@@ -95,7 +95,7 @@ func DomainUsesTLS(targetURL string) bool {
 		return false
 	}
 
-	//If the site is not reachable, return false
+	// If the site is not reachable, return false
 	return false
 }
 
@@ -107,12 +107,12 @@ func DomainUsesTLS(targetURL string) bool {
 // user defined header shall not be passed over
 
 func RequireWebsocketHeaderCopy(r *http.Request) bool {
-	//Return false for proxmox
+	// Return false for proxmox
 	if IsProxmox(r) {
 		return false
 	}
 
-	//Add more edge cases here
+	// Add more edge cases here
 	return true
 }
 
@@ -128,10 +128,10 @@ func HandleCheckSiteSupportTLS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//If the selfsign flag is set, also chec for self-signed certificate
+	// If the selfsign flag is set, also chec for self-signed certificate
 	_, err = utils.PostBool(r, "selfsignchk")
 	if err == nil {
-		//Return the https and selfsign status
+		// Return the https and selfsign status
 		type result struct {
 			Protocol string `json:"protocol"`
 			SelfSign bool   `json:"selfsign"`

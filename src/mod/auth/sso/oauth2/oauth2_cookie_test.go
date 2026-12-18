@@ -93,7 +93,7 @@ func TestOAuth2CookieFlags(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			ar := newTestOAuth2Router(t, "idp-access-token")
 
-			//Unauthenticated request: redirected to the IdP with a PKCE verifier cookie
+			// Unauthenticated request: redirected to the IdP with a PKCE verifier cookie
 			req := httptest.NewRequest(http.MethodGet, "http://app.example.com/", nil)
 			if useTLS {
 				req.TLS = &tls.ConnectionState{}
@@ -107,10 +107,10 @@ func TestOAuth2CookieFlags(t *testing.T) {
 			verifier := findCookie(t, resp, "z-verifier")
 			assertCookieFlags(t, verifier, useTLS)
 
-			//Callback: token cookie issued, verifier cookie cleared
+			// Callback: token cookie issued, verifier cookie cleared
 			state := url.QueryEscape("/")
 			req = httptest.NewRequest(http.MethodGet, "http://app.example.com/internal/oauth2?code=abc&state="+state, nil)
-			req.RequestURI = "/internal/oauth2?code=abc&state=" + state //Real servers set the path form, not the absolute URL
+			req.RequestURI = "/internal/oauth2?code=abc&state=" + state // Real servers set the path form, not the absolute URL
 			if useTLS {
 				req.TLS = &tls.ConnectionState{}
 			}

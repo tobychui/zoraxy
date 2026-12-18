@@ -19,7 +19,7 @@ import (
 
 type mtlsCAEntry struct {
 	*mtls.CAInfo
-	UsedBy []string //Proxy rules currently trusting this CA
+	UsedBy []string // Proxy rules currently trusting this CA
 }
 
 // List the stored client CAs, together with the proxy rules that use each of them
@@ -144,7 +144,7 @@ func handleMTLSSetHostConfig(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if mode != mtls.ModeOff && len(cas) == 0 {
-		//An empty trust list would lock every client out (required) or never match (optional)
+		// An empty trust list would lock every client out (required) or never match (optional)
 		utils.SendErrorResponse(w, "Select at least one client CA")
 		return
 	}

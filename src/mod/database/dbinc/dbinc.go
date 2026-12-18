@@ -6,9 +6,9 @@ dbinc is the interface for all database backend
 type BackendType int
 
 const (
-	BackendBoltDB  BackendType = iota //Default backend
-	BackendFSOnly                     //OpenWRT or RISCV backend
-	BackendLevelDB                    //LevelDB backend
+	BackendBoltDB  BackendType = iota // Default backend
+	BackendFSOnly                     // OpenWRT or RISCV backend
+	BackendLevelDB                    // LevelDB backend
 
 	BackEndAuto = BackendBoltDB
 )

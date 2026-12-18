@@ -17,17 +17,17 @@ import (
 )
 
 //go:embed geoipv4.csv
-var geoipv4 []byte //Geodb dataset for ipv4
+var geoipv4 []byte // Geodb dataset for ipv4
 
 //go:embed geoipv6.csv
-var geoipv6 []byte //Geodb dataset for ipv6
+var geoipv6 []byte // Geodb dataset for ipv6
 
 const (
-	//DefaultExternalGeoDBFolder is the folder storing the downloaded geodb
-	//dataset, used if no ExternalGeoDBFolder is given in the store options
+	// DefaultExternalGeoDBFolder is the folder storing the downloaded geodb
+	// dataset, used if no ExternalGeoDBFolder is given in the store options
 	DefaultExternalGeoDBFolder = "./conf/geodb"
 
-	//Filename of the external (downloaded) geoip dataset
+	// Filename of the external (downloaded) geoip dataset
 	externalIpv4Filename = "geoipv4.csv"
 	externalIpv6Filename = "geoipv6.csv"
 )
@@ -36,21 +36,21 @@ const (
 // dataset is swapped at once on database reload so an ongoing lookup will
 // never see a partially updated dataset, see Store.dataset
 type geoDataSet struct {
-	geodb           [][]string //Parsed geodb list
-	geodbIpv6       [][]string //Parsed geodb list for ipv6
+	geodb           [][]string // Parsed geodb list
+	geodbIpv6       [][]string // Parsed geodb list for ipv6
 	geotrie         *trie
 	geotrieIpv6     *trie
-	usingExternalDb bool //Whether any of the dataset is loaded from the external geodb folder
+	usingExternalDb bool // Whether any of the dataset is loaded from the external geodb folder
 }
 
 type Store struct {
-	dataset                  atomic.Pointer[geoDataSet] //Current geoip dataset in use
-	updater                  *Updater                   //Geoip database updater, see updater.go
+	dataset                  atomic.Pointer[geoDataSet] // Current geoip dataset in use
+	updater                  *Updater                   // Geoip database updater, see updater.go
 	sysdb                    *database.Database
-	slowLookupCacheIpv4      sync.Map     //Cache for slow lookup, ip -> cc
-	slowLookupCacheIpv6      sync.Map     //Cache for slow lookup ipv6, ip -> cc
-	cacheClearTicker         *time.Ticker //Ticker for clearing cache
-	cacheClearTickerStopChan chan bool    //Stop channel for cache clear ticker
+	slowLookupCacheIpv4      sync.Map     // Cache for slow lookup, ip -> cc
+	slowLookupCacheIpv6      sync.Map     // Cache for slow lookup ipv6, ip -> cc
+	cacheClearTicker         *time.Ticker // Ticker for clearing cache
+	cacheClearTickerStopChan chan bool    // Stop channel for cache clear ticker
 	option                   *StoreOptions
 }
 
@@ -58,8 +58,8 @@ type StoreOptions struct {
 	AllowSlowIpv4LookUp          bool
 	AllowSlowIpv6Lookup          bool
 	Logger                       *logger.Logger
-	SlowLookupCacheClearInterval time.Duration //Clear slow lookup cache interval
-	ExternalGeoDBFolder          string        //Folder for storing the downloaded geodb dataset
+	SlowLookupCacheClearInterval time.Duration // Clear slow lookup cache interval
+	ExternalGeoDBFolder          string        // Folder for storing the downloaded geodb dataset
 }
 
 type CountryInfo struct {
@@ -80,7 +80,7 @@ func NewGeoDb(sysdb *database.Database, option *StoreOptions) (*Store, error) {
 		option.ExternalGeoDBFolder = DefaultExternalGeoDBFolder
 	}
 
-	//Create a new store
+	// Create a new store
 	thisGeoDBStore := &Store{
 		sysdb:                    sysdb,
 		slowLookupCacheIpv4:      sync.Map{},
@@ -90,14 +90,14 @@ func NewGeoDb(sysdb *database.Database, option *StoreOptions) (*Store, error) {
 		option:                   option,
 	}
 
-	//Load the geoip dataset into the store
+	// Load the geoip dataset into the store
 	dataset, err := thisGeoDBStore.loadDataSet()
 	if err != nil {
 		return nil, err
 	}
 	thisGeoDBStore.dataset.Store(dataset)
 
-	//Start cache clear ticker
+	// Start cache clear ticker
 	if option.AllowSlowIpv4LookUp || option.AllowSlowIpv6Lookup {
 		go func(store *Store) {
 			for {
@@ -112,7 +112,7 @@ func NewGeoDb(sysdb *database.Database, option *StoreOptions) (*Store, error) {
 		}(thisGeoDBStore)
 	}
 
-	//Create the geoip database updater and restore its previous settings
+	// Create the geoip database updater and restore its previous settings
 	thisGeoDBStore.updater = newUpdater(thisGeoDBStore)
 
 	return thisGeoDBStore, nil
@@ -125,7 +125,7 @@ func (s *Store) loadDataSet() (*geoDataSet, error) {
 	ipv6Content := geoipv6
 	usingExternalDb := false
 
-	//Check if external geoDB data is available
+	// Check if external geoDB data is available
 	if externalV4Db, err := os.ReadFile(s.ExternalDatabaseFilepath(false)); err == nil && len(externalV4Db) > 0 {
 		s.log("External GeoDB data found, using external IPv4 GeoIP data", nil)
 		ipv4Content = externalV4Db
@@ -177,7 +177,7 @@ func (s *Store) ReloadGeoDB() error {
 	}
 	s.dataset.Store(newDataSet)
 
-	//The lookup results might have changed. Drop the slow lookup caches
+	// The lookup results might have changed. Drop the slow lookup caches
 	s.slowLookupCacheIpv4.Clear()
 	s.slowLookupCacheIpv6.Clear()
 	return nil
@@ -198,7 +198,6 @@ func (s *Store) ResolveCountryCodeFromIP(ipstring string) (*CountryInfo, error) 
 		CountryIsoCode: cc,
 		ContinetCode:   "",
 	}, nil
-
 }
 
 // Close the store
@@ -207,7 +206,7 @@ func (s *Store) Close() {
 		s.updater.Close()
 	}
 	if s.option.AllowSlowIpv4LookUp || s.option.AllowSlowIpv6Lookup {
-		//Stop cache clear ticker
+		// Stop cache clear ticker
 		s.cacheClearTickerStopChan <- true
 	}
 }

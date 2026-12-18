@@ -87,8 +87,8 @@ func TestWriteRejectsPathEscape(t *testing.T) {
 func TestWriteRefusesSymlink(t *testing.T) {
 	m, templateDir := newTestManager(t)
 	outside := filepath.Join(t.TempDir(), "outside.html")
-	os.WriteFile(outside, []byte("original"), 0644)
-	os.MkdirAll(templateDir, 0775)
+	os.WriteFile(outside, []byte("original"), 0o644)
+	os.MkdirAll(templateDir, 0o775)
 	if err := os.Symlink(outside, filepath.Join(templateDir, "link.html")); err != nil {
 		t.Skip("symlink not supported:", err)
 	}
@@ -159,38 +159,38 @@ func TestTemplateCRUD(t *testing.T) {
 func TestResolveLookupOrder(t *testing.T) {
 	m, _ := newTestManager(t)
 
-	//Nothing exists, use built-in
+	// Nothing exists, use built-in
 	content, name := m.Resolve(ActionWhitelist, 403)
 	if name != "" || !bytes.Equal(content, pageForbidden) {
 		t.Fatalf("expected built-in template, got %q", name)
 	}
 
-	//Status code template
+	// Status code template
 	m.WriteTemplate("403.html", []byte("code"), false)
 	if _, name := m.Resolve(ActionWhitelist, 403); name != "403.html" {
 		t.Errorf("expected 403.html, got %q", name)
 	}
 
-	//Legacy template wins over status code template
+	// Legacy template wins over status code template
 	m.WriteTemplate("whitelist.html", []byte("legacy"), false)
 	if _, name := m.Resolve(ActionWhitelist, 403); name != "whitelist.html" {
 		t.Errorf("expected whitelist.html, got %q", name)
 	}
 
-	//Assigned template wins over legacy template
+	// Assigned template wins over legacy template
 	m.WriteTemplate("assigned.html", []byte("assigned"), false)
 	m.SetAssignment(ActionWhitelist, "assigned.html")
 	if _, name := m.Resolve(ActionWhitelist, 403); name != "assigned.html" {
 		t.Errorf("expected assigned.html, got %q", name)
 	}
 
-	//Forced built-in
+	// Forced built-in
 	m.SetAssignment(ActionWhitelist, AssignBuiltin)
 	if _, name := m.Resolve(ActionWhitelist, 403); name != "" {
 		t.Errorf("expected built-in, got %q", name)
 	}
 
-	//Vdir block uses the status code of the rule
+	// Vdir block uses the status code of the rule
 	m.WriteTemplate("410.html", []byte("gone"), false)
 	if _, name := m.Resolve(ActionVdirBlock, 410); name != "410.html" {
 		t.Errorf("expected 410.html, got %q", name)
@@ -199,7 +199,7 @@ func TestResolveLookupOrder(t *testing.T) {
 		t.Errorf("expected generic built-in, got %q", name)
 	}
 
-	//Assignment persists across manager reload
+	// Assignment persists across manager reload
 	m2 := NewManager(m.options)
 	if got := m2.GetAssignment(ActionWhitelist); got != AssignBuiltin {
 		t.Errorf("expected assignment to persist, got %q", got)
@@ -219,7 +219,7 @@ func TestServeErrorPage(t *testing.T) {
 		t.Errorf("unexpected body %q", body)
 	}
 
-	//Nil manager serves built-in pages with the action default status code
+	// Nil manager serves built-in pages with the action default status code
 	var nilManager *Manager
 	rec = httptest.NewRecorder()
 	nilManager.ServeErrorPage(rec, ActionRateLimit, 0)
@@ -250,7 +250,7 @@ func TestUpstreamErrorActions(t *testing.T) {
 			t.Errorf("action %s: default status %d, want %d", action, info.StatusCode, tt.statusCode)
 		}
 
-		//Built-in generic page with the status of the response
+		// Built-in generic page with the status of the response
 		rec := httptest.NewRecorder()
 		m.ServeErrorPage(rec, action, 0)
 		if rec.Code != tt.statusCode {
@@ -264,9 +264,9 @@ func TestUpstreamErrorActions(t *testing.T) {
 			t.Errorf("action %s: unresolved placeholder left in the page", action)
 		}
 
-		//Status code template is picked up when nothing is assigned
+		// Status code template is picked up when nothing is assigned
 		name := fmt.Sprintf("%d.html", tt.statusCode)
-		if err := os.WriteFile(filepath.Join(templateDir, name), []byte("custom {{status_code}}"), 0644); err != nil {
+		if err := os.WriteFile(filepath.Join(templateDir, name), []byte("custom {{status_code}}"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		m.invalidateCache(name)
@@ -276,7 +276,7 @@ func TestUpstreamErrorActions(t *testing.T) {
 		}
 	}
 
-	//The legacy action is left untouched
+	// The legacy action is left untouched
 	if !bytes.Equal(getActionBuiltin(GetActionInfo(ActionProxyError)), pageProxyError) {
 		t.Error("proxy error action no longer uses the rperror built-in page")
 	}

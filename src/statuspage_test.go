@@ -60,22 +60,22 @@ func TestBandwidthSurvivesDisappearingInterface(t *testing.T) {
 	now := time.Date(2026, 7, 25, 10, 0, 0, 0, time.Local)
 	tracker := newTestBandwidthTracker(now)
 
-	//Baseline two interfaces
+	// Baseline two interfaces
 	tracker.accumulate([]gonet.IOCountersStat{
 		nicReading("eth0", 1000, 1000),
 		nicReading("veth7a2", 5000, 5000),
 	}, now)
 	assertTotals(t, tracker, 0, 0, "after baseline")
 
-	//Both interfaces move forward: +1000 rx/tx each
+	// Both interfaces move forward: +1000 rx/tx each
 	tracker.accumulate([]gonet.IOCountersStat{
 		nicReading("eth0", 2000, 2000),
 		nicReading("veth7a2", 6000, 6000),
 	}, now.Add(5*time.Second))
 	assertTotals(t, tracker, 2000, 2000, "after both interfaces advanced")
 
-	//veth7a2 disappears. The aggregate counter drops from 8000 to 2500, but
-	//only eth0's own +500 should be counted and the total must be preserved.
+	// veth7a2 disappears. The aggregate counter drops from 8000 to 2500, but
+	// only eth0's own +500 should be counted and the total must be preserved.
 	tracker.accumulate([]gonet.IOCountersStat{
 		nicReading("eth0", 2500, 2500),
 	}, now.Add(10*time.Second))
@@ -93,11 +93,11 @@ func TestBandwidthIgnoresCounterReset(t *testing.T) {
 	tracker.accumulate([]gonet.IOCountersStat{nicReading("eth0", 12000, 12000)}, now.Add(5*time.Second))
 	assertTotals(t, tracker, 2000, 2000, "before counter reset")
 
-	//Counter reset back to near zero
+	// Counter reset back to near zero
 	tracker.accumulate([]gonet.IOCountersStat{nicReading("eth0", 50, 50)}, now.Add(10*time.Second))
 	assertTotals(t, tracker, 2000, 2000, "after counter reset")
 
-	//Counting resumes from the new baseline
+	// Counting resumes from the new baseline
 	tracker.accumulate([]gonet.IOCountersStat{nicReading("eth0", 350, 250)}, now.Add(15*time.Second))
 	assertTotals(t, tracker, 2300, 2200, "after resuming from reset baseline")
 }
@@ -109,14 +109,14 @@ func TestBandwidthBaselinesNewInterface(t *testing.T) {
 
 	tracker.accumulate([]gonet.IOCountersStat{nicReading("eth0", 1000, 1000)}, now)
 
-	//A second interface shows up already carrying a large counter value
+	// A second interface shows up already carrying a large counter value
 	tracker.accumulate([]gonet.IOCountersStat{
 		nicReading("eth0", 1100, 1100),
 		nicReading("tun0", 999999, 999999),
 	}, now.Add(5*time.Second))
 	assertTotals(t, tracker, 100, 100, "when a new interface appears")
 
-	//From here on tun0 contributes normally
+	// From here on tun0 contributes normally
 	tracker.accumulate([]gonet.IOCountersStat{
 		nicReading("eth0", 1100, 1100),
 		nicReading("tun0", 1000099, 1000099),
@@ -134,13 +134,13 @@ func TestBandwidthResetsOnlyAtLocalMidnight(t *testing.T) {
 	tracker.accumulate([]gonet.IOCountersStat{nicReading("eth0", 4000, 3000)}, now.Add(5*time.Second))
 	assertTotals(t, tracker, 3000, 2000, "morning total")
 
-	//Many hours later, still the same local day: the total must be kept
+	// Many hours later, still the same local day: the total must be kept
 	lateSameDay := time.Date(2026, 7, 25, 23, 59, 30, 0, time.Local)
 	tracker.accumulate([]gonet.IOCountersStat{nicReading("eth0", 4500, 3500)}, lateSameDay)
 	assertTotals(t, tracker, 3500, 2500, "just before midnight")
 
-	//Just after local midnight the totals reset. Counter values are unchanged
-	//here so the reset is asserted without a straddling delta.
+	// Just after local midnight the totals reset. Counter values are unchanged
+	// here so the reset is asserted without a straddling delta.
 	justAfterMidnight := time.Date(2026, 7, 26, 0, 0, 5, 0, time.Local)
 	tracker.accumulate([]gonet.IOCountersStat{nicReading("eth0", 4500, 3500)}, justAfterMidnight)
 	assertTotals(t, tracker, 0, 0, "just after midnight")
@@ -149,7 +149,7 @@ func TestBandwidthResetsOnlyAtLocalMidnight(t *testing.T) {
 		t.Fatalf("expected tracker day to roll over to 2026-07-26, got %q", tracker.day)
 	}
 
-	//The new day accumulates from the counter values carried across midnight
+	// The new day accumulates from the counter values carried across midnight
 	tracker.accumulate([]gonet.IOCountersStat{nicReading("eth0", 4700, 3600)}, justAfterMidnight.Add(5*time.Second))
 	assertTotals(t, tracker, 200, 100, "after midnight rollover")
 }

@@ -53,7 +53,7 @@ func TestCleanupOldBackupsMatchesOlderMonthlyLogs(t *testing.T) {
 func writeTestFile(t *testing.T, filename string, modTime time.Time) {
 	t.Helper()
 
-	if err := os.WriteFile(filename, []byte("test"), 0644); err != nil {
+	if err := os.WriteFile(filename, []byte("test"), 0o644); err != nil {
 		t.Fatalf("failed to write %s: %v", filename, err)
 	}
 	if err := os.Chtimes(filename, modTime, modTime); err != nil {

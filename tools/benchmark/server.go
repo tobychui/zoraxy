@@ -19,7 +19,7 @@ func startWebServer() {
 		fmt.Printf("Remote Address: %s\n", r.RemoteAddr)
 		fmt.Println("----------------------------------------")
 
-		//Set header to text
+		// Set header to text
 		w.Header().Set("Content-Type", "text/plain")
 		// Send response, print the request details to web page
 		w.Write([]byte("----------------------------------------\n"))
@@ -38,5 +38,4 @@ func startWebServer() {
 			stopchan <- true
 		}
 	}()
-
 }

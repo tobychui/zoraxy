@@ -16,23 +16,23 @@ import (
 func (m *Manager) HandleListPluginGroups(w http.ResponseWriter, r *http.Request) {
 	targetTag, err := utils.GetPara(r, "tag")
 	if err != nil {
-		//List all tags
+		// List all tags
 		pluginGroups := m.ListPluginGroups()
 		js, _ := json.Marshal(pluginGroups)
 		utils.SendJSONResponse(w, string(js))
 	} else {
-		//List the plugins under the tag
+		// List the plugins under the tag
 		m.tagPluginListMutex.RLock()
 		plugins, ok := m.tagPluginList[targetTag]
 		m.tagPluginListMutex.RUnlock()
 		if !ok {
-			//Return empty array
+			// Return empty array
 			js, _ := json.Marshal([]string{})
 			utils.SendJSONResponse(w, string(js))
 			return
 		}
 
-		//Sort the plugin by its name
+		// Sort the plugin by its name
 		sort.Slice(plugins, func(i, j int) bool {
 			return plugins[i].Spec.Name < plugins[j].Spec.Name
 		})
@@ -61,28 +61,28 @@ func (m *Manager) HandleAddPluginToGroup(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	//Check if plugin exists
+	// Check if plugin exists
 	_, err = m.GetPluginByID(pluginID)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
-	//Add the plugin to the group
+	// Add the plugin to the group
 	err = m.AddPluginToGroup(tag, pluginID)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
-	//Save the plugin groups to file
+	// Save the plugin groups to file
 	err = m.SavePluginGroupsToFile()
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
-	//Update the radix tree mapping
+	// Update the radix tree mapping
 	m.UpdateTagsToPluginMaps()
 
 	utils.SendOK(w)
@@ -102,21 +102,21 @@ func (m *Manager) HandleRemovePluginFromGroup(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	//Remove the plugin from the group
+	// Remove the plugin from the group
 	err = m.RemovePluginFromGroup(tag, pluginID)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
-	//Save the plugin groups to file
+	// Save the plugin groups to file
 	err = m.SavePluginGroupsToFile()
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
-	//Update the radix tree mapping
+	// Update the radix tree mapping
 	m.UpdateTagsToPluginMaps()
 
 	utils.SendOK(w)
@@ -130,21 +130,21 @@ func (m *Manager) HandleRemovePluginGroup(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	//Remove the plugin group
+	// Remove the plugin group
 	err = m.RemovePluginGroup(tag)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
-	//Save the plugin groups to file
+	// Save the plugin groups to file
 	err = m.SavePluginGroupsToFile()
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
-	//Update the radix tree mapping
+	// Update the radix tree mapping
 	m.UpdateTagsToPluginMaps()
 
 	utils.SendOK(w)
@@ -159,7 +159,7 @@ func (m *Manager) HandleListPlugins(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Sort the plugin by its name
+	// Sort the plugin by its name
 	sort.Slice(plugins, func(i, j int) bool {
 		return plugins[i].Spec.Name < plugins[j].Spec.Name
 	})
@@ -208,7 +208,7 @@ func (m *Manager) HandleLoadPluginIcon(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Check if the icon.png exists under plugin root directory
+	// Check if the icon.png exists under plugin root directory
 	expectedIconPath := filepath.Join(plugin.RootDir, "icon.png")
 	if !utils.FileExists(expectedIconPath) {
 		http.ServeContent(w, r, "no_img.png", time.Now(), bytes.NewReader(noImg))

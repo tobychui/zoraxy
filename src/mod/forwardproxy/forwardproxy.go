@@ -16,7 +16,7 @@ import (
 )
 
 type ZrFilter struct {
-	//To be implemented
+	// To be implemented
 }
 
 type Handler struct {
@@ -94,7 +94,7 @@ func (h *Handler) HandlePort(w http.ResponseWriter, r *http.Request) {
 		js, _ := json.Marshal(h.Port)
 		utils.SendJSONResponse(w, string(js))
 	} else {
-		//Update the port
+		// Update the port
 		err = h.UpdatePort(port)
 		if err != nil {
 			utils.SendErrorResponse(w, err.Error())
@@ -110,7 +110,7 @@ func (h *Handler) HandlePort(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) HandleToogle(w http.ResponseWriter, r *http.Request) {
 	enabled, err := utils.PostBool(r, "enable")
 	if err != nil {
-		//Get the current state of the forward proxy
+		// Get the current state of the forward proxy
 		js, _ := json.Marshal(h.running)
 		utils.SendJSONResponse(w, string(js))
 	} else {

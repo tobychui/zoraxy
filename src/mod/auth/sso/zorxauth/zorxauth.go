@@ -46,12 +46,12 @@ func NewAuthRouter(db *database.Database, log *logger.Logger) *AuthRouter {
 	db.NewTable(DB_GATEWAY_SESSIONS_TABLE)
 
 	if !db.KeyExists(DB_NAME, "options") {
-		//Write default options to database
+		// Write default options to database
 		defaultOptions := getDefaultOptions()
 		db.Write(DB_NAME, "options", defaultOptions)
 	}
 
-	//Load options from database
+	// Load options from database
 	options := AuthRouterOptions{}
 	db.Read(DB_NAME, "options", &options)
 
@@ -77,7 +77,7 @@ func NewAuthRouter(db *database.Database, log *logger.Logger) *AuthRouter {
 	// Start the per-minute login attempt counter reset ticker
 	go authRouter.startLoginRateLimitTicker()
 
-	//Start the authentication gateway if enabled
+	// Start the authentication gateway if enabled
 	if options.EnableAuthGateway {
 		gatewayServer := NewGatewayServer(authRouter)
 		if err := gatewayServer.Start(); err != nil {

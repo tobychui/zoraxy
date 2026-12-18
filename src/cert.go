@@ -12,7 +12,7 @@ import (
 
 // Handle front-end toggling TLS mode
 func handleToggleTLSProxy(w http.ResponseWriter, r *http.Request) {
-	currentTlsSetting := true //Default to true
+	currentTlsSetting := true // Default to true
 	if dynamicProxyRouter.Option != nil {
 		currentTlsSetting = dynamicProxyRouter.Option.UseTls
 	}
@@ -22,7 +22,7 @@ func handleToggleTLSProxy(w http.ResponseWriter, r *http.Request) {
 
 	switch r.Method {
 	case http.MethodGet:
-		//Get the current status
+		// Get the current status
 		js, _ := json.Marshal(currentTlsSetting)
 		utils.SendJSONResponse(w, string(js))
 	case http.MethodPost:
@@ -86,14 +86,14 @@ func handleSetTlsMinVersion(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		//Do not allow lowering the minimum version below the requirement of the active TLS cipher profile
+		// Do not allow lowering the minimum version below the requirement of the active TLS cipher profile
 		newVersionUint16 := minTlsVersionStringToUint16(newVersion)
 		if dynamicProxyRouter.Option != nil && newVersionUint16 < dynamicproxy.MinTLSVersionForProfile(dynamicProxyRouter.Option.TlsCipherProfile) {
 			utils.SendErrorResponse(w, "cannot lower minimum TLS version below the requirement of the active TLS cipher profile")
 			return
 		}
 
-		//Remember the previous setting for rollback
+		// Remember the previous setting for rollback
 		oldVersion := "1.2"
 		if sysdb.KeyExists("settings", "minTLSVersion") {
 			sysdb.Read("settings", "minTLSVersion", &oldVersion)
@@ -103,8 +103,8 @@ func handleSetTlsMinVersion(w http.ResponseWriter, r *http.Request) {
 		// Update the setting
 		SystemWideLogger.PrintAndLog("TLS", "Updating minimum TLS version to v"+newVersion+" or above", nil)
 		if err := dynamicProxyRouter.SetTlsMinVersion(newVersionUint16); err != nil {
-			//Rollback: restore the previous minimum version in DB and runtime and try to
-			//revive the listener, as a failed restart may have left it stopped
+			// Rollback: restore the previous minimum version in DB and runtime and try to
+			// revive the listener, as a failed restart may have left it stopped
 			sysdb.Write("settings", "minTLSVersion", oldVersion)
 			if dynamicProxyRouter.Option != nil {
 				dynamicProxyRouter.Option.MinTLSVersion = minTlsVersionStringToUint16(oldVersion)
@@ -138,20 +138,20 @@ func handleSetTlsCipherProfile(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		//Validate input: casting an unknown string yields an invalid profile
+		// Validate input: casting an unknown string yields an invalid profile
 		newProfile := dynamicproxy.TlsCipherProfile(newProfileRaw)
 		if !newProfile.IsValid() {
 			utils.SendErrorResponse(w, "invalid TLS cipher profile")
 			return
 		}
 
-		//Do not allow selecting a cipher profile that requires a higher minimum TLS version than currently set
+		// Do not allow selecting a cipher profile that requires a higher minimum TLS version than currently set
 		if dynamicProxyRouter.Option != nil && dynamicProxyRouter.Option.MinTLSVersion < dynamicproxy.MinTLSVersionForProfile(newProfile) {
 			utils.SendErrorResponse(w, "minimum TLS version too low for this cipher profile; raise the minimum TLS version first")
 			return
 		}
 
-		//Remember the previous setting for rollback
+		// Remember the previous setting for rollback
 		oldProfile := dynamicproxy.TlsCipherProfileDefault
 		if dynamicProxyRouter.Option != nil {
 			oldProfile = dynamicProxyRouter.Option.TlsCipherProfile
@@ -161,8 +161,8 @@ func handleSetTlsCipherProfile(w http.ResponseWriter, r *http.Request) {
 		// Update the setting
 		SystemWideLogger.PrintAndLog("TLS", "Updating TLS cipher profile to "+string(newProfile), nil)
 		if err := dynamicProxyRouter.SetTlsCipherProfile(newProfile); err != nil {
-			//Rollback: restore the previous profile in DB and runtime and try to
-			//revive the listener, as a failed restart may have left it stopped
+			// Rollback: restore the previous profile in DB and runtime and try to
+			// revive the listener, as a failed restart may have left it stopped
 			sysdb.Write("settings", "tlsCipherProfile", oldProfile)
 			if dynamicProxyRouter.Option != nil {
 				dynamicProxyRouter.Option.TlsCipherProfile = oldProfile
@@ -190,10 +190,10 @@ func handleCertTryResolve(w http.ResponseWriter, r *http.Request) {
 	// get the proxy rule, the pass in domain value must be root or matching domain
 	proxyRule, err := dynamicProxyRouter.GetProxyEndpointById(domain, false)
 	if err != nil {
-		//Try to resolve the domain via alias
+		// Try to resolve the domain via alias
 		proxyRule, err = dynamicProxyRouter.GetProxyEndpointByAlias(domain)
 		if err != nil {
-			//No matching rule found
+			// No matching rule found
 			utils.SendErrorResponse(w, "proxy rule not found for domain: "+domain)
 			return
 		}
@@ -218,15 +218,15 @@ func handleCertTryResolve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		//Make sure pubkey and private key are not empty
+		// Make sure pubkey and private key are not empty
 		if pubkey == "" || prikey == "" {
 			domainKeyPairs[thisDomain] = ""
 		} else {
-			//Store the key pair
+			// Store the key pair
 			keyname := strings.TrimSuffix(filepath.Base(pubkey), filepath.Ext(pubkey))
 			if keyname == "localhost" {
-				//Internal certs like localhost should not be used
-				//report as "fallback" key
+				// Internal certs like localhost should not be used
+				// report as "fallback" key
 				keyname = "fallback certificate"
 			}
 			domainKeyPairs[thisDomain] = keyname
@@ -234,7 +234,7 @@ func handleCertTryResolve(w http.ResponseWriter, r *http.Request) {
 
 	}
 
-	//A domain must be UseDNSValidation if it is a wildcard domain or its alias is a wildcard domain
+	// A domain must be UseDNSValidation if it is a wildcard domain or its alias is a wildcard domain
 	useDNSValidation := strings.HasPrefix(proxyRule.RootOrMatchingDomain, "*")
 	for _, alias := range aliasDomains {
 		if strings.HasPrefix(alias, "*") || strings.HasPrefix(domain, "*") {
@@ -261,28 +261,28 @@ func handleCertTryResolve(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleSetDomainPreferredCertificate(w http.ResponseWriter, r *http.Request) {
-	//Get the domain
+	// Get the domain
 	domain, err := utils.PostPara(r, "domain")
 	if err != nil {
 		utils.SendErrorResponse(w, "invalid domain given")
 		return
 	}
 
-	//Get the certificate name
+	// Get the certificate name
 	certName, err := utils.PostPara(r, "certname")
 	if err != nil {
 		utils.SendErrorResponse(w, "invalid certificate name given")
 		return
 	}
 
-	//Load the target endpoint
+	// Load the target endpoint
 	ept, err := dynamicProxyRouter.GetProxyEndpointById(domain, true)
 	if err != nil {
 		utils.SendErrorResponse(w, "proxy rule not found for domain: "+domain)
 		return
 	}
 
-	//Set the preferred certificate for the domain
+	// Set the preferred certificate for the domain
 	err = dynamicProxyRouter.SetPreferredCertificateForDomain(ept, domain, certName)
 	if err != nil {
 		utils.SendErrorResponse(w, "failed to set preferred certificate: "+err.Error())

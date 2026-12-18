@@ -169,7 +169,7 @@ func (ep *ProxyEndpoint) RemoveVirtualDirectoryRuleByMatchingPath(matchingPath s
 	}
 
 	if entryFound {
-		//Update the list of vdirs
+		// Update the list of vdirs
 		ep.VirtualDirectories = newVirtualDirectoryList
 		return nil
 	}
@@ -178,15 +178,15 @@ func (ep *ProxyEndpoint) RemoveVirtualDirectoryRuleByMatchingPath(matchingPath s
 
 // Add a vdir rule by its matching path
 func (ep *ProxyEndpoint) AddVirtualDirectoryRule(vdir *VirtualDirectoryEndpoint) (*ProxyEndpoint, error) {
-	//Check for matching path duplicate
+	// Check for matching path duplicate
 	if ep.GetVirtualDirectoryRuleByMatchingPath(vdir.MatchingPath) != nil {
 		return nil, errors.New("rule with same matching path already exists")
 	}
 
-	//Append it to the list of virtual directory
+	// Append it to the list of virtual directory
 	ep.VirtualDirectories = append(ep.VirtualDirectories, vdir)
 
-	//Prepare to replace the current routing rule
+	// Prepare to replace the current routing rule
 	parentRouter := ep.parent
 	readyRoutingRule, err := parentRouter.PrepareProxyRoute(ep)
 	if err != nil {
@@ -249,20 +249,20 @@ func (ep *ProxyEndpoint) upstreamTLSServerName() string {
 
 // Add upstream to endpoint and update it to runtime
 func (ep *ProxyEndpoint) AddUpstreamOrigin(newOrigin *loadbalance.Upstream, activate bool) error {
-	//Check if the upstream already exists
+	// Check if the upstream already exists
 	if ep.UpstreamOriginExists(newOrigin.OriginIpOrDomain) {
 		return errors.New("upstream with same origin already exists")
 	}
 
 	if activate {
-		//Add it to the active origin list
+		// Add it to the active origin list
 		err := newOrigin.StartProxy(ep.upstreamTLSServerName())
 		if err != nil {
 			return err
 		}
 		ep.ActiveOrigins = append(ep.ActiveOrigins, newOrigin)
 	} else {
-		//Add to inactive origin list
+		// Add to inactive origin list
 		ep.InactiveOrigins = append(ep.InactiveOrigins, newOrigin)
 	}
 
@@ -272,12 +272,12 @@ func (ep *ProxyEndpoint) AddUpstreamOrigin(newOrigin *loadbalance.Upstream, acti
 
 // Remove upstream from endpoint and update it to runtime
 func (ep *ProxyEndpoint) RemoveUpstreamOrigin(originIpOrDomain string) error {
-	//Just to make sure there are no spaces
+	// Just to make sure there are no spaces
 	originIpOrDomain = strings.TrimSpace(originIpOrDomain)
 
-	//Check if the upstream already been removed
+	// Check if the upstream already been removed
 	if !ep.UpstreamOriginExists(originIpOrDomain) {
-		//Not exists in the first place
+		// Not exists in the first place
 		return nil
 	}
 
@@ -294,7 +294,7 @@ func (ep *ProxyEndpoint) RemoveUpstreamOrigin(originIpOrDomain string) error {
 			newInactiveOriginList = append(newInactiveOriginList, origin)
 		}
 	}
-	//Ok, set the origin list to the new one
+	// Ok, set the origin list to the new one
 	ep.ActiveOrigins = newActiveOriginList
 	ep.InactiveOrigins = newInactiveOriginList
 	ep.UpdateToRuntime()

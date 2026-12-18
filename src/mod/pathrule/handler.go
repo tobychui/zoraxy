@@ -86,7 +86,7 @@ func (h *Handler) HandleRemoveBlockingPath(w http.ResponseWriter, r *http.Reques
 
 	targetRule := h.GetPathBlockerFromUUID(blockerUUID)
 	if targetRule == nil {
-		//Not found
+		// Not found
 		utils.SendErrorResponse(w, "target path blocker not found")
 		return
 	}

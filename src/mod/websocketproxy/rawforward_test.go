@@ -106,7 +106,7 @@ func TestRawForwardingKeepsBytes(t *testing.T) {
 		t.Fatalf("unexpected status %d", response.StatusCode)
 	}
 
-	//The handshake is negotiated between the two ends
+	// The handshake is negotiated between the two ends
 	received := <-requests
 	for name, want := range map[string]string{
 		"Sec-Websocket-Key":        testHandshakeKey,
@@ -127,7 +127,7 @@ func TestRawForwardingKeepsBytes(t *testing.T) {
 
 	expectBytes(t, reader, early)
 
-	//The echo is compared byte by byte, so any re-framing would show up
+	// The echo is compared byte by byte, so any re-framing would show up
 	frames := [][]byte{
 		testFrame(0x81, bytes.Repeat([]byte("x"), 10240)),
 		testFrame(0x82, bytes.Repeat([]byte("y"), 70000)),
@@ -225,7 +225,7 @@ func TestRawForwardingIdleTimeout(t *testing.T) {
 	proxy := newTestProxy(t, backend.URL, Options{RawByteForwarding: true, Timeout: 1, EnableTimeoutRefreshOnActivity: true})
 	conn, reader, _ := rawHandshake(t, proxy.URL, "", nil)
 
-	//Traffic for longer than the timeout keeps the connection open
+	// Traffic for longer than the timeout keeps the connection open
 	frame := testFrame(0x81, []byte("still here"))
 	for i := 0; i < 5; i++ {
 		time.Sleep(400 * time.Millisecond)
@@ -235,7 +235,7 @@ func TestRawForwardingIdleTimeout(t *testing.T) {
 		expectBytes(t, reader, frame)
 	}
 
-	//Silence closes it
+	// Silence closes it
 	start := time.Now()
 	if _, err := reader.ReadByte(); err != io.EOF {
 		t.Fatalf("expected the proxy to close the connection, got %v", err)

@@ -17,15 +17,15 @@ import (
 */
 
 type UPnPClient struct {
-	Connection    *upnp.IGD //UPnP conenction object
-	ExternalIP    string    //Storage of external IP address
-	RequiredPorts []int     //All the required ports will be recored
-	PolicyNames   sync.Map  //Name for the required port nubmer
+	Connection    *upnp.IGD // UPnP conenction object
+	ExternalIP    string    // Storage of external IP address
+	RequiredPorts []int     // All the required ports will be recored
+	PolicyNames   sync.Map  // Name for the required port nubmer
 }
 
 // NewUPNPClient creates a new UPnPClient object
 func NewUPNPClient() (*UPnPClient, error) {
-	//Create uPNP forwarding in the NAT router
+	// Create uPNP forwarding in the NAT router
 	fmt.Println("Discovering UPnP router in Local Area Network...")
 	d, err := upnp.Discover()
 	if err != nil {
@@ -38,7 +38,7 @@ func NewUPNPClient() (*UPnPClient, error) {
 		return &UPnPClient{}, err
 	}
 
-	//Create the final obejcts
+	// Create the final obejcts
 	newUPnPObject := &UPnPClient{
 		Connection:    d,
 		ExternalIP:    ip,
@@ -52,10 +52,10 @@ func NewUPNPClient() (*UPnPClient, error) {
 func (u *UPnPClient) ForwardPort(portNumber int, ruleName string) error {
 	fmt.Println("UPnP forwarding new port: ", portNumber, "for "+ruleName+" service")
 
-	//Check if port already forwarded
+	// Check if port already forwarded
 	_, ok := u.PolicyNames.Load(portNumber)
 	if ok {
-		//Port already forward. Ignore this request
+		// Port already forward. Ignore this request
 		return errors.New("port already forwarded")
 	}
 
@@ -72,7 +72,7 @@ func (u *UPnPClient) ForwardPort(portNumber int, ruleName string) error {
 
 // ClosePort closes the port forwarding
 func (u *UPnPClient) ClosePort(portNumber int) error {
-	//Check if port is opened
+	// Check if port is opened
 	portOpened := false
 	newRequiredPort := []int{}
 	for _, thisPort := range u.RequiredPorts {
@@ -84,14 +84,14 @@ func (u *UPnPClient) ClosePort(portNumber int) error {
 	}
 
 	if portOpened {
-		//Update the port list
+		// Update the port list
 		u.RequiredPorts = newRequiredPort
 
 		// Close the port
 		fmt.Println("Closing UPnP Port Forward: ", portNumber)
 		err := u.Connection.Clear(uint16(portNumber))
 
-		//Delete the name registry
+		// Delete the name registry
 		u.PolicyNames.Delete(portNumber)
 
 		if err != nil {
@@ -105,7 +105,7 @@ func (u *UPnPClient) ClosePort(portNumber int) error {
 // Renew forward rules, prevent router lease time from flushing the Upnp config
 func (u *UPnPClient) RenewForwardRules() {
 	if u.Connection == nil {
-		//UPnP router gone
+		// UPnP router gone
 		return
 	}
 	portsToRenew := u.RequiredPorts
@@ -122,7 +122,7 @@ func (u *UPnPClient) RenewForwardRules() {
 }
 
 func (u *UPnPClient) Close() error {
-	//Shutdown the default UPnP Object
+	// Shutdown the default UPnP Object
 	if u != nil {
 		for _, portNumber := range u.RequiredPorts {
 			err := u.Connection.Clear(uint16(portNumber))

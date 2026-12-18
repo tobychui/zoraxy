@@ -15,7 +15,7 @@ import (
 func (h *ProxyHandler) handleAccessRouting(ruleID string, w http.ResponseWriter, r *http.Request, sep *ProxyEndpoint) bool {
 	accessRule, err := h.Parent.Option.AccessController.GetAccessRuleByID(ruleID)
 	if err != nil {
-		//Unable to load access rule. Target rule not found?
+		// Unable to load access rule. Target rule not found?
 		h.Parent.Option.Logger.PrintAndLog("proxy-access", "Unable to load access rule: "+ruleID, err)
 		w.WriteHeader(http.StatusInternalServerError)
 		w.Write([]byte("500 - Internal Server Error"))
@@ -32,7 +32,7 @@ func (h *ProxyHandler) handleAccessRouting(ruleID string, w http.ResponseWriter,
 // Return boolean, return true if access is blocked
 // For string, it will return the blocked reason (if any)
 func accessRequestBlocked(accessRule *access.AccessRule, errorPages *errorpage.Manager, w http.ResponseWriter, r *http.Request) (bool, string) {
-	//Check if this ip is in blacklist
+	// Check if this ip is in blacklist
 	clientIpAddr := accessRule.GetClientIP(r)
 	if accessRule.IsBlacklisted(clientIpAddr) {
 		errorPages.ServeErrorPage(w, errorpage.ActionBlacklist, http.StatusForbidden)
@@ -57,13 +57,13 @@ func accessRequestBlocked(accessRule *access.AccessRule, errorPages *errorpage.M
 		return true, "blacklist"
 	}
 
-	//Check if this ip is in whitelist
+	// Check if this ip is in whitelist
 	if !accessRule.IsWhitelisted(clientIpAddr) {
 		errorPages.ServeErrorPage(w, errorpage.ActionWhitelist, http.StatusForbidden)
 		return true, "whitelist"
 	}
 
-	//Not blocked.
+	// Not blocked.
 	return false, ""
 }
 
@@ -86,6 +86,6 @@ func (router *Router) GetClientIPForEndpoint(r *http.Request, pe *ProxyEndpoint)
 		}
 	}
 
-	//Access rule not available. Fallback to the connection address only
+	// Access rule not available. Fallback to the connection address only
 	return netutils.GetRequesterIPUntrusted(r)
 }

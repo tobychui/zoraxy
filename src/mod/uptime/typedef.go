@@ -38,32 +38,32 @@ type Target struct {
 	Protocol          string
 	ProxyType         ProxyType
 	SkipTlsValidation bool
-	HealthCheckURI    string //Optional URI path appended to URL for the health check. If empty, "/" is used.
-	CheckMethod       string //HTTP method used for the check (GET, HEAD, OPTIONS). Empty = GET
-	CheckInterval     int    //Check interval in seconds. <=0 = use the monitor default
-	MaxRecords        int    //Max number of records kept. <=0 = use the monitor default
+	HealthCheckURI    string // Optional URI path appended to URL for the health check. If empty, "/" is used.
+	CheckMethod       string // HTTP method used for the check (GET, HEAD, OPTIONS). Empty = GET
+	CheckInterval     int    // Check interval in seconds. <=0 = use the monitor default
+	MaxRecords        int    // Max number of records kept. <=0 = use the monitor default
 }
 
 type Config struct {
 	Targets              []*Target
-	Interval             int //Check interval for online targets in seconds (default 300)
+	Interval             int // Check interval for online targets in seconds (default 300)
 	MaxRecordsStore      int
 	OnlineStateNotify    func(upstreamIP string, isOnline bool)
 	Logger               *logger.Logger
 	Verbal               bool
-	OfflineCheckInterval int //Check interval for offline targets in seconds (default 30)
-	OfflineCheckTimeout  int //HTTP timeout for offline target checks in seconds (default 10)
+	OfflineCheckInterval int // Check interval for offline targets in seconds (default 30)
+	OfflineCheckTimeout  int // HTTP timeout for offline target checks in seconds (default 10)
 }
 
 type Monitor struct {
 	Config          *Config
 	OnlineStatusLog map[string][]*Record
-	logMutex        sync.RWMutex //Mutex for OnlineStatusLog map access
+	logMutex        sync.RWMutex // Mutex for OnlineStatusLog map access
 
 	// Separate lists for online and offline targets with dedicated tickers
 	onlineTargets  []*Target
 	offlineTargets []*Target
-	targetMutex    sync.Mutex //Mutex for online/offline target list access
+	targetMutex    sync.Mutex // Mutex for online/offline target list access
 	lastCheck      map[string]time.Time
 }
 

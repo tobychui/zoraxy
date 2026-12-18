@@ -28,7 +28,6 @@ func (this *defaultHandler) ServeHTTP(response http.ResponseWriter, request *htt
 	} else if !this.filter.IsAuthorized(response, request) {
 		this.meter.Measure(MeasurementUnauthorizedRequest)
 		//writeResponseStatus(response, http.StatusUnauthorized)
-
 	} else if client := this.clientConnector.Connect(response); client == nil {
 		this.meter.Measure(MeasurementClientConnectionFailed)
 		writeResponseStatus(response, http.StatusNotImplemented)

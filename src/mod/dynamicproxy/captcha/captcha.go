@@ -330,7 +330,7 @@ func pathPrefixMatch(requestPath string, pathPrefix string) bool {
 		return false
 	}
 	if normalizedPrefix == "/" {
-		//All endpoints are protected if the prefix is "/"
+		// All endpoints are protected if the prefix is "/"
 		return true
 	}
 

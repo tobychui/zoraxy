@@ -17,7 +17,7 @@ func handleUsableState(w http.ResponseWriter, r *http.Request) {
 		js, _ := json.Marshal(upnpRouterExists)
 		SendJSONResponse(w, string(js))
 	} else if r.Method == "POST" {
-		//Try to probe the UPnP router again
+		// Try to probe the UPnP router again
 		TryStartUPnPClient()
 		if upnpRouterExists {
 			SendOK(w)
@@ -40,7 +40,7 @@ func handleEnableState(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if !enable {
-			//Close all the port forwards if UPnP client is available
+			// Close all the port forwards if UPnP client is available
 			if upnpClient != nil {
 				for _, record := range upnpRuntimeConfig.ForwardRules {
 					err = upnpClient.ClosePort(record.PortNumber)
@@ -56,7 +56,7 @@ func handleEnableState(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 
-			//Forward all the ports if UPnP client is available
+			// Forward all the ports if UPnP client is available
 			if upnpClient != nil {
 				for _, record := range upnpRuntimeConfig.ForwardRules {
 					err = upnpClient.ForwardPort(record.PortNumber, record.RuleName)
@@ -98,7 +98,7 @@ func handleForwardPortEdit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		//Check if the old port exists
+		// Check if the old port exists
 		found := false
 		for _, record := range upnpRuntimeConfig.ForwardRules {
 			if record.PortNumber == oldPort {
@@ -112,9 +112,9 @@ func handleForwardPortEdit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		//Delete the old port forward
+		// Delete the old port forward
 		if oldPort != port && upnpClient != nil {
-			//Remove the port forward if UPnP client is available
+			// Remove the port forward if UPnP client is available
 			err = upnpClient.ClosePort(oldPort)
 			if err != nil {
 				SendErrorResponse(w, err.Error())
@@ -122,7 +122,7 @@ func handleForwardPortEdit(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		//Remove from runtime config
+		// Remove from runtime config
 		for i, record := range upnpRuntimeConfig.ForwardRules {
 			if record.PortNumber == oldPort {
 				upnpRuntimeConfig.ForwardRules = append(upnpRuntimeConfig.ForwardRules[:i], upnpRuntimeConfig.ForwardRules[i+1:]...)
@@ -130,9 +130,9 @@ func handleForwardPortEdit(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		//Create the new forward rule
+		// Create the new forward rule
 		if upnpClient != nil {
-			//Forward the port if UPnP client is available
+			// Forward the port if UPnP client is available
 			err = upnpClient.ForwardPort(port, name)
 			if err != nil {
 				SendErrorResponse(w, err.Error())
@@ -140,13 +140,13 @@ func handleForwardPortEdit(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		//Add to runtime config
+		// Add to runtime config
 		upnpRuntimeConfig.ForwardRules = append(upnpRuntimeConfig.ForwardRules, &PortForwardRecord{
 			RuleName:   name,
 			PortNumber: port,
 		})
 
-		//Save the runtime config
+		// Save the runtime config
 		SaveRuntimeConfig()
 		SendOK(w)
 	}
@@ -162,7 +162,7 @@ func handleForwardPortRemove(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if upnpClient != nil {
-			//Remove the port forward if UPnP client is available
+			// Remove the port forward if UPnP client is available
 			err = upnpClient.ClosePort(port)
 			if err != nil {
 				SendErrorResponse(w, err.Error())
@@ -170,7 +170,7 @@ func handleForwardPortRemove(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		//Remove from runtime config
+		// Remove from runtime config
 		for i, record := range upnpRuntimeConfig.ForwardRules {
 			if record.PortNumber == port {
 				upnpRuntimeConfig.ForwardRules = append(upnpRuntimeConfig.ForwardRules[:i], upnpRuntimeConfig.ForwardRules[i+1:]...)
@@ -178,7 +178,7 @@ func handleForwardPortRemove(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		//Save the runtime config
+		// Save the runtime config
 		SaveRuntimeConfig()
 		SendOK(w)
 	}
@@ -191,7 +191,7 @@ func handleForwardPort(w http.ResponseWriter, r *http.Request) {
 		js, _ := json.Marshal(upnpRuntimeConfig.ForwardRules)
 		SendJSONResponse(w, string(js))
 	} else if r.Method == "POST" {
-		//Add a new port forward
+		// Add a new port forward
 		port, err := PostInt(r, "port")
 		if err != nil {
 			SendErrorResponse(w, err.Error())
@@ -210,7 +210,7 @@ func handleForwardPort(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if upnpClient != nil {
-			//Forward the port if UPnP client is available
+			// Forward the port if UPnP client is available
 			err = upnpClient.ForwardPort(port, name)
 			if err != nil {
 				SendErrorResponse(w, err.Error())
@@ -218,13 +218,13 @@ func handleForwardPort(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		//Add to runtime config
+		// Add to runtime config
 		upnpRuntimeConfig.ForwardRules = append(upnpRuntimeConfig.ForwardRules, &PortForwardRecord{
 			RuleName:   name,
 			PortNumber: port,
 		})
 
-		//Save the runtime config
+		// Save the runtime config
 		SaveRuntimeConfig()
 		SendOK(w)
 	}

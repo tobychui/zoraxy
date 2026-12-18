@@ -9,11 +9,11 @@ import (
 )
 
 type PluginUiDebugRouter struct {
-	PluginID         string //The ID of the plugin
-	TargetDir        string //The directory where the UI files are stored
-	HandlerPrefix    string //The prefix of the handler used to route this router, e.g. /ui
-	EnableDebug      bool   //Enable debug mode
-	terminateHandler func() //The handler to be called when the plugin is terminated
+	PluginID         string // The ID of the plugin
+	TargetDir        string // The directory where the UI files are stored
+	HandlerPrefix    string // The prefix of the handler used to route this router, e.g. /ui
+	EnableDebug      bool   // Enable debug mode
+	terminateHandler func() // The handler to be called when the plugin is terminated
 }
 
 // NewPluginFileSystemUIRouter creates a new PluginUiRouter with file system
@@ -22,13 +22,13 @@ type PluginUiDebugRouter struct {
 // The handlerPrefix should start with a slash (e.g. /ui) that matches the http.Handle path
 // All prefix should not end with a slash
 func NewPluginFileSystemUIRouter(pluginID string, targetDir string, handlerPrefix string) *PluginUiDebugRouter {
-	//Make sure all prefix are in /prefix format
+	// Make sure all prefix are in /prefix format
 	if !strings.HasPrefix(handlerPrefix, "/") {
 		handlerPrefix = "/" + handlerPrefix
 	}
 	handlerPrefix = strings.TrimSuffix(handlerPrefix, "/")
 
-	//Return the PluginUiRouter
+	// Return the PluginUiRouter
 	return &PluginUiDebugRouter{
 		PluginID:      pluginID,
 		TargetDir:     targetDir,
@@ -37,17 +37,17 @@ func NewPluginFileSystemUIRouter(pluginID string, targetDir string, handlerPrefi
 }
 
 func (p *PluginUiDebugRouter) populateCSRFToken(r *http.Request, fsHandler http.Handler) http.Handler {
-	//Get the CSRF token from header
+	// Get the CSRF token from header
 	csrfToken := r.Header.Get("X-Zoraxy-Csrf")
 	if csrfToken == "" {
 		csrfToken = "missing-csrf-token"
 	}
 
-	//Return the middleware
+	// Return the middleware
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Check if the request is for an HTML file
 		if strings.HasSuffix(r.URL.Path, ".html") {
-			//Read the target file from file system
+			// Read the target file from file system
 			targetFilePath := strings.TrimPrefix(r.URL.Path, "/")
 			targetFilePath = p.TargetDir + "/" + targetFilePath
 			targetFilePath = strings.TrimPrefix(targetFilePath, "/")
@@ -63,13 +63,13 @@ func (p *PluginUiDebugRouter) populateCSRFToken(r *http.Request, fsHandler http.
 			w.Write([]byte(body))
 			return
 		} else if strings.HasSuffix(r.URL.Path, "/") {
-			//Check if the request is for a directory
-			//Check if the directory has an index.html file
+			// Check if the request is for a directory
+			// Check if the directory has an index.html file
 			targetFilePath := strings.TrimPrefix(r.URL.Path, "/")
 			targetFilePath = p.TargetDir + "/" + targetFilePath + "index.html"
 			targetFilePath = strings.TrimPrefix(targetFilePath, "/")
 			if _, err := os.Stat(targetFilePath); err == nil {
-				//Serve the index.html file
+				// Serve the index.html file
 				targetFileContent, err := os.ReadFile(targetFilePath)
 				if err != nil {
 					http.Error(w, "File not found", http.StatusNotFound)
@@ -84,16 +84,15 @@ func (p *PluginUiDebugRouter) populateCSRFToken(r *http.Request, fsHandler http.
 			}
 		}
 
-		//Call the next handler
+		// Call the next handler
 		fsHandler.ServeHTTP(w, r)
 	})
-
 }
 
 // GetHttpHandler returns the http.Handler for the PluginUiRouter
 func (p *PluginUiDebugRouter) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		//Remove the plugin UI handler path prefix
+		// Remove the plugin UI handler path prefix
 		if p.EnableDebug {
 			fmt.Print("Request URL:", r.URL.Path, " rewriting to ")
 		}
@@ -107,7 +106,7 @@ func (p *PluginUiDebugRouter) Handler() http.Handler {
 			fmt.Println(r.URL.Path)
 		}
 
-		//Serve the file from the file system
+		// Serve the file from the file system
 		fsHandler := http.FileServer(http.Dir(p.TargetDir))
 
 		// Replace {{csrf_token}} with the actual CSRF token and serve the file
@@ -127,7 +126,7 @@ func (p *PluginUiDebugRouter) RegisterTerminateHandler(termFunc func(), mux *htt
 		p.terminateHandler()
 		w.WriteHeader(http.StatusOK)
 		go func() {
-			//Make sure the response is sent before the plugin is terminated
+			// Make sure the response is sent before the plugin is terminated
 			time.Sleep(100 * time.Millisecond)
 			os.Exit(0)
 		}()

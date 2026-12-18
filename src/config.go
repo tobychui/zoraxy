@@ -43,37 +43,37 @@ type Record struct {
 Load Reverse Proxy Config from file and append it to current runtime proxy router
 */
 func LoadReverseProxyConfig(configFilepath string) error {
-	//Load the config file from disk
+	// Load the config file from disk
 	endpointConfig, err := os.ReadFile(configFilepath)
 	if err != nil {
 		return err
 	}
 
-	//Parse it into dynamic proxy endpoint
+	// Parse it into dynamic proxy endpoint
 	thisConfigEndpoint := dynamicproxy.GetDefaultProxyEndpoint()
 	err = json.Unmarshal(endpointConfig, &thisConfigEndpoint)
 	if err != nil {
 		return err
 	}
 
-	//Make sure the tags are not nil
+	// Make sure the tags are not nil
 	if thisConfigEndpoint.Tags == nil {
 		thisConfigEndpoint.Tags = []string{}
 	}
 
-	//Make sure the TLS options are not nil
+	// Make sure the TLS options are not nil
 	if thisConfigEndpoint.TlsOptions == nil {
 		thisConfigEndpoint.TlsOptions = tlscert.GetDefaultHostSpecificTlsBehavior()
 	}
 
-	//Matching domain not set. Assume root
+	// Matching domain not set. Assume root
 	if thisConfigEndpoint.RootOrMatchingDomain == "" {
 		thisConfigEndpoint.RootOrMatchingDomain = "/"
 	}
 
 	switch thisConfigEndpoint.ProxyType {
 	case dynamicproxy.ProxyTypeRoot:
-		//This is a root config file
+		// This is a root config file
 		rootProxyEndpoint, err := dynamicProxyRouter.PrepareProxyRoute(&thisConfigEndpoint)
 		if err != nil {
 			return err
@@ -82,7 +82,7 @@ func LoadReverseProxyConfig(configFilepath string) error {
 		dynamicProxyRouter.SetProxyRouteAsRoot(rootProxyEndpoint)
 
 	case dynamicproxy.ProxyTypeHost:
-		//This is a host config file
+		// This is a host config file
 		readyProxyEndpoint, err := dynamicProxyRouter.PrepareProxyRoute(&thisConfigEndpoint)
 		if err != nil {
 			return err
@@ -98,7 +98,7 @@ func LoadReverseProxyConfig(configFilepath string) error {
 }
 
 func filterProxyConfigFilename(filename string) string {
-	//Filter out wildcard characters
+	// Filter out wildcard characters
 	filename = strings.ReplaceAll(filename, "*", "(ST)")
 	filename = strings.ReplaceAll(filename, "?", "(QM)")
 	filename = strings.ReplaceAll(filename, "[", "(OB)")
@@ -108,7 +108,7 @@ func filterProxyConfigFilename(filename string) string {
 }
 
 func SaveReverseProxyConfig(endpoint *dynamicproxy.ProxyEndpoint) error {
-	//Get filename for saving
+	// Get filename for saving
 	filename := filepath.Join(CONF_HTTP_PROXY, endpoint.RootOrMatchingDomain+".config")
 	if endpoint.ProxyType == dynamicproxy.ProxyTypeRoot {
 		filename = filepath.Join(CONF_HTTP_PROXY, "root.config")
@@ -116,13 +116,13 @@ func SaveReverseProxyConfig(endpoint *dynamicproxy.ProxyEndpoint) error {
 
 	filename = filterProxyConfigFilename(filename)
 
-	//Save config to file
+	// Save config to file
 	js, err := json.MarshalIndent(endpoint, "", " ")
 	if err != nil {
 		return err
 	}
 
-	return os.WriteFile(filename, js, 0775)
+	return os.WriteFile(filename, js, 0o775)
 }
 
 func RemoveReverseProxyConfig(endpoint string) error {
@@ -142,7 +142,7 @@ func RemoveReverseProxyConfig(endpoint string) error {
 // Get the default root config that point to the internal static web server
 // this will be used if root config is not found (new deployment / missing root.config file)
 func GetDefaultRootConfig() (*dynamicproxy.ProxyEndpoint, error) {
-	//Get the default proxy endpoint
+	// Get the default proxy endpoint
 	rootProxyEndpointConfig := dynamicproxy.GetDefaultProxyEndpoint()
 	rootProxyEndpointConfig.ProxyType = dynamicproxy.ProxyTypeRoot
 	rootProxyEndpointConfig.RootOrMatchingDomain = "/"
@@ -157,7 +157,7 @@ func GetDefaultRootConfig() (*dynamicproxy.ProxyEndpoint, error) {
 	rootProxyEndpointConfig.DefaultSiteOption = dynamicproxy.DefaultSite_InternalStaticWebServer
 	rootProxyEndpointConfig.DefaultSiteValue = ""
 
-	//Default settings
+	// Default settings
 	rootProxyEndpoint, err := dynamicProxyRouter.PrepareProxyRoute(&rootProxyEndpointConfig)
 	if err != nil {
 		return nil, err
@@ -171,7 +171,7 @@ func GetDefaultRootConfig() (*dynamicproxy.ProxyEndpoint, error) {
 */
 
 func ExportConfigAsZip(w http.ResponseWriter, r *http.Request) {
-	//Include the system database in backup snapshot?
+	// Include the system database in backup snapshot?
 	includeSysDB, _ := utils.GetBool(r, "includeDB")
 
 	// Specify the folder path to be zipped
@@ -197,7 +197,7 @@ func ExportConfigAsZip(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if folderPath == filePath {
-			//Skip root folder
+			// Skip root folder
 			return nil
 		}
 
@@ -226,7 +226,7 @@ func ExportConfigAsZip(w http.ResponseWriter, r *http.Request) {
 	})
 
 	if includeSysDB {
-		//Also zip in the sysdb
+		// Also zip in the sysdb
 		zipFile, err := zipWriter.Create("sys.db")
 		if err != nil {
 			SystemWideLogger.PrintAndLog("Backup", "Unable to zip sysdb", err)
@@ -282,9 +282,9 @@ func ImportConfigFromZip(w http.ResponseWriter, r *http.Request) {
 	// Create the target directory to unzip the files
 	targetDir := CONF_FOLDER
 	if utils.FileExists(targetDir) {
-		//Backup the old config to old
-		//backupPath := filepath.Dir(*path_conf) + filepath.Base(*path_conf) + ".old_" + strconv.Itoa(int(time.Now().Unix()))
-		//os.Rename(*path_conf, backupPath)
+		// Backup the old config to old
+		// backupPath := filepath.Dir(*path_conf) + filepath.Base(*path_conf) + ".old_" + strconv.Itoa(int(time.Now().Unix()))
+		// os.Rename(*path_conf, backupPath)
 		os.Rename(CONF_FOLDER, CONF_FOLDER+".old_"+strconv.Itoa(int(time.Now().Unix())))
 	}
 
@@ -318,11 +318,11 @@ func ImportConfigFromZip(w http.ResponseWriter, r *http.Request) {
 		cleanedNameSlash := filepath.ToSlash(cleanedName)
 		fmt.Println("Restoring: " + cleanedNameSlash)
 		if cleanedNameSlash == "sys.db" {
-			//Sysdb replacement. Close the database and restore
+			// Sysdb replacement. Close the database and restore
 			sysdb.Close()
 			restoreDatabase = true
 		} else if !strings.HasPrefix(cleanedNameSlash, "conf/") {
-			//Malformed zip file.
+			// Malformed zip file.
 			http.Error(w, "Invalid zip file structure or version too old", http.StatusInternalServerError)
 			return
 		}
@@ -335,12 +335,12 @@ func ImportConfigFromZip(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		//Check if parent dir exists
+		// Check if parent dir exists
 		if !utils.FileExists(filepath.Dir(cleanedName)) {
-			os.MkdirAll(filepath.Dir(cleanedName), 0775)
+			os.MkdirAll(filepath.Dir(cleanedName), 0o775)
 		}
 
-		//Create the file
+		// Create the file
 		newFile, err := os.Create(cleanedName)
 		if err != nil {
 			http.Error(w, fmt.Sprintf("Failed to create file: %v", err), http.StatusInternalServerError)
@@ -367,9 +367,7 @@ func ImportConfigFromZip(w http.ResponseWriter, r *http.Request) {
 			time.Sleep(3 * time.Second)
 			os.Exit(0)
 		}()
-
 	}
-
 }
 
 func handleLoggerConfig(w http.ResponseWriter, r *http.Request) {

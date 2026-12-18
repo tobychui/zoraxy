@@ -72,11 +72,10 @@ func ScanIpRange(start, end string) ([]*DiscoveredHost, error) {
 			mu.Lock()
 			hosts = append(hosts, host)
 			mu.Unlock()
-
 		}(thisIp)
 	}
 
-	//Wait until all go routine done
+	// Wait until all go routine done
 	wg.Wait()
 	sortByIP(hosts)
 	return hosts, nil

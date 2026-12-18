@@ -27,7 +27,7 @@ import (
 	"strings"
 	"time"
 
-	//Register the image decoders used for dimension validation
+	// Register the image decoders used for dimension validation
 	_ "image/jpeg"
 	_ "image/png"
 
@@ -41,17 +41,17 @@ const (
 	BRANDING_FOLDER      = "branding"
 	BRANDING_CONFIG_FILE = "branding.json"
 
-	BRANDING_MAX_UPLOAD_SIZE = 8 << 20 //8 MB, generous enough for a high resolution wallpaper
-	//Slack over the file size limit for multipart part headers and boundaries
+	BRANDING_MAX_UPLOAD_SIZE = 8 << 20 // 8 MB, generous enough for a high resolution wallpaper
+	// Slack over the file size limit for multipart part headers and boundaries
 	BRANDING_MULTIPART_OVERHEAD = 1 << 16
 
-	//Asset keys. These are also used as the uploaded file base names.
+	// Asset keys. These are also used as the uploaded file base names.
 	ASSET_BRAND_MARK = "brandmark"
 	ASSET_WATERMARK  = "watermark"
 	ASSET_WALLPAPER  = "wallpaper"
 
-	//Aspect ratio of an uploaded raster image may deviate from the default
-	//resource by at most this ratio before it is rejected.
+	// Aspect ratio of an uploaded raster image may deviate from the default
+	// resource by at most this ratio before it is rejected.
 	BRANDING_ASPECT_TOLERANCE = 0.02
 )
 
@@ -60,8 +60,8 @@ const (
 type AssetSpec struct {
 	Key         string `json:"key"`
 	Label       string `json:"label"`
-	Width       int    `json:"width"`  //Recommended width in px
-	Height      int    `json:"height"` //Recommended height in px
+	Width       int    `json:"width"`  // Recommended width in px
+	Height      int    `json:"height"` // Recommended height in px
 	Description string `json:"description"`
 }
 
@@ -104,14 +104,14 @@ var brandingUploadTypes = map[string]string{
 // BrandingConfig holds the login page customization settings.
 // An empty asset file name means the go:embed default is used.
 type BrandingConfig struct {
-	BrandText         string `json:"brandText"`         //Text next to the brand mark
-	WatermarkText     string `json:"watermarkText"`     //Text under the watermark icon on the panel art
-	HideWatermarkText bool   `json:"hideWatermarkText"` //Omit the watermark text from the login page
-	HideWatermarkIcon bool   `json:"hideWatermarkIcon"` //Omit the watermark icon from the login page
-	BrandMarkFile     string `json:"brandMarkFile"`     //File name of the uploaded brand mark, relative to the branding folder
-	WatermarkFile     string `json:"watermarkFile"`     //File name of the uploaded watermark icon
-	WallpaperFile     string `json:"wallpaperFile"`     //File name of the uploaded panel art wallpaper
-	Revision          int64  `json:"revision"`          //Bumped on every change, used as the asset cache buster
+	BrandText         string `json:"brandText"`         // Text next to the brand mark
+	WatermarkText     string `json:"watermarkText"`     // Text under the watermark icon on the panel art
+	HideWatermarkText bool   `json:"hideWatermarkText"` // Omit the watermark text from the login page
+	HideWatermarkIcon bool   `json:"hideWatermarkIcon"` // Omit the watermark icon from the login page
+	BrandMarkFile     string `json:"brandMarkFile"`     // File name of the uploaded brand mark, relative to the branding folder
+	WatermarkFile     string `json:"watermarkFile"`     // File name of the uploaded watermark icon
+	WallpaperFile     string `json:"wallpaperFile"`     // File name of the uploaded panel art wallpaper
+	Revision          int64  `json:"revision"`          // Bumped on every change, used as the asset cache buster
 }
 
 func getDefaultBranding() *BrandingConfig {
@@ -145,7 +145,7 @@ func (ar *AuthRouter) initBrandingStore() {
 	ar.branding = getDefaultBranding()
 
 	folder := ar.brandingFolder()
-	if err := os.MkdirAll(folder, 0755); err != nil {
+	if err := os.MkdirAll(folder, 0o755); err != nil {
 		if ar.Logger != nil {
 			ar.Logger.PrintAndLog("zorxauth", "Failed to create branding folder: "+err.Error(), err)
 		}
@@ -154,7 +154,7 @@ func (ar *AuthRouter) initBrandingStore() {
 
 	data, err := os.ReadFile(ar.brandingConfigPath())
 	if err != nil {
-		//No customization saved yet, defaults are already in place
+		// No customization saved yet, defaults are already in place
 		return
 	}
 
@@ -166,8 +166,8 @@ func (ar *AuthRouter) initBrandingStore() {
 		return
 	}
 
-	//Drop references to resources that no longer exist on disk so the page
-	//falls back to the embedded defaults instead of serving a 404.
+	// Drop references to resources that no longer exist on disk so the page
+	// falls back to the embedded defaults instead of serving a 404.
 	loaded.BrandMarkFile = ar.validateBrandingFile(loaded.BrandMarkFile)
 	loaded.WatermarkFile = ar.validateBrandingFile(loaded.WatermarkFile)
 	loaded.WallpaperFile = ar.validateBrandingFile(loaded.WallpaperFile)
@@ -187,7 +187,7 @@ func (ar *AuthRouter) validateBrandingFile(filename string) string {
 	if filename == "" {
 		return ""
 	}
-	//Never trust a path from disk, only accept a bare file name
+	// Never trust a path from disk, only accept a bare file name
 	filename = filepath.Base(filename)
 	if _, err := os.Stat(filepath.Join(ar.brandingFolder(), filename)); err != nil {
 		return ""
@@ -209,7 +209,7 @@ func (ar *AuthRouter) GetBranding() BrandingConfig {
 // saveBranding persists the in-memory branding config to disk. Caller must hold the write lock.
 func (ar *AuthRouter) saveBranding() error {
 	folder := ar.brandingFolder()
-	if err := os.MkdirAll(folder, 0755); err != nil {
+	if err := os.MkdirAll(folder, 0o755); err != nil {
 		return err
 	}
 
@@ -220,7 +220,7 @@ func (ar *AuthRouter) saveBranding() error {
 		return err
 	}
 
-	return os.WriteFile(ar.brandingConfigPath(), data, 0644)
+	return os.WriteFile(ar.brandingConfigPath(), data, 0o644)
 }
 
 // brandingAssetFile returns the stored file name for the given asset key, or empty when the default is in use
@@ -278,7 +278,7 @@ func (ar *AuthRouter) ServeBrandingAsset(w http.ResponseWriter, r *http.Request,
 			writeBrandingAsset(w, content, contentType)
 			return
 		}
-		//Unreadable upload, fall through to the embedded default
+		// Unreadable upload, fall through to the embedded default
 	}
 
 	content, contentType := defaultAssetContent(assetKey)
@@ -291,13 +291,13 @@ func (ar *AuthRouter) ServeBrandingAsset(w http.ResponseWriter, r *http.Request,
 
 func writeBrandingAsset(w http.ResponseWriter, content []byte, contentType string) {
 	w.Header().Set("Content-Type", contentType)
-	//Assets are addressed with a ?v= revision so they can be cached aggressively
+	// Assets are addressed with a ?v= revision so they can be cached aggressively
 	w.Header().Set("Cache-Control", "public, max-age=86400")
-	//Uploaded resources are only ever referenced as images, block sniffing them into anything else
+	// Uploaded resources are only ever referenced as images, block sniffing them into anything else
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	//Defence in depth on top of the upload validation: an SVG navigated to
-	//directly renders in a sandboxed unique origin with scripts and every
-	//external fetch blocked, so it can never reach the SSO session origin.
+	// Defence in depth on top of the upload validation: an SVG navigated to
+	// directly renders in a sandboxed unique origin with scripts and every
+	// external fetch blocked, so it can never reach the SSO session origin.
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox")
 	w.WriteHeader(http.StatusOK)
 	w.Write(content)
@@ -308,15 +308,15 @@ func (ar *AuthRouter) RenderAuthPage() []byte {
 	branding := ar.GetBranding()
 	revision := strconv.FormatInt(branding.Revision, 10)
 
-	//Custom brand marks are served as an <img>, the default one is inlined so
-	//it can pick up the page's light / dark theme colors through CSS variables.
+	// Custom brand marks are served as an <img>, the default one is inlined so
+	// it can pick up the page's light / dark theme colors through CSS variables.
 	brandMark := string(defaultBrandMarkSVG)
 	if branding.BrandMarkFile != "" {
 		brandMark = `<img class="brand-mark" src="` + BRANDING_ASSET_PATH + ASSET_BRAND_MARK + `?v=` + revision + `" alt="">`
 	}
 
-	//Disabled watermark elements are left out of the markup entirely instead of
-	//being hidden with CSS, so nothing is downloaded for them either.
+	// Disabled watermark elements are left out of the markup entirely instead of
+	// being hidden with CSS, so nothing is downloaded for them either.
 	watermarkIcon := ""
 	if !branding.HideWatermarkIcon {
 		watermarkIcon = `<img src="` + BRANDING_ASSET_PATH + ASSET_WATERMARK + `?v=` + revision + `" alt="">`
@@ -395,8 +395,8 @@ func (ar *AuthRouter) handleCustomizationPOST(w http.ResponseWriter, r *http.Req
 	hideWatermarkText, _ := utils.PostBool(r, "hideWatermarkText")
 	hideWatermarkIcon, _ := utils.PostBool(r, "hideWatermarkIcon")
 
-	//Strip control characters so the stored label stays a single printable line.
-	//It is HTML escaped again when the login page is rendered.
+	// Strip control characters so the stored label stays a single printable line.
+	// It is HTML escaped again when the login page is rendered.
 	brandText = sanitizeBrandingText(brandText)
 	watermarkText = sanitizeBrandingText(watermarkText)
 
@@ -407,7 +407,7 @@ func (ar *AuthRouter) handleCustomizationPOST(w http.ResponseWriter, r *http.Req
 		watermarkText = getDefaultBranding().WatermarkText
 	}
 
-	//Keep the login page layout intact, these are single line labels
+	// Keep the login page layout intact, these are single line labels
 	if len([]rune(brandText)) > 48 || len([]rune(watermarkText)) > 48 {
 		utils.SendErrorResponse(w, "Brand text and watermark text must be 48 characters or shorter")
 		return
@@ -453,9 +453,9 @@ func (ar *AuthRouter) HandleCustomizationUpload(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	//ParseMultipartForm's argument is only an in-memory limit, anything larger
-	//spills to a temp file unbounded. Cap the request body itself so an
-	//oversized upload cannot fill the disk before it is inspected.
+	// ParseMultipartForm's argument is only an in-memory limit, anything larger
+	// spills to a temp file unbounded. Cap the request body itself so an
+	// oversized upload cannot fill the disk before it is inspected.
 	r.Body = http.MaxBytesReader(w, r.Body, BRANDING_MAX_UPLOAD_SIZE+BRANDING_MULTIPART_OVERHEAD)
 	if err := r.ParseMultipartForm(BRANDING_MAX_UPLOAD_SIZE); err != nil {
 		utils.SendErrorResponse(w, "Upload too large or malformed. Maximum resource size is 8 MB.")
@@ -477,9 +477,9 @@ func (ar *AuthRouter) HandleCustomizationUpload(w http.ResponseWriter, r *http.R
 	}
 	defer file.Close()
 
-	//Only the extension is taken from the uploaded name, and only if it is one
-	//of the accepted formats. The stored file name is built from the asset key
-	//below, so a crafted upload name can never influence the write path.
+	// Only the extension is taken from the uploaded name, and only if it is one
+	// of the accepted formats. The stored file name is built from the asset key
+	// below, so a crafted upload name can never influence the write path.
 	ext := strings.ToLower(filepath.Ext(header.Filename))
 	if _, accepted := brandingUploadTypes[ext]; !accepted {
 		utils.SendErrorResponse(w, "Unsupported file type. Accepted formats: SVG, PNG, JPG, WEBP")
@@ -500,23 +500,23 @@ func (ar *AuthRouter) HandleCustomizationUpload(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	//Verify the file really is the format its extension claims, screen SVGs for
-	//active content, and hold raster uploads to the aspect ratio of the
-	//resource they replace. See customization_validate.go.
+	// Verify the file really is the format its extension claims, screen SVGs for
+	// active content, and hold raster uploads to the aspect ratio of the
+	// resource they replace. See customization_validate.go.
 	if err := validateUploadContent(content, ext, spec); err != nil {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
 	folder := ar.brandingFolder()
-	if err := os.MkdirAll(folder, 0755); err != nil {
+	if err := os.MkdirAll(folder, 0o755); err != nil {
 		utils.SendErrorResponse(w, "Failed to create branding folder: "+err.Error())
 		return
 	}
 
-	//The file name is derived from the asset key, never from user input
+	// The file name is derived from the asset key, never from user input
 	filename := assetKey + ext
-	if err := os.WriteFile(filepath.Join(folder, filename), content, 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(folder, filename), content, 0o644); err != nil {
 		utils.SendErrorResponse(w, "Failed to save uploaded file: "+err.Error())
 		return
 	}
@@ -524,7 +524,7 @@ func (ar *AuthRouter) HandleCustomizationUpload(w http.ResponseWriter, r *http.R
 	ar.brandingMutex.Lock()
 	defer ar.brandingMutex.Unlock()
 
-	//Remove the previous upload if it used a different extension
+	// Remove the previous upload if it used a different extension
 	if previous := ar.branding.brandingAssetFile(assetKey); previous != "" && previous != filename {
 		os.Remove(filepath.Join(folder, filepath.Base(previous)))
 	}

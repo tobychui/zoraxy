@@ -25,14 +25,14 @@ func IsWebSSHSupported() bool {
 		return true
 	}
 
-	//Check if the binary exists in system/gotty/
+	// Check if the binary exists in system/gotty/
 	binary := "gotty_" + runtime.GOOS + "_" + runtime.GOARCH
 
 	if runtime.GOOS == "windows" {
 		binary = binary + ".exe"
 	}
 
-	//Check if the target gotty terminal exists
+	// Check if the target gotty terminal exists
 	f, err := gotty.Open("gotty/" + binary)
 	if err != nil {
 		return false
@@ -105,9 +105,9 @@ func ValidateUsernameAndRemoteAddr(username string, remoteIpAddr string) error {
 		return errors.New("invalid username, only alphanumeric characters, dots, underscores and dashes are allowed")
 	}
 
-	//Check if the remoteIpAddr is a valid ipv4 or ipv6 address
+	// Check if the remoteIpAddr is a valid ipv4 or ipv6 address
 	if net.ParseIP(remoteIpAddr) != nil {
-		//A valid IP address do not need further validation
+		// A valid IP address do not need further validation
 		return nil
 	}
 
@@ -127,7 +127,7 @@ func IsLoopbackIPOrDomain(ipOrDomain string) bool {
 		return true
 	}
 
-	//Check if the ipOrDomain resolves to a loopback address
+	// Check if the ipOrDomain resolves to a loopback address
 	ips, err := net.LookupIP(ipOrDomain)
 	if err != nil {
 		return false

@@ -14,8 +14,8 @@ func (p *ReverseProxy) getFlushInterval(req *http.Request, res *http.Response) t
 		return -1
 	}
 
-	//An unknown response length means the upstream is streaming, e.g. chunked
-	//transfer encoding. See issue #1231.
+	// An unknown response length means the upstream is streaming, e.g. chunked
+	// transfer encoding. See issue #1231.
 	if res.ContentLength == -1 || p.isBidirectionalStream(req, res) {
 		return -1
 	}
@@ -26,9 +26,8 @@ func (p *ReverseProxy) getFlushInterval(req *http.Request, res *http.Response) t
 		return -1
 	}
 
-	//Cannot sniff anything. Use default value
+	// Cannot sniff anything. Use default value
 	return p.FlushInterval
-
 }
 
 // Check for bidirectional stream, copy from Caddy :D

@@ -47,7 +47,6 @@ func main() {
 			string(events.EventCustom):               "This event is a custom event that can be emitted by any plugin, we subscribe to it to demonstrate a \"monitor\" plugin that can see all custom events emitted by other plugins",
 		},
 	})
-
 	if err != nil {
 		fmt.Printf("Error serving introspect: %v\n", err)
 		return

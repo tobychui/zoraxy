@@ -46,7 +46,7 @@ func handleAttachRuleToHost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Check if access rule and proxy rule exists
+	// Check if access rule and proxy rule exists
 	targetProxyEndpoint, err := dynamicProxyRouter.LoadProxy(host)
 	if err != nil {
 		utils.SendErrorResponse(w, "invalid host given")
@@ -57,7 +57,7 @@ func handleAttachRuleToHost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Update the proxy host acess rule id
+	// Update the proxy host acess rule id
 	targetProxyEndpoint.AccessFilterUUID = ruleid
 	targetProxyEndpoint.UpdateToRuntime()
 	err = SaveReverseProxyConfig(targetProxyEndpoint)
@@ -82,7 +82,7 @@ func handleCreateAccessRule(w http.ResponseWriter, r *http.Request) {
 		trustProxy = false
 	}
 
-	//Filter out injection if any
+	// Filter out injection if any
 	p := bluemonday.StripTagsPolicy()
 	ruleName = p.Sanitize(ruleName)
 	ruleDesc = p.Sanitize(ruleDesc)
@@ -97,7 +97,7 @@ func handleCreateAccessRule(w http.ResponseWriter, r *http.Request) {
 		TrustProxyHeadersOnly: trustProxy,
 	}
 
-	//Add it to runtime
+	// Add it to runtime
 	err = accessController.AddNewAccessRule(&newAccessRule)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
@@ -135,12 +135,12 @@ func handleRemoveAccessRule(w http.ResponseWriter, r *http.Request) {
 
 	ruleID = strings.TrimSpace(ruleID)
 
-	//Set all proxy hosts that use this access rule back to using "default"
+	// Set all proxy hosts that use this access rule back to using "default"
 	allProxyEndpoints := dynamicProxyRouter.GetProxyEndpointsAsMap()
 	for _, proxyEndpoint := range allProxyEndpoints {
 		if strings.EqualFold(proxyEndpoint.AccessFilterUUID, ruleID) {
-			//This proxy endpoint is using the current access filter.
-			//set it to default
+			// This proxy endpoint is using the current access filter.
+			// set it to default
 			proxyEndpoint.AccessFilterUUID = "default"
 			proxyEndpoint.UpdateToRuntime()
 			err = SaveReverseProxyConfig(proxyEndpoint)
@@ -152,7 +152,7 @@ func handleRemoveAccessRule(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	//Remove the access rule by ID
+	// Remove the access rule by ID
 	err = accessController.RemoveAccessRuleByID(ruleID)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
@@ -177,7 +177,7 @@ func handleUpadateAccessRule(w http.ResponseWriter, r *http.Request) {
 	}
 	ruleDesc, _ := utils.PostPara(r, "desc")
 
-	//Filter anything weird
+	// Filter anything weird
 	p := bluemonday.StrictPolicy()
 	ruleName = p.Sanitize(ruleName)
 	ruleDesc = p.Sanitize(ruleDesc)
@@ -204,11 +204,11 @@ func handleListBlacklisted(w http.ResponseWriter, r *http.Request) {
 
 	ruleID, err := utils.GetPara(r, "id")
 	if err != nil {
-		//Use default if not set
+		// Use default if not set
 		ruleID = "default"
 	}
 
-	//Load the target rule from access controller
+	// Load the target rule from access controller
 	rule, err := accessController.GetAccessRuleByID(ruleID)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
@@ -225,7 +225,6 @@ func handleListBlacklisted(w http.ResponseWriter, r *http.Request) {
 
 	js, _ := json.Marshal(resulst)
 	utils.SendJSONResponse(w, string(js))
-
 }
 
 func handleCountryBlacklistAdd(w http.ResponseWriter, r *http.Request) {
@@ -244,14 +243,14 @@ func handleCountryBlacklistAdd(w http.ResponseWriter, r *http.Request) {
 	p := bluemonday.StripTagsPolicy()
 	comment = p.Sanitize(comment)
 
-	//Load the target rule from access controller
+	// Load the target rule from access controller
 	rule, err := accessController.GetAccessRuleByID(ruleID)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
-	//Check if the country code contains comma, if yes, split it
+	// Check if the country code contains comma, if yes, split it
 	if strings.Contains(countryCode, ",") {
 		codes := strings.Split(countryCode, ",")
 		for _, code := range codes {
@@ -278,14 +277,14 @@ func handleCountryBlacklistRemove(w http.ResponseWriter, r *http.Request) {
 		ruleID = "default"
 	}
 
-	//Load the target rule from access controller
+	// Load the target rule from access controller
 	rule, err := accessController.GetAccessRuleByID(ruleID)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
-	//Check if the country code contains comma, if yes, split it
+	// Check if the country code contains comma, if yes, split it
 	if strings.Contains(countryCode, ",") {
 		codes := strings.Split(countryCode, ",")
 		for _, code := range codes {
@@ -312,7 +311,7 @@ func handleIpBlacklistAdd(w http.ResponseWriter, r *http.Request) {
 		ruleID = "default"
 	}
 
-	//Load the target rule from access controller
+	// Load the target rule from access controller
 	rule, err := accessController.GetAccessRuleByID(ruleID)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
@@ -339,7 +338,7 @@ func handleIpBlacklistRemove(w http.ResponseWriter, r *http.Request) {
 		ruleID = "default"
 	}
 
-	//Load the target rule from access controller
+	// Load the target rule from access controller
 	rule, err := accessController.GetAccessRuleByID(ruleID)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
@@ -365,7 +364,7 @@ func handleBlacklistEnable(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if enable == "" {
-		//enable paramter not set
+		// enable paramter not set
 		currentEnabled := rule.BlacklistEnabled
 		js, _ := json.Marshal(currentEnabled)
 		utils.SendJSONResponse(w, string(js))
@@ -416,7 +415,6 @@ func handleListWhitelisted(w http.ResponseWriter, r *http.Request) {
 
 	js, _ := json.Marshal(resulst)
 	utils.SendJSONResponse(w, string(js))
-
 }
 
 func handleCountryWhitelistAdd(w http.ResponseWriter, r *http.Request) {
@@ -441,7 +439,7 @@ func handleCountryWhitelistAdd(w http.ResponseWriter, r *http.Request) {
 	p := bluemonday.StrictPolicy()
 	comment = p.Sanitize(comment)
 
-	//Check if the country code contains comma, if yes, split it
+	// Check if the country code contains comma, if yes, split it
 	if strings.Contains(countryCode, ",") {
 		codes := strings.Split(countryCode, ",")
 		for _, code := range codes {
@@ -474,7 +472,7 @@ func handleCountryWhitelistRemove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Check if the country code contains comma, if yes, split it
+	// Check if the country code contains comma, if yes, split it
 	if strings.Contains(countryCode, ",") {
 		codes := strings.Split(countryCode, ",")
 		for _, code := range codes {
@@ -552,7 +550,7 @@ func handleWhitelistEnable(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if enable == "" {
-		//Return the current enabled state
+		// Return the current enabled state
 		currentEnabled := rule.WhitelistEnabled
 		js, _ := json.Marshal(currentEnabled)
 		utils.SendJSONResponse(w, string(js))
@@ -582,7 +580,7 @@ func handleWhitelistAllowLoopback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if enable == "" {
-		//Return the current enabled state
+		// Return the current enabled state
 		currentEnabled := rule.WhitelistAllowLocalAndLoopback
 		js, _ := json.Marshal(currentEnabled)
 		utils.SendJSONResponse(w, string(js))
@@ -613,7 +611,7 @@ func handleWhitelistTrustProxy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if enable == "" {
-		//Return the current enabled state
+		// Return the current enabled state
 		currentEnabled := rule.TrustProxyHeadersOnly
 		js, _ := json.Marshal(currentEnabled)
 		utils.SendJSONResponse(w, string(js))
@@ -650,19 +648,19 @@ func handleAddTrustedProxy(w http.ResponseWriter, r *http.Request) {
 
 	desc, _ := utils.PostPara(r, "desc")
 
-	//Sanitize inputs
+	// Sanitize inputs
 	p := bluemonday.StrictPolicy()
 	ip = strings.TrimSpace(ip)
 	desc = p.Sanitize(desc)
 
-	//Add the proxy
+	// Add the proxy
 	added := accessController.AddTrustedProxy(ip, desc)
 	if !added {
 		utils.SendErrorResponse(w, "proxy already exists")
 		return
 	}
 
-	//Save to file
+	// Save to file
 	err = accessController.SaveTrustedProxies()
 	if err != nil {
 		utils.SendErrorResponse(w, "failed to save trusted proxies: "+err.Error())
@@ -682,14 +680,14 @@ func handleRemoveTrustedProxy(w http.ResponseWriter, r *http.Request) {
 
 	ip = strings.TrimSpace(ip)
 
-	//Remove the proxy
+	// Remove the proxy
 	removed := accessController.RemoveTrustedProxy(ip)
 	if !removed {
 		utils.SendErrorResponse(w, "proxy not found")
 		return
 	}
 
-	//Save to file
+	// Save to file
 	err = accessController.SaveTrustedProxies()
 	if err != nil {
 		utils.SendErrorResponse(w, "failed to save trusted proxies: "+err.Error())
@@ -715,13 +713,13 @@ func handleUpdateTrustedProxy(w http.ResponseWriter, r *http.Request) {
 
 	desc, _ := utils.PostPara(r, "desc")
 
-	//Sanitize inputs
+	// Sanitize inputs
 	p := bluemonday.StrictPolicy()
 	originalIP = strings.TrimSpace(originalIP)
 	newIP = strings.TrimSpace(newIP)
 	desc = p.Sanitize(desc)
 
-	//If IP changed, check if new IP already exists as an entry
+	// If IP changed, check if new IP already exists as an entry
 	if originalIP != newIP {
 		if accessController.TrustedProxyExists(newIP) {
 			utils.SendErrorResponse(w, "new ip already exists as trusted proxy")
@@ -729,17 +727,17 @@ func handleUpdateTrustedProxy(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	//Remove old entry
+	// Remove old entry
 	removed := accessController.RemoveTrustedProxy(originalIP)
 	if !removed {
 		utils.SendErrorResponse(w, "original proxy not found")
 		return
 	}
 
-	//Add new entry
+	// Add new entry
 	accessController.AddTrustedProxy(newIP, desc)
 
-	//Save to file
+	// Save to file
 	err = accessController.SaveTrustedProxies()
 	if err != nil {
 		utils.SendErrorResponse(w, "failed to save trusted proxies: "+err.Error())
@@ -844,7 +842,7 @@ func handleListQuickBan(w http.ResponseWriter, r *http.Request) {
 			Count:  count,
 		}
 
-		//Get the country code
+		// Get the country code
 		geoinfo, err := geodbStore.ResolveCountryCodeFromIP(ip)
 		if err == nil {
 			thisEntry.CountryCode = geoinfo.CountryIsoCode
@@ -854,7 +852,7 @@ func handleListQuickBan(w http.ResponseWriter, r *http.Request) {
 		return true
 	})
 
-	//Sort result based on count
+	// Sort result based on count
 	sort.Slice(result, func(i, j int) bool {
 		return result[i].Count > result[j].Count
 	})
