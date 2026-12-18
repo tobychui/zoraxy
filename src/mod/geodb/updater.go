@@ -36,7 +36,7 @@ const (
 	ipv4UpdateSource = "https://github.com/sapics/ip-location-db/releases/download/latest/dbip-country-ipv4.csv"
 	ipv6UpdateSource = "https://github.com/sapics/ip-location-db/releases/download/latest/dbip-country-ipv6.csv"
 
-	//GeoDBUpdateInterval is the base interval between two scheduled updates
+	// GeoDBUpdateInterval is the base interval between two scheduled updates
 	GeoDBUpdateInterval = 7 * 24 * time.Hour
 
 	/*
@@ -48,17 +48,17 @@ const (
 	*/
 	GeoDBUpdateJitter = 30 * time.Minute
 
-	//GeoDBUpdateRetryInterval is the (jittered) wait time before retrying a
-	//failed scheduled update instead of waiting for another full week
+	// GeoDBUpdateRetryInterval is the (jittered) wait time before retrying a
+	// failed scheduled update instead of waiting for another full week
 	GeoDBUpdateRetryInterval = 1 * time.Hour
 
-	//geoDBDownloadTimeout is the timeout for downloading one database file
+	// geoDBDownloadTimeout is the timeout for downloading one database file
 	geoDBDownloadTimeout = 5 * time.Minute
 
-	//geoDBDownloadSizeLimit is the maximum accepted size of one database file
+	// geoDBDownloadSizeLimit is the maximum accepted size of one database file
 	geoDBDownloadSizeLimit = 128 << 20 // 128MB
 
-	//Database table and keys for persisting the updater settings
+	// Database table and keys for persisting the updater settings
 	geodbUpdaterTable  = "geodb"
 	geodbAutoUpdateKey = "autoupdate"
 	geodbLastUpdateKey = "lastupdate"
@@ -68,28 +68,28 @@ const (
 // returned to the web UI for rendering the update section
 type UpdaterStatus struct {
 	AutoUpdateEnabled bool   `json:"autoUpdateEnabled"`
-	Updating          bool   `json:"updating"`          //An update is currently in progress
-	LastUpdateTime    int64  `json:"lastUpdateTime"`    //Unix timestamp, 0 if never updated
-	NextUpdateTime    int64  `json:"nextUpdateTime"`    //Unix timestamp, 0 if no update is scheduled
-	LastUpdateError   string `json:"lastUpdateError"`   //Error message of the last failed update, if any
-	UsingExternalDB   bool   `json:"usingExternalDB"`   //Using the downloaded dataset instead of the embedded one
-	DatabaseTime      int64  `json:"databaseTime"`      //Unix timestamp of the downloaded dataset, 0 if embedded
-	IPv4EntryCount    int    `json:"ipv4EntryCount"`    //Number of loaded IPv4 ranges
-	IPv6EntryCount    int    `json:"ipv6EntryCount"`    //Number of loaded IPv6 ranges
-	UpdateIntervalSec int64  `json:"updateIntervalSec"` //Base interval between two scheduled updates
+	Updating          bool   `json:"updating"`          // An update is currently in progress
+	LastUpdateTime    int64  `json:"lastUpdateTime"`    // Unix timestamp, 0 if never updated
+	NextUpdateTime    int64  `json:"nextUpdateTime"`    // Unix timestamp, 0 if no update is scheduled
+	LastUpdateError   string `json:"lastUpdateError"`   // Error message of the last failed update, if any
+	UsingExternalDB   bool   `json:"usingExternalDB"`   // Using the downloaded dataset instead of the embedded one
+	DatabaseTime      int64  `json:"databaseTime"`      // Unix timestamp of the downloaded dataset, 0 if embedded
+	IPv4EntryCount    int    `json:"ipv4EntryCount"`    // Number of loaded IPv4 ranges
+	IPv6EntryCount    int    `json:"ipv6EntryCount"`    // Number of loaded IPv6 ranges
+	UpdateIntervalSec int64  `json:"updateIntervalSec"` // Base interval between two scheduled updates
 }
 
 // Updater handles the manual and scheduled update of the geoip database
 type Updater struct {
 	store           *Store
-	autoUpdate      atomic.Bool   //Scheduled update is enabled
-	updating        atomic.Bool   //An update is in progress
-	lastUpdateTime  atomic.Int64  //Unix timestamp of the last successful update
-	nextUpdateTime  atomic.Int64  //Unix timestamp of the next scheduled update
-	lastUpdateError atomic.Value  //string, error message of the last failed update
-	stopChan        chan struct{} //Stop channel for the scheduler
-	updateMutex     sync.Mutex    //Ensure only one update is running at a time
-	schedulerMutex  sync.Mutex    //Guard the start / stop of the scheduler
+	autoUpdate      atomic.Bool   // Scheduled update is enabled
+	updating        atomic.Bool   // An update is in progress
+	lastUpdateTime  atomic.Int64  // Unix timestamp of the last successful update
+	nextUpdateTime  atomic.Int64  // Unix timestamp of the next scheduled update
+	lastUpdateError atomic.Value  // string, error message of the last failed update
+	stopChan        chan struct{} // Stop channel for the scheduler
+	updateMutex     sync.Mutex    // Ensure only one update is running at a time
+	schedulerMutex  sync.Mutex    // Guard the start / stop of the scheduler
 }
 
 // newUpdater create a geoip database updater for the given store and restore
@@ -101,7 +101,7 @@ func newUpdater(store *Store) *Updater {
 	thisUpdater.lastUpdateError.Store("")
 
 	if store.sysdb == nil {
-		//No database backend (e.g. unit tests). Manual update only
+		// No database backend (e.g. unit tests). Manual update only
 		return thisUpdater
 	}
 
@@ -151,7 +151,7 @@ func (s *Store) GetUpdaterStatus() *UpdaterStatus {
 		status.IPv6EntryCount = len(dataset.geodbIpv6)
 	}
 
-	//Use the modification time of the downloaded dataset as its version
+	// Use the modification time of the downloaded dataset as its version
 	if fileInfo, err := os.Stat(s.ExternalDatabaseFilepath(false)); err == nil {
 		status.DatabaseTime = fileInfo.ModTime().Unix()
 	}
@@ -199,7 +199,7 @@ func (u *Updater) UpdateNow() error {
 		return err
 	}
 
-	//Apply the newly downloaded dataset without restarting Zoraxy
+	// Apply the newly downloaded dataset without restarting Zoraxy
 	if err = u.store.ReloadGeoDB(); err != nil {
 		u.lastUpdateError.Store(err.Error())
 		return err
@@ -224,7 +224,7 @@ func (u *Updater) startScheduler() {
 	u.schedulerMutex.Lock()
 	defer u.schedulerMutex.Unlock()
 	if u.autoUpdate.Load() {
-		//Scheduler already running
+		// Scheduler already running
 		return
 	}
 
@@ -239,7 +239,7 @@ func (u *Updater) stopScheduler() {
 	u.schedulerMutex.Lock()
 	defer u.schedulerMutex.Unlock()
 	if !u.autoUpdate.Load() {
-		//Scheduler not running
+		// Scheduler not running
 		return
 	}
 
@@ -268,7 +268,7 @@ func (u *Updater) scheduleWorker(stopChan chan struct{}) {
 			return
 		case <-timer.C:
 			if err := u.UpdateNow(); err != nil {
-				//Update failed. Retry sooner instead of waiting another week
+				// Update failed. Retry sooner instead of waiting another week
 				u.store.log("Scheduled GeoIP database update failed", err)
 				waitDuration = jitteredInterval(GeoDBUpdateRetryInterval)
 			} else {
@@ -292,9 +292,9 @@ func DownloadGeoDBUpdateToPath(externalGeoDBStoragePath string) error {
 		externalGeoDBStoragePath = DefaultExternalGeoDBFolder
 	}
 
-	//Create the storage path if not exist
+	// Create the storage path if not exist
 	if !utils.FileExists(externalGeoDBStoragePath) {
-		if err := os.MkdirAll(externalGeoDBStoragePath, 0755); err != nil {
+		if err := os.MkdirAll(externalGeoDBStoragePath, 0o755); err != nil {
 			return err
 		}
 	}
@@ -346,8 +346,8 @@ func downloadAndValidateGeoDBCsv(url string, savepath string) error {
 		return err
 	}
 
-	//Make sure the downloaded file is a valid geoip csv before replacing the
-	//current one, otherwise the geodb will fail to load on the next startup
+	// Make sure the downloaded file is a valid geoip csv before replacing the
+	// current one, otherwise the geodb will fail to load on the next startup
 	parsedContent, err := parseCSV(fileContent)
 	if err != nil {
 		return err
@@ -356,10 +356,10 @@ func downloadAndValidateGeoDBCsv(url string, savepath string) error {
 		return errors.New("downloaded database is empty or malformed")
 	}
 
-	//Write to a temporary file first so an interrupted write will not
-	//leave a partially downloaded database behind
+	// Write to a temporary file first so an interrupted write will not
+	// leave a partially downloaded database behind
 	tmpFilepath := savepath + ".tmp"
-	if err = os.WriteFile(tmpFilepath, fileContent, 0644); err != nil {
+	if err = os.WriteFile(tmpFilepath, fileContent, 0o644); err != nil {
 		return err
 	}
 

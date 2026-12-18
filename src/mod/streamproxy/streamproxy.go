@@ -40,75 +40,74 @@ type ProxyRelayOptions struct {
 	UseUDP               bool
 	ProxyProtocolVersion ProxyProtocolVersion
 	EnableLogging        bool
-	AccessRuleUUID       string //The UUID of the access control rule, empty for default rule
+	AccessRuleUUID       string // The UUID of the access control rule, empty for default rule
 }
 
 // ProxyRuleUpdateConfig is used to update the proxy rule config
 type ProxyRuleUpdateConfig struct {
-	InstanceUUID         string //The target instance UUID to update
-	NewName              string //New name for the instance, leave empty for no change
-	NewListeningAddr     string //New listening address, leave empty for no change
-	NewProxyAddr         string //New proxy target address, leave empty for no change
-	UseTCP               bool   //Enable TCP proxy, default to false
-	UseUDP               bool   //Enable UDP proxy, default to false
-	ProxyProtocolVersion int    //Enable Proxy Protocol v1/v2, default to disabled
-	EnableLogging        bool   //Enable Logging TCP/UDP Message, default to true
-	NewTimeout           int    //New timeout for the connection, leave -1 for no change
-	NewAccessRuleUUID    string //New access rule UUID, leave empty for no change
+	InstanceUUID         string // The target instance UUID to update
+	NewName              string // New name for the instance, leave empty for no change
+	NewListeningAddr     string // New listening address, leave empty for no change
+	NewProxyAddr         string // New proxy target address, leave empty for no change
+	UseTCP               bool   // Enable TCP proxy, default to false
+	UseUDP               bool   // Enable UDP proxy, default to false
+	ProxyProtocolVersion int    // Enable Proxy Protocol v1/v2, default to disabled
+	EnableLogging        bool   // Enable Logging TCP/UDP Message, default to true
+	NewTimeout           int    // New timeout for the connection, leave -1 for no change
+	NewAccessRuleUUID    string // New access rule UUID, leave empty for no change
 }
 
 type ProxyRelayInstance struct {
 	/* Runtime Config */
-	UUID                 string               //A UUIDv4 representing this config
-	Name                 string               //Name of the config
-	Running              bool                 //Status, read only
-	AutoStart            bool                 //If the service suppose to started automatically
-	ListeningAddress     string               //Listening Address, usually 127.0.0.1:port
-	ProxyTargetAddr      string               //Proxy target address
-	UseTCP               bool                 //Enable TCP proxy
-	UseUDP               bool                 //Enable UDP proxy
-	ProxyProtocolVersion ProxyProtocolVersion //Proxy Protocol v1/v2
-	AccessRuleUUID       string               //The UUID of the access control rule, empty for default rule
-	EnableLogging        bool                 //Enable logging for ProxyInstance
-	Timeout              int                  //Timeout for connection in sec
+	UUID                 string               // A UUIDv4 representing this config
+	Name                 string               // Name of the config
+	Running              bool                 // Status, read only
+	AutoStart            bool                 // If the service suppose to started automatically
+	ListeningAddress     string               // Listening Address, usually 127.0.0.1:port
+	ProxyTargetAddr      string               // Proxy target address
+	UseTCP               bool                 // Enable TCP proxy
+	UseUDP               bool                 // Enable UDP proxy
+	ProxyProtocolVersion ProxyProtocolVersion // Proxy Protocol v1/v2
+	AccessRuleUUID       string               // The UUID of the access control rule, empty for default rule
+	EnableLogging        bool                 // Enable logging for ProxyInstance
+	Timeout              int                  // Timeout for connection in sec
 
 	/* Internal */
-	tcpStopChan                 chan bool //Stop channel for TCP listener
-	udpStopChan                 chan bool //Stop channel for UDP listener
-	aTobAccumulatedByteTransfer *int64    //Accumulated byte transfer from A to B
-	bToaAccumulatedByteTransfer *int64    //Accumulated byte transfer from B to A
-	udpClientMap                sync.Map  //map storing the UDP client-server connections
+	tcpStopChan                 chan bool // Stop channel for TCP listener
+	udpStopChan                 chan bool // Stop channel for UDP listener
+	aTobAccumulatedByteTransfer *int64    // Accumulated byte transfer from A to B
+	bToaAccumulatedByteTransfer *int64    // Accumulated byte transfer from B to A
+	udpClientMap                sync.Map  // map storing the UDP client-server connections
 	parent                      *Manager  `json:"-"`
 }
 
 type Options struct {
 	DefaultTimeout       int
 	AccessControlHandler func(net.Conn) bool
-	AccessController     *access.Controller //Access controller for per-instance access rules
-	ConfigStore          string             //Folder to store the config files, will be created if not exists
-	Logger               *logger.Logger     //Logger for the stream proxy
+	AccessController     *access.Controller // Access controller for per-instance access rules
+	ConfigStore          string             // Folder to store the config files, will be created if not exists
+	Logger               *logger.Logger     // Logger for the stream proxy
 }
 
 type Manager struct {
-	//Config and stores
+	// Config and stores
 	Options *Options
 	Configs []*ProxyRelayInstance
 
-	//Realtime Statistics
-	Connections int //currently connected connect counts
-
+	// Realtime Statistics
+	Connections int // currently connected connect counts
 }
 
 // NewStreamProxy creates a new stream proxy manager with the given options
 func NewStreamProxy(options *Options) (*Manager, error) {
 	if !utils.FileExists(options.ConfigStore) {
-		err := os.MkdirAll(options.ConfigStore, 0775)
+		err := os.MkdirAll(options.ConfigStore, 0o775)
 		if err != nil {
 			return nil, err
 		}
 	}
 
-	//Load relay configs from db
+	// Load relay configs from db
 	previousRules := []*ProxyRelayInstance{}
 	streamProxyConfigFiles, err := filepath.Glob(options.ConfigStore + "/*.config")
 	if err != nil {
@@ -116,7 +115,7 @@ func NewStreamProxy(options *Options) (*Manager, error) {
 	}
 
 	for _, configFile := range streamProxyConfigFiles {
-		//Read file into bytes
+		// Read file into bytes
 		configBytes, err := os.ReadFile(configFile)
 		if err != nil {
 			options.Logger.PrintAndLog("stream-prox", "Read stream proxy config failed", err)
@@ -139,7 +138,7 @@ func NewStreamProxy(options *Options) (*Manager, error) {
 				options.Logger.PrintAndLog("stream-prox", "Marshal stream proxy config failed", err)
 				continue
 			}
-			err = os.WriteFile(configFile, newConfigBytes, 0775)
+			err = os.WriteFile(configFile, newConfigBytes, 0o775)
 			if err != nil {
 				options.Logger.PrintAndLog("stream-prox", "Save stream proxy config failed", err)
 				continue
@@ -155,29 +154,29 @@ func NewStreamProxy(options *Options) (*Manager, error) {
 			options.Logger.PrintAndLog("stream-prox", "Updated stream proxy config with new UUID: "+thisRelayConfig.UUID, nil)
 		}
 
-		//Append the config to the list
+		// Append the config to the list
 		previousRules = append(previousRules, thisRelayConfig)
 	}
 
-	//Check if the AccessControlHandler is empty. If yes, set it to always allow access
+	// Check if the AccessControlHandler is empty. If yes, set it to always allow access
 	if options.AccessControlHandler == nil {
 		options.AccessControlHandler = func(conn net.Conn) bool {
-			//Always allow access
+			// Always allow access
 			return true
 		}
 	}
 
-	//Create a new proxy manager for TCP
+	// Create a new proxy manager for TCP
 	thisManager := Manager{
 		Options:     options,
 		Connections: 0,
 	}
 
-	//Inject manager into the rules
+	// Inject manager into the rules
 	for _, rule := range previousRules {
 		rule.parent = &thisManager
 		if rule.Running {
-			//This was previously running. Start it again
+			// This was previously running. Start it again
 			thisManager.logf("Resuming stream proxy rule "+rule.Name, nil)
 			rule.Start()
 		}
@@ -191,7 +190,7 @@ func NewStreamProxy(options *Options) (*Manager, error) {
 // Wrapper function to log error
 func (m *Manager) logf(message string, originalError error) {
 	if m.Options.Logger == nil {
-		//Print to fmt
+		// Print to fmt
 		if originalError != nil {
 			message += ": " + originalError.Error()
 		}
@@ -203,10 +202,10 @@ func (m *Manager) logf(message string, originalError error) {
 
 // NewConfig creates a new proxy relay config with the given options
 func (m *Manager) NewConfig(config *ProxyRelayOptions) string {
-	//Generate two zero value for int64
+	// Generate two zero value for int64
 	aAcc := int64(0)
 	bAcc := int64(0)
-	//Generate a new config from options
+	// Generate a new config from options
 	configUUID := uuid.New().String()
 	thisConfig := ProxyRelayInstance{
 		UUID:                        configUUID,
@@ -306,7 +305,7 @@ func (m *Manager) EditConfig(newConfig *ProxyRuleUpdateConfig) error {
 
 	m.SaveConfigToDatabase()
 
-	//Check if config is running. If yes, restart it
+	// Check if config is running. If yes, restart it
 	if foundConfig.IsRunning() {
 		foundConfig.Restart()
 	}
@@ -338,7 +337,7 @@ func (m *Manager) SaveConfigToDatabase() {
 			m.logf("Failed to marshal stream proxy config", err)
 			continue
 		}
-		err = os.WriteFile(m.Options.ConfigStore+"/"+config.UUID+".config", configBytes, 0775)
+		err = os.WriteFile(m.Options.ConfigStore+"/"+config.UUID+".config", configBytes, 0o775)
 		if err != nil {
 			m.logf("Failed to save stream proxy config", err)
 		}

@@ -179,7 +179,7 @@ func TestHandleBasicAuthRFC2396PathMatching(t *testing.T) {
 		}
 	}
 
-	//Ordinary requests, including a Java session id, stay exempt under RFC 2396
+	// Ordinary requests, including a Java session id, stay exempt under RFC 2396
 	for _, target := range []string{"/public", "/public/logo.png", "/public/index.jsp;jsessionid=ABC"} {
 		pe := newBasicAuthEndpoint(rfc2396Rule("/public", false))
 		if err := handleBasicAuth(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, target, nil), pe); err != nil {
@@ -187,7 +187,7 @@ func TestHandleBasicAuthRFC2396PathMatching(t *testing.T) {
 		}
 	}
 
-	//RFC 3986 is the default and keeps the original matching
+	// RFC 3986 is the default and keeps the original matching
 	pe := newBasicAuthEndpoint(pathRule("/public", false))
 	if !basicAuthExceptionMatched(pe, httptest.NewRequest(http.MethodGet, "/public/..;/admin/secret.txt", nil)) {
 		t.Errorf("under RFC 3986 \"..;\" must be matched as a literal segment")

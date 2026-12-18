@@ -47,7 +47,7 @@ var (
 )
 
 func main() {
-	//Handle introspect
+	// Handle introspect
 	runtimeCfg, err := plugin.ServeAndRecvSpec(&plugin.IntroSpect{
 		ID:            PLUGIN_ID,
 		Name:          "UPnP Forwarder",
@@ -62,14 +62,14 @@ func main() {
 		UIPath:        UI_PATH,
 	})
 	if err != nil {
-		//Terminate or enter standalone mode here
+		// Terminate or enter standalone mode here
 		fmt.Println("This is a plugin for Zoraxy and should not be run standalone\n Visit zoraxy.aroz.org to download Zoraxy.")
 		panic(err)
 	}
 
-	//Read the configuration from file
+	// Read the configuration from file
 	if _, err := os.Stat(CONFIG_FILE); os.IsNotExist(err) {
-		err = os.WriteFile(CONFIG_FILE, []byte("{}"), 0644)
+		err = os.WriteFile(CONFIG_FILE, []byte("{}"), 0o644)
 		if err != nil {
 			panic(err)
 		}
@@ -80,22 +80,22 @@ func main() {
 		panic(err)
 	}
 
-	//Load the configuration
+	// Load the configuration
 	err = json.Unmarshal(cfgBytes, &upnpRuntimeConfig)
 	if err != nil {
 		panic(err)
 	}
 
-	//Start upnp client and auto-renew ticker
+	// Start upnp client and auto-renew ticker
 	go func() {
 		TryStartUPnPClient()
 	}()
 
-	//Serve the plugin UI
+	// Serve the plugin UI
 	embedWebRouter := plugin.NewPluginEmbedUIRouter(PLUGIN_ID, &content, WEB_ROOT, UI_PATH)
 	// For debugging, use the following line instead
-	//embedWebRouter := plugin.NewPluginFileSystemUIRouter(PLUGIN_ID, "."+WEB_ROOT, UI_PATH)
-	//embedWebRouter.EnableDebug = true
+	// embedWebRouter := plugin.NewPluginFileSystemUIRouter(PLUGIN_ID, "."+WEB_ROOT, UI_PATH)
+	// embedWebRouter.EnableDebug = true
 	embedWebRouter.RegisterTerminateHandler(func() {
 		if renewTickerStop != nil {
 			renewTickerStop <- true
@@ -105,10 +105,10 @@ func main() {
 	}, nil)
 	embedWebRouter.AttachHandlerToMux(nil)
 
-	//Serve the API
+	// Serve the API
 	RegisterAPIs()
 
-	//Start the IO server
+	// Start the IO server
 	fmt.Println("UPnP Forwarder started at http://127.0.0.1:" + strconv.Itoa(runtimeCfg.Port))
 	err = http.ListenAndServe("127.0.0.1:"+strconv.Itoa(runtimeCfg.Port), nil)
 	if err != nil {
@@ -142,7 +142,7 @@ func TryStartUPnPClient() {
 	}
 	upnpRouterExists = true
 
-	//Check if the client is enabled by default
+	// Check if the client is enabled by default
 	if upnpRuntimeConfig.Enabled {
 		// Forward all the ports
 		for _, rule := range upnpRuntimeConfig.ForwardRules {
@@ -185,7 +185,7 @@ func SaveRuntimeConfig() error {
 		return err
 	}
 
-	err = os.WriteFile(CONFIG_FILE, cfgBytes, 0644)
+	err = os.WriteFile(CONFIG_FILE, cfgBytes, 0o644)
 	if err != nil {
 		return err
 	}

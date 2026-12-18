@@ -61,7 +61,7 @@ type AuthRouter struct {
 func NewAuthRouter(options *AuthRouterOptions) *AuthRouter {
 	options.Database.NewTable(DatabaseTable)
 
-	//Read settings from database if available.
+	// Read settings from database if available.
 	options.Database.Read(DatabaseTable, DatabaseKeyAddress, &options.Address)
 
 	responseHeaders, responseClientHeaders, requestHeaders, requestIncludedCookies, requestExcludedCookies := "", "", "", "", ""

@@ -14,8 +14,8 @@ import (
 )
 
 type AutheliaRouterOptions struct {
-	UseHTTPS    bool   //If the Authelia server is using HTTPS
-	AutheliaURL string //The URL of the Authelia server
+	UseHTTPS    bool   // If the Authelia server is using HTTPS
+	AutheliaURL string // The URL of the Authelia server
 	Logger      *logger.Logger
 	Database    *database.Database
 }
@@ -28,7 +28,7 @@ type AutheliaRouter struct {
 func NewAutheliaRouter(options *AutheliaRouterOptions) *AutheliaRouter {
 	options.Database.NewTable("authelia")
 
-	//Read settings from database, if exists
+	// Read settings from database, if exists
 	options.Database.Read("authelia", "autheliaURL", &options.AutheliaURL)
 	options.Database.Read("authelia", "useHTTPS", &options.UseHTTPS)
 
@@ -40,7 +40,7 @@ func NewAutheliaRouter(options *AutheliaRouterOptions) *AutheliaRouter {
 // HandleSetAutheliaURLAndHTTPS is the internal handler for setting the Authelia URL and HTTPS
 func (ar *AutheliaRouter) HandleSetAutheliaURLAndHTTPS(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
-		//Return the current settings
+		// Return the current settings
 		js, _ := json.Marshal(map[string]interface{}{
 			"useHTTPS":    ar.options.UseHTTPS,
 			"autheliaURL": ar.options.AutheliaURL,
@@ -49,7 +49,7 @@ func (ar *AutheliaRouter) HandleSetAutheliaURLAndHTTPS(w http.ResponseWriter, r 
 		utils.SendJSONResponse(w, string(js))
 		return
 	} else if r.Method == http.MethodPost {
-		//Update the settings
+		// Update the settings
 		autheliaURL, err := utils.PostPara(r, "autheliaURL")
 		if err != nil {
 			utils.SendErrorResponse(w, "autheliaURL not found")
@@ -61,11 +61,11 @@ func (ar *AutheliaRouter) HandleSetAutheliaURLAndHTTPS(w http.ResponseWriter, r 
 			useHTTPS = false
 		}
 
-		//Write changes to runtime
+		// Write changes to runtime
 		ar.options.AutheliaURL = autheliaURL
 		ar.options.UseHTTPS = useHTTPS
 
-		//Write changes to database
+		// Write changes to database
 		ar.options.Database.Write("authelia", "autheliaURL", autheliaURL)
 		ar.options.Database.Write("authelia", "useHTTPS", useHTTPS)
 
@@ -74,7 +74,6 @@ func (ar *AutheliaRouter) HandleSetAutheliaURLAndHTTPS(w http.ResponseWriter, r 
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-
 }
 
 // handleAutheliaAuth is the internal handler for Authelia authentication
@@ -99,7 +98,7 @@ func (ar *AutheliaRouter) HandleAutheliaAuth(w http.ResponseWriter, r *http.Requ
 		Host:   ar.options.AutheliaURL,
 	}
 
-	//Make a request to Authelia to verify the request
+	// Make a request to Authelia to verify the request
 	req, err := http.NewRequest("POST", autheliaURL.JoinPath("api", "verify").String(), nil)
 	if err != nil {
 		ar.options.Logger.PrintAndLog("Authelia", "Unable to create request", err)

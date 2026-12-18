@@ -110,7 +110,7 @@ func (s *Server) GetArOZInfo(w http.ResponseWriter, r *http.Request) {
 }
 
 func wmicGetinfo(wmicName string, itemName string) []string {
-	//get systeminfo
+	// get systeminfo
 	var InfoStorage []string
 
 	cmd := exec.Command("chcp", "65001")
@@ -138,7 +138,6 @@ func wmicGetinfo(wmicName string, itemName string) []string {
 				InfoStorage = append(InfoStorage, strSplitedConfigReplaced)
 			}
 		}
-
 	}
 	if len(InfoStorage) == 0 {
 		InfoStorage = append(InfoStorage, "Undefined")

@@ -30,26 +30,26 @@ import (
 */
 
 const (
-	AssignBuiltin    = "@builtin"      //Assignment value that forces an action to use the built-in template
-	templateCacheTTL = 3 * time.Second //Pick up template changes made outside of the template manager
+	AssignBuiltin    = "@builtin"      // Assignment value that forces an action to use the built-in template
+	templateCacheTTL = 3 * time.Second // Pick up template changes made outside of the template manager
 )
 
 type Options struct {
-	TemplateDir string         //Folder that stores the templates, e.g. ./www/templates
-	ConfigFile  string         //JSON file that stores the action to template assignments
-	Logger      *logger.Logger //Logger, can be nil
+	TemplateDir string         // Folder that stores the templates, e.g. ./www/templates
+	ConfigFile  string         // JSON file that stores the action to template assignments
+	Logger      *logger.Logger // Logger, can be nil
 }
 
 type Manager struct {
 	options     *Options
-	assignments map[Action]string //Action to template name, missing entry means default lookup
+	assignments map[Action]string // Action to template name, missing entry means default lookup
 	assignMux   sync.RWMutex
 	cache       map[string]*cachedTemplate
 	cacheMux    sync.RWMutex
 }
 
 type cachedTemplate struct {
-	content  []byte //nil if the template does not exist
+	content  []byte // nil if the template does not exist
 	loadedAt time.Time
 }
 
@@ -60,8 +60,8 @@ type managerConfig struct {
 // ActionStatus is the assignment state of an action
 type ActionStatus struct {
 	*ActionInfo
-	Assigned  string //Assigned template, empty for default lookup
-	Effective string //Template that will be served, empty if the built-in template is used
+	Assigned  string // Assigned template, empty for default lookup
+	Effective string // Template that will be served, empty if the built-in template is used
 }
 
 // Create a new error page template manager
@@ -266,7 +266,7 @@ func (m *Manager) loadConfig() error {
 	m.assignMux.Lock()
 	defer m.assignMux.Unlock()
 	for action, templateName := range conf.Assignments {
-		//Drop entries that are edited into something invalid
+		// Drop entries that are edited into something invalid
 		if GetActionInfo(action) == nil {
 			continue
 		}
@@ -288,7 +288,7 @@ func (m *Manager) saveConfig() error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(m.options.ConfigFile, js, 0775)
+	return os.WriteFile(m.options.ConfigFile, js, 0o775)
 }
 
 func (m *Manager) log(message string, err error) {

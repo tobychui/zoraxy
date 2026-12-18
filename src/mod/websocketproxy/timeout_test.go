@@ -60,7 +60,7 @@ func TestHasConnectionTimeout(t *testing.T) {
 		refresh bool
 		want    bool
 	}{
-		{0, false, false}, //No limit, rules left at defaults must not be cut off
+		{0, false, false}, // No limit, rules left at defaults must not be cut off
 		{60, false, true},
 		{0, true, true},
 		{60, true, true},
@@ -110,7 +110,7 @@ func TestIdleTimeoutClosesSilentConnection(t *testing.T) {
 // must still reach the other side.
 func TestIdleTimeoutOneWayTraffic(t *testing.T) {
 	const interval = 250 * time.Millisecond
-	const count = 10 //2.5 seconds of traffic with a 1 second timeout
+	const count = 10 // 2.5 seconds of traffic with a 1 second timeout
 
 	for name, raw := range forwardingModes {
 		options := Options{RawByteForwarding: raw, Timeout: 1, EnableTimeoutRefreshOnActivity: true}

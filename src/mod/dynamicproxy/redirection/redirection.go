@@ -16,21 +16,21 @@ import (
 )
 
 type RuleTable struct {
-	AllowRegex    bool     //Allow regular expression to be used in rule matching. Require up to O(n^m) time complexity
-	CaseSensitive bool     //Force case sensitive URL matching
-	configPath    string   //The location where the redirection rules is stored
-	rules         sync.Map //Store map[string]*RedirectRule for this reverse proxy instance
+	AllowRegex    bool     // Allow regular expression to be used in rule matching. Require up to O(n^m) time complexity
+	CaseSensitive bool     // Force case sensitive URL matching
+	configPath    string   // The location where the redirection rules is stored
+	rules         sync.Map // Store map[string]*RedirectRule for this reverse proxy instance
 	Logger        *logger.Logger
 }
 
 type RedirectRule struct {
-	Enabled           bool   //Whether this redirection rule is enabled
-	RedirectURL       string //The matching URL to redirect
-	TargetURL         string //The destination redirection url
-	ForwardChildpath  bool   //Also redirect the pathname
-	StatusCode        int    //Status Code for redirection
-	RequireExactMatch bool   //Require exact URL match instead of prefix matching
-	DeviceType        string //Device type filter: "all", "desktop", or "mobile"
+	Enabled           bool   // Whether this redirection rule is enabled
+	RedirectURL       string // The matching URL to redirect
+	TargetURL         string // The destination redirection url
+	ForwardChildpath  bool   // Also redirect the pathname
+	StatusCode        int    // Status Code for redirection
+	RequireExactMatch bool   // Require exact URL match instead of prefix matching
+	DeviceType        string // Device type filter: "all", "desktop", or "mobile"
 
 	parent *RuleTable
 }
@@ -43,9 +43,9 @@ func NewRuleTable(configPath string, allowRegex bool, caseSensitive bool, logger
 		CaseSensitive: caseSensitive,
 		Logger:        logger,
 	}
-	//Load all the rules from the config path
+	// Load all the rules from the config path
 	if !utils.FileExists(configPath) {
-		os.MkdirAll(configPath, 0775)
+		os.MkdirAll(configPath, 0o775)
 	}
 
 	// Load all the *.json from the configPath
@@ -63,7 +63,7 @@ func NewRuleTable(configPath string, allowRegex bool, caseSensitive bool, logger
 		}
 
 		thisRule := RedirectRule{
-			Enabled: true, //Default to enabled when loading from file for backward compatibility
+			Enabled: true, // Default to enabled when loading from file for backward compatibility
 		}
 
 		err = json.Unmarshal(b, &thisRule)
@@ -74,7 +74,7 @@ func NewRuleTable(configPath string, allowRegex bool, caseSensitive bool, logger
 		rules = append(rules, &thisRule)
 	}
 
-	//Map the rules into the sync map
+	// Map the rules into the sync map
 	for _, rule := range rules {
 		rule.parent = &thisRuleTable
 		thisRuleTable.log("Redirection rule added: "+rule.RedirectURL+" -> "+rule.TargetURL, nil)
@@ -128,7 +128,7 @@ func (t *RuleTable) EditRedirectRule(oldRedirectURL string, newRedirectURL strin
 		parent:            t,
 	}
 
-	//Remove the old rule
+	// Remove the old rule
 	t.DeleteRedirectRule(oldRedirectURL)
 
 	// Save changes to file
@@ -214,10 +214,10 @@ func (t *RuleTable) MatchRedirectRule(requestedURL string) *RedirectRule {
 		}
 
 		if t.AllowRegex {
-			//Regexp matching rule
+			// Regexp matching rule
 			matched, err := regexp.MatchString(keyStr, requestedURL)
 			if err != nil {
-				//Something wrong with the regex?
+				// Something wrong with the regex?
 				t.log("Unable to match regex", err)
 				return true
 			}
@@ -228,17 +228,17 @@ func (t *RuleTable) MatchRedirectRule(requestedURL string) *RedirectRule {
 			return true
 		}
 
-		//Check matching based on exact match requirement
+		// Check matching based on exact match requirement
 		var matched bool
 		if rule.RequireExactMatch {
-			//Exact match required
+			// Exact match required
 			if t.CaseSensitive {
 				matched = requestedURL == keyStr
 			} else {
 				matched = strings.EqualFold(requestedURL, keyStr)
 			}
 			if !matched {
-				//Also check for trailing slash case
+				// Also check for trailing slash case
 				if t.CaseSensitive {
 					matched = requestedURL == keyStr+"/"
 				} else {
@@ -246,7 +246,7 @@ func (t *RuleTable) MatchRedirectRule(requestedURL string) *RedirectRule {
 				}
 			}
 		} else {
-			//Default: prefix matching redirect
+			// Default: prefix matching redirect
 			if t.CaseSensitive {
 				matched = strings.HasPrefix(requestedURL, keyStr)
 			} else {
@@ -292,7 +292,7 @@ func (r *RedirectRule) SaveChangeToFile() error {
 		return err
 	}
 
-	err = os.WriteFile(filepath, js, 0644)
+	err = os.WriteFile(filepath, js, 0o644)
 	if err != nil {
 		r.parent.log("Error writing JSON to file "+filepath, err)
 		return err

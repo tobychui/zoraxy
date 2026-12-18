@@ -35,7 +35,7 @@ func isValidPort(port string) bool {
 func (c *ProxyRelayInstance) connCopy(conn1 net.Conn, conn2 net.Conn, wg *sync.WaitGroup, accumulator *int64) {
 	defer wg.Done()
 	n, _ := io.Copy(conn1, conn2)
-	*accumulator += n //Add to accumulator
+	*accumulator += n // Add to accumulator
 	// Close both ends whether the copy ended with EOF or an error (e.g. the other
 	// direction already closed the socket), so the opposite copy returns too.
 	conn1.Close()
@@ -124,10 +124,10 @@ server -> portB
 func (c *ProxyRelayInstance) Port2host(allowPort string, targetAddress string, stopChan chan bool) error {
 	listenerStartingAddr := allowPort
 	if isValidPort(allowPort) {
-		//number only, e.g. 8080
+		// number only, e.g. 8080
 		listenerStartingAddr = "0.0.0.0:" + allowPort
 	} else if strings.HasPrefix(allowPort, ":") && isValidPort(allowPort[1:]) {
-		//port number starting with :, e.g. :8080
+		// port number starting with :, e.g. :8080
 		listenerStartingAddr = "0.0.0.0" + allowPort
 	}
 
@@ -138,22 +138,22 @@ func (c *ProxyRelayInstance) Port2host(allowPort string, targetAddress string, s
 
 	targetAddress = strings.TrimSpace(targetAddress)
 
-	//Start stop handler
+	// Start stop handler
 	go func() {
 		<-stopChan
 		c.LogMsg("[x] Received stop signal. Exiting Port to Host forwarder", nil)
 		server.Close()
 	}()
 
-	//Start blocking loop for accepting connections
+	// Start blocking loop for accepting connections
 	for {
 		conn, err := c.accept(server)
 		if err != nil {
 			if errors.Is(err, net.ErrClosed) {
-				//Terminate by stop chan. Exit listener loop
+				// Terminate by stop chan. Exit listener loop
 				return nil
 			}
-			//Connection error. Retry
+			// Connection error. Retry
 			continue
 		}
 

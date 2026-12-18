@@ -67,7 +67,7 @@ func (router *Router) getMTLSPolicy(ep *ProxyEndpoint) mtlsPolicy {
 // newMTLSConfigForClient returns the GetConfigForClient hook for the TLS listener.
 // Hosts without mTLS return nil so the base config (and its session resumption) is used.
 func (router *Router) newMTLSConfigForClient(base *tls.Config) func(*tls.ClientHelloInfo) (*tls.Config, error) {
-	var cache sync.Map //Per policy TLS config, keeps session ticket keys stable across handshakes
+	var cache sync.Map // Per policy TLS config, keeps session ticket keys stable across handshakes
 	return func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
 		if hello.ServerName == "" || router.Option.MTLSManager == nil {
 			return nil, nil
@@ -114,10 +114,10 @@ func (router *Router) checkMTLS(w http.ResponseWriter, r *http.Request, sep *Pro
 	if r.TLS != nil && len(r.TLS.PeerCertificates) > 0 {
 		sniMatchesHost := router.GetProxyEndpointFromHostname(r.TLS.ServerName) == sep
 		if sniMatchesHost && len(r.TLS.VerifiedChains) > 0 {
-			//The handshake already verified it against this host's CA set
+			// The handshake already verified it against this host's CA set
 			leaf = r.TLS.PeerCertificates[0]
 		} else {
-			//Connection was negotiated for another hostname, verify against this host's CAs
+			// Connection was negotiated for another hostname, verify against this host's CAs
 			leaf = mtls.VerifyPeer(r.TLS, router.Option.MTLSManager.GetPool(policy.CAs))
 		}
 	}
@@ -126,8 +126,8 @@ func (router *Router) checkMTLS(w http.ResponseWriter, r *http.Request, sep *Pro
 		if policy.Mode == mtls.ModeRequired {
 			status := http.StatusForbidden
 			if r.TLS != nil && r.TLS.ServerName != "" && router.GetProxyEndpointFromHostname(r.TLS.ServerName) != sep {
-				//Misdirected request: the client should retry on a new connection
-				//that presents its certificate for this hostname
+				// Misdirected request: the client should retry on a new connection
+				// that presents its certificate for this hostname
 				status = http.StatusMisdirectedRequest
 			}
 			router.logRequest(r, false, status, "mtls-blocked", r.Host, "blocked", sep)

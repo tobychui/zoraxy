@@ -78,7 +78,7 @@ func (s *AccessRule) IsIPBlacklisted(ipAddr string) bool {
 		return true
 	}
 
-	//Check for CIDR
+	// Check for CIDR
 	for ipOrCIDR := range IPBlacklist {
 		wildcardMatch := netutils.MatchIpWildcard(ipAddr, ipOrCIDR)
 		if wildcardMatch {
@@ -112,7 +112,7 @@ func (s *AccessRule) GetBlacklistedIPComment(ipAddr string) (string, error) {
 		return comment, nil
 	}
 
-	//Check for CIDR
+	// Check for CIDR
 	for ipOrCIDR, comment := range IPBlacklist {
 		wildcardMatch := netutils.MatchIpWildcard(ipAddr, ipOrCIDR)
 		if wildcardMatch {

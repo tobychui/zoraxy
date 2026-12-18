@@ -42,7 +42,7 @@ func build() {
 			title = strings.TrimSuffix(filepath.Base(relativePath), filepath.Ext(relativePath))
 		}
 
-		//Strip the leader numbers from the title, e.g. 1. Introduction -> Introduction
+		// Strip the leader numbers from the title, e.g. 1. Introduction -> Introduction
 		if strings.Contains(title, ".") {
 			parts := strings.SplitN(title, ".", 2)
 			if len(parts) > 1 {
@@ -103,7 +103,7 @@ func build() {
 	}
 
 	/* For debug purposes, print the JSON structure */
-	err = os.WriteFile(outputFile, jsonData, 0644)
+	err = os.WriteFile(outputFile, jsonData, 0o644)
 	if err != nil {
 		panic(err)
 	}
@@ -161,18 +161,18 @@ func build() {
 				htmlContent = strings.ReplaceAll(htmlContent, "{{content}}", string(docContent))
 				htmlContent = strings.ReplaceAll(htmlContent, "{{sideMenu}}", sideMenuHTML)
 				htmlContent = strings.ReplaceAll(htmlContent, "{{root_url}}", *root_url)
-				//Add more if needed
+				// Add more if needed
 
-				//Beautify the HTML content
+				// Beautify the HTML content
 				htmlContent = gohtml.Format(htmlContent)
 
 				// Write the HTML file
-				err = os.WriteFile(outputPath, []byte(htmlContent), 0644)
+				err = os.WriteFile(outputPath, []byte(htmlContent), 0o644)
 				if err != nil {
 					panic(err)
 				}
 
-				//Check if the .md file directory have an ./img or ./assets folder. If yes, copy the contents to the output directory
+				// Check if the .md file directory have an ./img or ./assets folder. If yes, copy the contents to the output directory
 				imgDir := filepath.Join(rootDir, filepath.Dir(n.Filename), "img")
 				assetsDir := filepath.Join(rootDir, filepath.Dir(n.Filename), "assets")
 				if _, err := os.Stat(imgDir); !os.IsNotExist(err) {
@@ -192,7 +192,7 @@ func build() {
 						if err != nil {
 							return err
 						}
-						return os.WriteFile(destPath, data, 0644)
+						return os.WriteFile(destPath, data, 0o644)
 					})
 					if err != nil {
 						panic(err)
@@ -215,7 +215,7 @@ func build() {
 						if err != nil {
 							return err
 						}
-						return os.WriteFile(destPath, data, 0644)
+						return os.WriteFile(destPath, data, 0o644)
 					})
 					if err != nil {
 						panic(err)
@@ -255,12 +255,11 @@ func copyOtherRes() {
 		if err != nil {
 			return err
 		}
-		return os.WriteFile(destPath, data, 0644)
+		return os.WriteFile(destPath, data, 0o644)
 	})
 	if err != nil {
 		panic(err)
 	}
-
 }
 
 func mdToHTML(md []byte) []byte {

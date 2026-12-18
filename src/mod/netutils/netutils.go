@@ -71,7 +71,7 @@ func HandleWhois(w http.ResponseWriter, r *http.Request) {
 		utils.SendTextResponse(w, result)
 	} else {
 		if isDomainName(targetIpOrDomain) {
-			//Is Domain
+			// Is Domain
 			parsedOutput, err := ParseWHOISResponse(result)
 			if err != nil {
 				utils.SendErrorResponse(w, err.Error())
@@ -81,7 +81,7 @@ func HandleWhois(w http.ResponseWriter, r *http.Request) {
 			js, _ := json.Marshal(parsedOutput)
 			utils.SendJSONResponse(w, string(js))
 		} else {
-			//Is IP
+			// Is IP
 			parsedOutput, err := ParseWhoisIpData(result)
 			if err != nil {
 				utils.SendErrorResponse(w, err.Error())
@@ -91,9 +91,7 @@ func HandleWhois(w http.ResponseWriter, r *http.Request) {
 			js, _ := json.Marshal(parsedOutput)
 			utils.SendJSONResponse(w, string(js))
 		}
-
 	}
-
 }
 
 func HandlePing(w http.ResponseWriter, r *http.Request) {
@@ -115,7 +113,7 @@ func HandlePing(w http.ResponseWriter, r *http.Request) {
 		UDP:  []string{},
 	}
 
-	//Ping ICMP
+	// Ping ICMP
 	for i := 0; i < 4; i++ {
 		realIP, pingTime, ttl, err := PingIP(targetIpOrDomain)
 		if err != nil {
@@ -125,7 +123,7 @@ func HandlePing(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	//Ping TCP
+	// Ping TCP
 	for i := 0; i < 4; i++ {
 		pingTime, err := TCPPing(targetIpOrDomain)
 		if err != nil {
@@ -134,7 +132,7 @@ func HandlePing(w http.ResponseWriter, r *http.Request) {
 			results.TCP = append(results.TCP, fmt.Sprintf("Reply from %s: Time=%dms", resolveIpFromDomain(targetIpOrDomain), pingTime.Milliseconds()))
 		}
 	}
-	//Ping UDP
+	// Ping UDP
 	for i := 0; i < 4; i++ {
 		pingTime, err := UDPPing(targetIpOrDomain)
 		if err != nil {
@@ -146,11 +144,10 @@ func HandlePing(w http.ResponseWriter, r *http.Request) {
 
 	js, _ := json.Marshal(results)
 	utils.SendJSONResponse(w, string(js))
-
 }
 
 func resolveIpFromDomain(targetIpOrDomain string) string {
-	//Resolve target ip address
+	// Resolve target ip address
 	targetIpAddrString := ""
 	ipAddr, err := net.ResolveIPAddr("ip", targetIpOrDomain)
 	if err != nil {

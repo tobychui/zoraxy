@@ -102,14 +102,14 @@ func RegisterErrorPageAPIs(authRouter *auth.RouterDef) {
 
 // Register the APIs for TLS / SSL certificate management functions
 func RegisterTLSAPIs(authRouter *auth.RouterDef) {
-	//Global certificate settings
+	// Global certificate settings
 	authRouter.HandleFunc("/api/cert/tls", handleToggleTLSProxy)
 	authRouter.HandleFunc("/api/cert/tlsMinVersion", handleSetTlsMinVersion)
 	authRouter.HandleFunc("/api/cert/tlsCipherProfile", handleSetTlsCipherProfile)
 	authRouter.HandleFunc("/api/cert/resolve", handleCertTryResolve)
 	authRouter.HandleFunc("/api/cert/setPreferredCertificate", handleSetDomainPreferredCertificate)
 
-	//Certificate store functions
+	// Certificate store functions
 	authRouter.HandleFunc("/api/cert/setDefault", tlsCertManager.SetCertAsDefault)
 	authRouter.HandleFunc("/api/cert/getCommonName", tlsCertManager.HandleGetCertCommonName)
 	authRouter.HandleFunc("/api/cert/upload", tlsCertManager.HandleCertUpload)
@@ -120,7 +120,7 @@ func RegisterTLSAPIs(authRouter *auth.RouterDef) {
 	authRouter.HandleFunc("/api/cert/delete", tlsCertManager.HandleCertRemove)
 	authRouter.HandleFunc("/api/cert/selfsign", tlsCertManager.HandleSelfSignCertGenerate)
 
-	//mTLS (client certificate authentication)
+	// mTLS (client certificate authentication)
 	authRouter.HandleFunc("/api/mtls/list", handleMTLSListCA)
 	authRouter.HandleFunc("/api/mtls/add", handleMTLSAddCA)
 	authRouter.HandleFunc("/api/mtls/remove", handleMTLSRemoveCA)
@@ -349,8 +349,8 @@ func RegisterAuthAPIs(requireAuth bool, targetMux *http.ServeMux) {
 		}
 	})
 	targetMux.HandleFunc("/api/auth/authEnabled", func(w http.ResponseWriter, r *http.Request) {
-		//Report if the management interface authentication is enabled
-		//so the UI can hide auth related elements (e.g. logout button) in noauth mode
+		// Report if the management interface authentication is enabled
+		// so the UI can hide auth related elements (e.g. logout button) in noauth mode
 		js, _ := json.Marshal(requireAuth)
 		utils.SendJSONResponse(w, string(js))
 	})
@@ -369,10 +369,10 @@ func RegisterAuthAPIs(requireAuth bool, targetMux *http.ServeMux) {
 	})
 	targetMux.HandleFunc("/api/auth/register", func(w http.ResponseWriter, r *http.Request) {
 		if authAgent.GetUserCounts() == 0 {
-			//Allow register root admin
+			// Allow register root admin
 			authAgent.HandleRegisterWithoutEmail(w, r, func(username, reserved string) {})
 		} else {
-			//This function is disabled
+			// This function is disabled
 			utils.SendErrorResponse(w, "Root management account already exists")
 		}
 	})
@@ -400,14 +400,14 @@ func RegisterAuthAPIs(requireAuth bool, targetMux *http.ServeMux) {
 			return
 		}
 
-		//Check if the old password correct
+		// Check if the old password correct
 		oldPasswordCorrect, _ := authAgent.ValidateUsernameAndPasswordWithReason(username, oldPassword)
 		if !oldPasswordCorrect {
 			utils.SendErrorResponse(w, "Invalid current password given")
 			return
 		}
 
-		//Change the password of the root user
+		// Change the password of the root user
 		authAgent.UnregisterUser(username)
 		authAgent.CreateUserAccount(username, newPassword, "")
 	})
@@ -441,11 +441,11 @@ func initAPIs(targetMux *http.ServeMux) {
 		staticWebRes = http.FileServer(http.FS(subFS))
 	}
 
-	//Add a layer of middleware for advance control
+	// Add a layer of middleware for advance control
 	advHandler := FSHandler(staticWebRes)
 	targetMux.Handle("/", advHandler)
 
-	//Register the APIs
+	// Register the APIs
 	RegisterAuthAPIs(requireAuth, targetMux)
 	RegisterHTTPProxyAPIs(authRouter)
 	RegisterTLSAPIs(authRouter)
@@ -463,11 +463,11 @@ func initAPIs(targetMux *http.ServeMux) {
 	RegisterPluginAPIs(authRouter)
 	RegisterErrorPageAPIs(authRouter)
 
-	//Docker UX Optimizations
+	// Docker UX Optimizations
 	authRouter.HandleFunc("/api/docker/available", DockerUXOptimizer.HandleDockerAvailable)
 	authRouter.HandleFunc("/api/docker/containers", DockerUXOptimizer.HandleDockerContainersList)
 
-	//Others
+	// Others
 	targetMux.HandleFunc("/api/info/x", HandleZoraxyInfo)
 	authRouter.HandleFunc("/api/info/geoip", HandleGeoIpLookup)
 	authRouter.HandleFunc("/api/info/ipcheck", HandleIpAccessCheck)
@@ -483,6 +483,6 @@ func initAPIs(targetMux *http.ServeMux) {
 	authRouter.HandleFunc("/api/log/rotate/trigger", SystemWideLogger.HandleDebugTriggerLogRotation)
 	authRouter.HandleFunc("/api/logger/config", handleLoggerConfig)
 
-	//Debug
+	// Debug
 	authRouter.HandleFunc("/api/info/pprof", pprof.Index)
 }

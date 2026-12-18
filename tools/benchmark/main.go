@@ -10,10 +10,10 @@ import (
 )
 
 var (
-	//Global variables
+	// Global variables
 	stopchan chan bool
 
-	//Runtime flags
+	// Runtime flags
 	benchmarkWebserverListeningPort int
 )
 
@@ -28,7 +28,7 @@ func SetupCloseHandler() {
 	signal.Notify(c, os.Interrupt, syscall.SIGTERM)
 	go func() {
 		<-c
-		//Stop all request loops
+		// Stop all request loops
 		fmt.Println("Stopping request generators")
 		if stopchan != nil {
 			stopchan <- true
@@ -41,9 +41,9 @@ func SetupCloseHandler() {
 }
 
 func main() {
-	//Setup the SIGTERM handler
+	// Setup the SIGTERM handler
 	SetupCloseHandler()
-	//Start the web server
+	// Start the web server
 	fmt.Println("Starting web server on port", benchmarkWebserverListeningPort)
 	fmt.Println("In Zoraxy, point your test proxy rule to this server at the given port")
 	startWebServer()

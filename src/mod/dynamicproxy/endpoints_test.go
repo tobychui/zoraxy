@@ -86,8 +86,8 @@ func TestVirtualDirectoryBlockAccess(t *testing.T) {
 		expectedBody string
 	}{
 		{410, 410, "gone 410"},
-		{0, 403, ""},   //Not set, default to 403 with built-in page
-		{200, 403, ""}, //Not an error code, default to 403
+		{0, 403, ""},   // Not set, default to 403 with built-in page
+		{200, 403, ""}, // Not an error code, default to 403
 	}
 	for _, c := range cases {
 		vdir := &VirtualDirectoryEndpoint{MatchingPath: "/blocked/", BlockAccess: true, BlockStatusCode: c.statusCode, parent: endpoint}
@@ -103,7 +103,7 @@ func TestVirtualDirectoryBlockAccess(t *testing.T) {
 		}
 	}
 
-	//Blocked vdir must never be treated as the same target in bulk operations
+	// Blocked vdir must never be treated as the same target in bulk operations
 	blocked := &VirtualDirectoryEndpoint{MatchingPath: "/x/", BlockAccess: true}
 	if blocked.HasSameTarget("", false, false) {
 		t.Errorf("blocked vdir must not match any proxy target")

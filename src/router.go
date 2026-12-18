@@ -41,12 +41,12 @@ func FSHandler(handler http.Handler) http.Handler {
 			return
 		}
 
-		//For Plugin Routing
+		// For Plugin Routing
 		if strings.HasPrefix(r.URL.Path, "/plugin.ui/") {
-			//Extract the plugin ID from the request path
+			// Extract the plugin ID from the request path
 			parts := strings.Split(r.URL.Path, "/")
 			if len(parts) > 2 {
-				//There is always a prefix slash, so [2] is the plugin ID
+				// There is always a prefix slash, so [2] is the plugin ID
 				pluginID := parts[2]
 				pluginManager.HandlePluginUI(pluginID, w, r)
 			} else {
@@ -55,8 +55,8 @@ func FSHandler(handler http.Handler) http.Handler {
 			return
 		}
 
-		//For WebSSH Routing
-		//Example URL Path: /web.ssh/{{instance_uuid}}/*
+		// For WebSSH Routing
+		// Example URL Path: /web.ssh/{{instance_uuid}}/*
 		if strings.HasPrefix(r.URL.Path, "/web.ssh/") {
 			requestPath := r.URL.Path
 			parts := strings.Split(requestPath, "/")
@@ -65,11 +65,11 @@ func FSHandler(handler http.Handler) http.Handler {
 				return
 			}
 			if len(parts) > 2 {
-				//Extract the instance ID from the request path
+				// Extract the instance ID from the request path
 				instanceUUID := parts[2]
 				//fmt.Println(instanceUUID)
 
-				//Rewrite the url so the proxy knows how to serve stuffs
+				// Rewrite the url so the proxy knows how to serve stuffs
 				r.URL, _ = sshprox.RewriteURL("/web.ssh/"+instanceUUID, r.RequestURI)
 				webSshManager.HandleHttpByInstanceId(instanceUUID, w, r)
 			} else {
@@ -79,7 +79,7 @@ func FSHandler(handler http.Handler) http.Handler {
 			return
 		}
 
-		//Authenticated
+		// Authenticated
 		if isHTMLFilePath(r.URL.Path) {
 			handleInjectHTML(w, r, r.URL.Path)
 			return
@@ -101,7 +101,7 @@ func handleInjectHTML(w http.ResponseWriter, r *http.Request, relativeFilepath s
 		relativeFilepath = relativeFilepath + "index.html"
 	}
 	if *development_build {
-		//Load from disk
+		// Load from disk
 		targetFilePath := strings.ReplaceAll(filepath.Join("web/", relativeFilepath), "\\", "/")
 		content, err = os.ReadFile(targetFilePath)
 		if err != nil {
@@ -109,7 +109,7 @@ func handleInjectHTML(w http.ResponseWriter, r *http.Request, relativeFilepath s
 			return
 		}
 	} else {
-		//Load from embedded fs, require trimming off the prefix slash for relative path
+		// Load from embedded fs, require trimming off the prefix slash for relative path
 		relativeFilepath = strings.TrimPrefix(relativeFilepath, "/")
 		relativeFilepath = filepath.ToSlash(filepath.Join("web/", relativeFilepath))
 		content, err = webres.ReadFile(relativeFilepath)
@@ -123,7 +123,7 @@ func handleInjectHTML(w http.ResponseWriter, r *http.Request, relativeFilepath s
 	// Convert the file content to a string
 	htmlContent := string(content)
 
-	//Defeine the system template for this request
+	// Defeine the system template for this request
 	templateStrings := map[string]string{
 		".csrfToken": csrf.Token(r),
 	}

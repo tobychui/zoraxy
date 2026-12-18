@@ -416,7 +416,6 @@ func (gs *GatewayServer) handlePasskeyAuthComplete(w http.ResponseWriter, r *htt
 		foundUser = u
 		return &webAuthnUser{u: u}, nil
 	}, *pending.SessionData, r)
-
 	if err != nil {
 		gs.router.pendingPasskeyAuth.Delete(token)
 		w.Header().Set("Content-Type", "application/json")

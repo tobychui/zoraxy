@@ -97,6 +97,7 @@ func TestWriteAndRead(t *testing.T) {
 		t.Fatalf("Expected 'testValue', got '%v'", value)
 	}
 }
+
 func TestListTable(t *testing.T) {
 	path := "/tmp/testdb"
 	defer os.RemoveAll(path)

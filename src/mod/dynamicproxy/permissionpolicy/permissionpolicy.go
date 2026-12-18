@@ -116,10 +116,10 @@ func (policy *PermissionsPolicy) ToKeyValueHeader() []string {
 	addDirective := func(name string, sources []string) {
 		if len(sources) > 0 {
 			if sources[0] == "*" {
-				//Allow all
+				// Allow all
 				policyHeader = append(policyHeader, fmt.Sprintf("%s=%s", name, "*"))
 			} else {
-				//Other than "self" which do not need double quote, others domain need double quote in place
+				// Other than "self" which do not need double quote, others domain need double quote in place
 				formatedSources := []string{}
 				for _, source := range sources {
 					if source == "self" {
@@ -131,7 +131,7 @@ func (policy *PermissionsPolicy) ToKeyValueHeader() []string {
 				policyHeader = append(policyHeader, fmt.Sprintf("%s=(%s)", name, strings.Join(formatedSources, " ")))
 			}
 		} else {
-			//There are no setting for this field. Assume no permission
+			// There are no setting for this field. Assume no permission
 			policyHeader = append(policyHeader, fmt.Sprintf("%s=()", name))
 		}
 	}
@@ -187,11 +187,11 @@ func (policy *PermissionsPolicy) ToKeyValueHeader() []string {
 
 // InjectPermissionPolicyHeader inject the permission policy into headers
 func InjectPermissionPolicyHeader(w http.ResponseWriter, policy *PermissionsPolicy) {
-	//Keep the original Permission Policy if exists, or there are no policy given
+	// Keep the original Permission Policy if exists, or there are no policy given
 	if policy == nil || w.Header().Get("Permissions-Policy") != "" {
 		return
 	}
 	headerKV := policy.ToKeyValueHeader()
-	//Inject the new policy into the header
+	// Inject the new policy into the header
 	w.Header().Set(headerKV[0], headerKV[1])
 }

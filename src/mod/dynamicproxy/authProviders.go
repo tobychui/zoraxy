@@ -75,13 +75,13 @@ func handleAuthProviderRouting(sep *ProxyEndpoint, w http.ResponseWriter, r *htt
 		}
 	}
 
-	//No authentication provider, do not need to handle
+	// No authentication provider, do not need to handle
 	return false
 }
 
 /* Basic Auth */
 func (h *ProxyHandler) handleBasicAuthRouting(w http.ResponseWriter, r *http.Request, pe *ProxyEndpoint) error {
-	//Wrapper for oop style
+	// Wrapper for oop style
 	return handleBasicAuth(w, r, pe)
 }
 
@@ -100,11 +100,11 @@ func basicAuthExceptionMatched(pe *ProxyEndpoint, r *http.Request) bool {
 		switch exceptionType {
 		case AuthExceptionType_Paths:
 			if exceptionRule.RFC2396PathMatching && pathmatch.RequestPathIsAmbiguous(requestTarget) {
-				//An RFC 2396 backend may serve a path outside this prefix, e.g. Tomcat
-				//serves "/public/..;/admin" as "/admin", so the exception cannot apply
+				// An RFC 2396 backend may serve a path outside this prefix, e.g. Tomcat
+				// serves "/public/..;/admin" as "/admin", so the exception cannot apply
 				continue
 			}
-			//Path matching is case sensitive unless the rule opts out of it
+			// Path matching is case sensitive unless the rule opts out of it
 			matched := pathmatch.RequestPathWithinPrefix(requestTarget, exceptionRule.PathPrefix)
 			if exceptionRule.CaseInsensitive {
 				matched = pathmatch.RequestPathWithinPrefixFold(requestTarget, exceptionRule.PathPrefix)
@@ -141,7 +141,7 @@ func basicAuthExceptionMatched(pe *ProxyEndpoint, r *http.Request) bool {
 				}
 			}
 		default:
-			//Unknown exception type, skip this rule
+			// Unknown exception type, skip this rule
 			continue
 		}
 	}
@@ -174,14 +174,14 @@ func handleBasicAuth(w http.ResponseWriter, r *http.Request, pe *ProxyEndpoint) 
 		return errors.New("unauthorized")
 	}
 
-	//Check for the credentials to see if there is one matching
+	// Check for the credentials to see if there is one matching
 	hashedPassword := auth.Hash(p)
 	matchingFound := false
 	for _, cred := range pe.AuthenticationProvider.BasicAuthCredentials {
 		if u == cred.Username && hashedPassword == cred.PasswordHash {
 			matchingFound = true
 
-			//Set the X-Remote-User header, replacing any alternative spelling of it
+			// Set the X-Remote-User header, replacing any alternative spelling of it
 			setBasicAuthIdentityHeaders(r, u)
 			break
 		}

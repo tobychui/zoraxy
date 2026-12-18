@@ -17,15 +17,14 @@ import (
 
 // Update proxy config files from v3.0.7 to v3.0.8
 func UpdateFrom307To308() error {
-
-	//Load the configs
+	// Load the configs
 	oldConfigFiles, err := filepath.Glob("./conf/proxy/*.config")
 	if err != nil {
 		return err
 	}
 
-	//Backup all the files
-	err = os.MkdirAll("./conf/proxy.old/", 0775)
+	// Backup all the files
+	err = os.MkdirAll("./conf/proxy.old/", 0o775)
 	if err != nil {
 		return err
 	}
@@ -43,7 +42,7 @@ func UpdateFrom307To308() error {
 		}
 	}
 
-	//read the config into the old struct
+	// read the config into the old struct
 	for _, oldConfigFile := range oldConfigFiles {
 		configContent, err := os.ReadFile(oldConfigFile)
 		if err != nil {
@@ -58,10 +57,10 @@ func UpdateFrom307To308() error {
 			continue
 		}
 
-		//Convert the old config to new config
+		// Convert the old config to new config
 		newProxyStructure := convertV307ToV308(thisOldConfigStruct)
 		js, _ := json.MarshalIndent(newProxyStructure, "", "    ")
-		err = os.WriteFile(oldConfigFile, js, 0775)
+		err = os.WriteFile(oldConfigFile, js, 0o775)
 		if err != nil {
 			log.Println(err.Error())
 			continue

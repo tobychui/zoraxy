@@ -14,11 +14,11 @@ import (
 )
 
 type RotateOption struct {
-	Enabled    bool   //Whether log rotation is enabled, default false
-	MaxSize    int64  //Maximum size of the log file in bytes before rotation (e.g. 10 * 1024 * 1024 for 10MB)
-	MaxBackups int    //Maximum number of backup files to keep
-	Compress   bool   //Whether to compress the rotated files
-	BackupDir  string //Directory to store backup files, if empty, use the same directory as the log file
+	Enabled    bool   // Whether log rotation is enabled, default false
+	MaxSize    int64  // Maximum size of the log file in bytes before rotation (e.g. 10 * 1024 * 1024 for 10MB)
+	MaxBackups int    // Maximum number of backup files to keep
+	Compress   bool   // Whether to compress the rotated files
+	BackupDir  string // Directory to store backup files, if empty, use the same directory as the log file
 }
 
 // Stop the log rotation ticker
@@ -64,7 +64,7 @@ func (l *Logger) ArchiveLog(filename string) error {
 	}
 
 	// Ensure backup directory exists
-	if err := os.MkdirAll(backupDir, 0755); err != nil {
+	if err := os.MkdirAll(backupDir, 0o755); err != nil {
 		return err
 	}
 
@@ -130,7 +130,7 @@ func (l *Logger) RotateLog() error {
 	}
 
 	// Ensure backup directory exists
-	if err := os.MkdirAll(backupDir, 0755); err != nil {
+	if err := os.MkdirAll(backupDir, 0o755); err != nil {
 		return err
 	}
 
@@ -161,7 +161,7 @@ func (l *Logger) RotateLog() error {
 	}
 
 	// Reopen a new log file
-	file, err := os.OpenFile(l.CurrentLogFile, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+	file, err := os.OpenFile(l.CurrentLogFile, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if err != nil {
 		return err
 	}

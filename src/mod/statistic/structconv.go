@@ -3,9 +3,9 @@ package statistic
 import "sync"
 
 type DailySummaryExport struct {
-	TotalRequest int64 //Total request of the day
-	ErrorRequest int64 //Invalid request of the day, including error or not found
-	ValidRequest int64 //Valid request of the day
+	TotalRequest int64 // Total request of the day
+	ErrorRequest int64 // Invalid request of the day, including error or not found
+	ValidRequest int64 // Valid request of the day
 
 	ForwardTypes    map[string]int
 	RequestOrigin   map[string]int
@@ -17,16 +17,16 @@ type DailySummaryExport struct {
 	Downstreams     map[string]int
 	Upstreams       map[string]int
 
-	//Dashboard statistics, empty in summaries recorded before they were introduced
-	RequestStatus RequestStatusExport    //Request counts by status class
-	StatusCodes   map[string]int         //HTTP status code: request count
-	ProxyRules    map[string]int         //Proxy rule primary hostname: request count
-	FileTypes     map[string]int         //File type of upstream responses: request count
-	RequestPaths  map[string]int         //Request path pattern: request count
-	HostPaths     map[string]int         //Requested hostname + path pattern: request count
-	BotClientIp   map[string]int         //IPs of clients identified as bots or scripts
-	Latency       LatencyHistogramExport //Upstream TTFB histogram
-	Hourly        []HourlyStatExport     //Per hour counters (24 entries)
+	// Dashboard statistics, empty in summaries recorded before they were introduced
+	RequestStatus RequestStatusExport    // Request counts by status class
+	StatusCodes   map[string]int         // HTTP status code: request count
+	ProxyRules    map[string]int         // Proxy rule primary hostname: request count
+	FileTypes     map[string]int         // File type of upstream responses: request count
+	RequestPaths  map[string]int         // Request path pattern: request count
+	HostPaths     map[string]int         // Requested hostname + path pattern: request count
+	BotClientIp   map[string]int         // IPs of clients identified as bots or scripts
+	Latency       LatencyHistogramExport // Upstream TTFB histogram
+	Hourly        []HourlyStatExport     // Per hour counters (24 entries)
 }
 
 func SyncMapToMapStringInt(syncMap *sync.Map) map[string]int {

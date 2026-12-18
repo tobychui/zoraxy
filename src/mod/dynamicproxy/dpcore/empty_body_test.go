@@ -168,7 +168,7 @@ func (emptyBody) Close() error             { return nil }
 func TestHTTP2BodylessPostIsSentWithContentLengthZero(t *testing.T) {
 	cases := []struct {
 		name        string
-		body        io.ReadCloser //nil: END_STREAM on HEADERS, what curl and browsers send
+		body        io.ReadCloser // nil: END_STREAM on HEADERS, what curl and browsers send
 		contentType string
 	}{
 		{name: "end of stream on headers"},

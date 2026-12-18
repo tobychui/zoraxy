@@ -95,7 +95,6 @@ func PostDuration(r *http.Request, key string) (*time.Duration, error) {
 	}
 
 	duration, err := time.ParseDuration(x)
-
 	if err != nil {
 		return nil, errors.Join(errors.New("invalid "+key+" duration"), err)
 	}

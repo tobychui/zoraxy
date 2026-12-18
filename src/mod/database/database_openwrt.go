@@ -25,7 +25,7 @@ import (
 func newDatabase(dbfile string, backendType dbinc.BackendType) (*Database, error) {
 	dbRootPath := filepath.ToSlash(filepath.Clean(dbfile))
 	dbRootPath = "fsdb/" + dbRootPath
-	err := os.MkdirAll(dbRootPath, 0755)
+	err := os.MkdirAll(dbRootPath, 0o755)
 	if err != nil {
 		return nil, err
 	}
@@ -39,13 +39,13 @@ func newDatabase(dbfile string, backendType dbinc.BackendType) (*Database, error
 }
 
 func (d *Database) dump(filename string) ([]string, error) {
-	//Get all file objects from root
+	// Get all file objects from root
 	rootfiles, err := filepath.Glob(filepath.Join(d.Db.(string), "/*"))
 	if err != nil {
 		return []string{}, err
 	}
 
-	//Filter out the folders
+	// Filter out the folders
 	rootFolders := []string{}
 	for _, file := range rootfiles {
 		if !isDirectory(file) {
@@ -57,10 +57,9 @@ func (d *Database) dump(filename string) ([]string, error) {
 }
 
 func (d *Database) newTable(tableName string) error {
-
 	tablePath := filepath.Join(d.Db.(string), filepath.Base(tableName))
 	if !fileExists(tablePath) {
-		return os.MkdirAll(tablePath, 0755)
+		return os.MkdirAll(tablePath, 0o755)
 	}
 	return nil
 }
@@ -79,18 +78,15 @@ func (d *Database) tableExists(tableName string) bool {
 }
 
 func (d *Database) dropTable(tableName string) error {
-
 	tablePath := filepath.Join(d.Db.(string), filepath.Base(tableName))
 	if d.tableExists(tableName) {
 		return os.RemoveAll(tablePath)
 	} else {
 		return errors.New("table not exists")
 	}
-
 }
 
 func (d *Database) write(tableName string, key string, value interface{}) error {
-
 	tablePath := filepath.Join(d.Db.(string), filepath.Base(tableName))
 	js, err := json.Marshal(value)
 	if err != nil {
@@ -99,7 +95,7 @@ func (d *Database) write(tableName string, key string, value interface{}) error 
 
 	key = strings.ReplaceAll(key, "/", "-SLASH_SIGN-")
 
-	return os.WriteFile(filepath.Join(tablePath, key+".entry"), js, 0755)
+	return os.WriteFile(filepath.Join(tablePath, key+".entry"), js, 0o755)
 }
 
 func (d *Database) read(tableName string, key string, assignee interface{}) error {
@@ -128,7 +124,6 @@ func (d *Database) keyExists(tableName string, key string) bool {
 }
 
 func (d *Database) delete(tableName string, key string) error {
-
 	if !d.keyExists(tableName, key) {
 		return errors.New("key not exists")
 	}
@@ -152,7 +147,7 @@ func (d *Database) listTable(tableName string) ([][][]byte, error) {
 	var results [][][]byte = [][][]byte{}
 	for _, entry := range entries {
 		if !isDirectory(entry) {
-			//Read it
+			// Read it
 			key := filepath.Base(entry)
 			key = strings.TrimSuffix(key, filepath.Ext(key))
 			key = strings.ReplaceAll(key, "-SLASH_SIGN-", "/")
@@ -172,7 +167,7 @@ func (d *Database) listTable(tableName string) ([][][]byte, error) {
 }
 
 func (d *Database) close() {
-	//Nothing to close as it is file system
+	// Nothing to close as it is file system
 }
 
 func isDirectory(path string) bool {

@@ -15,7 +15,7 @@ import (
 var invalidHTML []byte
 
 func (ar *AuthRouter) RequestIsAuthenticatedInHost(w http.ResponseWriter, r *http.Request) bool {
-	//Check if cookie exists
+	// Check if cookie exists
 	cookie, err := r.Cookie(ar.Options.CookieName)
 	if err != nil {
 		return false
@@ -54,7 +54,7 @@ func (ar *AuthRouter) RequestIsAuthenticatedInSSO(w http.ResponseWriter, r *http
 // getSSOSessionUser returns the user signed in to the SSO gateway, or nil if the
 // request has no valid gateway session
 func (ar *AuthRouter) getSSOSessionUser(r *http.Request) *User {
-	//Check if cookie exists
+	// Check if cookie exists
 	cookie, err := r.Cookie(ar.Options.CookieName)
 	if err != nil {
 		return nil

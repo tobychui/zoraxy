@@ -16,7 +16,7 @@ func writeLog(t *testing.T, lines ...string) *Viewer {
 	t.Helper()
 	dir := t.TempDir()
 	content := strings.Join(lines, "\n") + "\n"
-	if err := os.WriteFile(filepath.Join(dir, "zr_test.log"), []byte(content), 0644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "zr_test.log"), []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return NewLogViewer(&ViewerOption{RootFolder: dir})
@@ -68,7 +68,8 @@ func TestLoadLogSummaryMalformedLines(t *testing.T) {
 }
 
 func TestLoadLogSummarySkipsSystemLines(t *testing.T) {
-	v := writeLog(t,
+	v := writeLog(
+		t,
 		"[2026-12-03 10:00:00.000000] [internal] [system:info] reloaded [router:x] [origin:other.com]",
 		validRouterLine,
 	)
@@ -82,7 +83,8 @@ func TestLoadLogSummarySkipsSystemLines(t *testing.T) {
 }
 
 func TestLoadLogSummaryPrefixedFormat(t *testing.T) {
-	v := writeLog(t,
+	v := writeLog(
+		t,
 		"2026/12/03 10:11:12 [2026-12-03 10:11:12.000000] [router:host-http] [origin:example.com] [client: 1.2.3.4] [useragent: curl/8.0] GET /a 404",
 	)
 	s := loadSummary(t, v)
@@ -95,7 +97,8 @@ func TestLoadLogSummaryPrefixedFormat(t *testing.T) {
 }
 
 func TestHandleLogErrorSummaryMalformedLines(t *testing.T) {
-	v := writeLog(t,
+	v := writeLog(
+		t,
 		"[router:x]",
 		"] [router:y]",
 		"[",

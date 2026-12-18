@@ -96,7 +96,7 @@ loop_ttl:
 				if !ok || echoReply.ID != id || echoReply.Seq != seq {
 					continue
 				}
-				var raddr = peer.String()
+				raddr := peer.String()
 				names, _ := net.LookupAddr(raddr)
 				if len(names) > 0 {
 					raddr = names[0] + " (" + raddr + ")"
@@ -195,7 +195,7 @@ loop_ttl:
 				if !ok || echoReply.ID != id || echoReply.Seq != seq {
 					continue
 				}
-				var raddr = peer.String()
+				raddr := peer.String()
 				names, _ := net.LookupAddr(raddr)
 				if len(names) > 0 {
 					raddr = names[0] + " (" + raddr + ")"

@@ -38,7 +38,7 @@ func (h *ProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	//If yes, route them via external rr
 	matchedRoutingRule := h.Parent.GetMatchingRoutingRule(r)
 	if matchedRoutingRule != nil {
-		//Matching routing rule found. Let the sub-router handle it
+		// Matching routing rule found. Let the sub-router handle it
 		matchedRoutingRule.Route(w, r)
 		return
 	}
@@ -64,15 +64,15 @@ func (h *ProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	sep := h.Parent.GetProxyEndpointFromHostname(domainOnly)
 	if sep != nil && !sep.Disabled {
-		//Matching proxy rule found
-		//Access Check (blacklist / whitelist)
+		// Matching proxy rule found
+		// Access Check (blacklist / whitelist)
 		ruleID := sep.AccessFilterUUID
 		if sep.AccessFilterUUID == "" {
-			//Use default rule
+			// Use default rule
 			ruleID = "default"
 		}
 		if h.handleAccessRouting(ruleID, w, r, sep) {
-			//Request handled by subroute
+			// Request handled by subroute
 			return
 		}
 
@@ -120,43 +120,43 @@ func (h *ProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		//Validate auth (basic auth or SSO auth)
-		//A verified client certificate can replace the login if the host is set up that way
+		// Validate auth (basic auth or SSO auth)
+		// A verified client certificate can replace the login if the host is set up that way
 		if !(mtlsVerified && mtlsPol.BypassAuth) {
 			respWritten := handleAuthProviderRouting(sep, w, r, h)
 			if respWritten {
-				//Request handled by subroute
+				// Request handled by subroute
 				return
 			}
 		} else {
-			//Login skipped, so the client is not a Zoraxy Auth user. Drop any identity headers it sent
+			// Login skipped, so the client is not a Zoraxy Auth user. Drop any identity headers it sent
 			h.stripZorxAuthIdentityHeaders(sep, r)
 		}
 
-		//Plugin routing
+		// Plugin routing
 		if h.Parent.Option.PluginManager != nil {
 			handled, denial := h.Parent.Option.PluginManager.HandleRoute(w, r, sep.Tags, h.Parent.GetClientIPForEndpoint(r, sep))
 			if denial != nil {
-				//A plugin rejected the request; log it like an access rule block
+				// A plugin rejected the request; log it like an access rule block
 				h.Parent.logPluginDenial(r, denial, domainOnly, sep)
 			}
 			if handled {
-				//Request handled by subroute
+				// Request handled by subroute
 				return
 			}
 		}
 
-		//Check if any virtual directory rules matches
+		// Check if any virtual directory rules matches
 		proxyingPath := strings.TrimSpace(r.RequestURI)
 		targetProxyEndpoint := sep.GetVirtualDirectoryHandlerFromRequestURI(proxyingPath)
 		if targetProxyEndpoint != nil && !targetProxyEndpoint.Disabled {
-			//Virtual directory routing rule found. Route via vdir mode
+			// Virtual directory routing rule found. Route via vdir mode
 			h.vdirRequest(w, r, targetProxyEndpoint)
 			return
 		} else if !strings.HasSuffix(proxyingPath, "/") && sep.ProxyType != ProxyTypeRoot {
 			potentialProxtEndpoint := sep.GetVirtualDirectoryHandlerFromRequestURI(proxyingPath + "/")
 			if potentialProxtEndpoint != nil && !potentialProxtEndpoint.Disabled {
-				//Missing tailing slash. Redirect to target proxy endpoint
+				// Missing tailing slash. Redirect to target proxy endpoint
 				http.Redirect(w, r, r.RequestURI+"/", http.StatusTemporaryRedirect)
 				if sep.shouldLogRequest(true) {
 					clientIP := h.Parent.GetClientIPForEndpoint(r, sep)
@@ -166,7 +166,7 @@ func (h *ProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		//Fallback to handle by the host proxy forwarder
+		// Fallback to handle by the host proxy forwarder
 		h.hostRequest(w, r, sep)
 		return
 	}
@@ -175,25 +175,25 @@ func (h *ProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Root Router Handling
 	*/
 
-	//Root access control based on default rule
+	// Root access control based on default rule
 	blocked := h.handleAccessRouting("default", w, r, h.Parent.Root)
 	if blocked {
 		return
 	}
 
-	//Clean up the request URI
+	// Clean up the request URI
 	proxyingPath := strings.TrimSpace(r.RequestURI)
 	if !strings.HasSuffix(proxyingPath, "/") {
 		potentialProxtEndpoint := h.Parent.getTargetProxyEndpointFromRequestURI(proxyingPath + "/")
 		if potentialProxtEndpoint != nil {
-			//Missing tailing slash. Redirect to target proxy endpoint
+			// Missing tailing slash. Redirect to target proxy endpoint
 			http.Redirect(w, r, r.RequestURI+"/", http.StatusTemporaryRedirect)
 		} else {
-			//Passthrough the request to root
+			// Passthrough the request to root
 			h.handleRootRouting(w, r)
 		}
 	} else {
-		//No routing rules found.
+		// No routing rules found.
 		h.handleRootRouting(w, r)
 	}
 }
@@ -214,33 +214,33 @@ func (h *ProxyHandler) handleRootRouting(w http.ResponseWriter, r *http.Request)
 		domainOnly = hostPath[0]
 	}
 
-	//Get the proxy root config
+	// Get the proxy root config
 	proot := h.Parent.Root
 	switch proot.DefaultSiteOption {
 	case DefaultSite_InternalStaticWebServer:
 		fallthrough
 	case DefaultSite_ReverseProxy:
-		//They both share the same behavior
-		//Check if any virtual directory rules matches
+		// They both share the same behavior
+		// Check if any virtual directory rules matches
 		proxyingPath := strings.TrimSpace(r.RequestURI)
 		targetProxyEndpoint := proot.GetVirtualDirectoryHandlerFromRequestURI(proxyingPath)
 		if targetProxyEndpoint != nil && !targetProxyEndpoint.Disabled {
-			//Virtual directory routing rule found. Route via vdir mode
+			// Virtual directory routing rule found. Route via vdir mode
 			h.vdirRequest(w, r, targetProxyEndpoint)
 			return
 		} else if !strings.HasSuffix(proxyingPath, "/") && proot.ProxyType != ProxyTypeRoot {
 			potentialProxtEndpoint := proot.GetVirtualDirectoryHandlerFromRequestURI(proxyingPath + "/")
 			if potentialProxtEndpoint != nil && !targetProxyEndpoint.Disabled {
-				//Missing tailing slash. Redirect to target proxy endpoint
+				// Missing tailing slash. Redirect to target proxy endpoint
 				http.Redirect(w, r, r.RequestURI+"/", http.StatusTemporaryRedirect)
 				return
 			}
 		}
 
-		//Do not log default site requests to avoid flooding the logs
-		//h.Parent.logRequest(r, false, 307, "root", domainOnly, "")
+		// Do not log default site requests to avoid flooding the logs
+		// h.Parent.logRequest(r, false, 307, "root", domainOnly, "")
 
-		//No vdir match. Route via root router
+		// No vdir match. Route via root router
 		h.hostRequest(w, r, h.Parent.Root)
 	case DefaultSite_Redirect:
 		redirectTarget := strings.TrimSpace(proot.DefaultSiteValue)
@@ -248,15 +248,15 @@ func (h *ProxyHandler) handleRootRouting(w http.ResponseWriter, r *http.Request)
 			redirectTarget = "about:blank"
 		}
 
-		//Check if the default site values start with http or https
+		// Check if the default site values start with http or https
 		if !strings.HasPrefix(redirectTarget, "http://") && !strings.HasPrefix(redirectTarget, "https://") {
 			redirectTarget = "http://" + redirectTarget
 		}
 
-		//Check if it is an infinite loopback redirect
+		// Check if it is an infinite loopback redirect
 		parsedURL, err := url.Parse(redirectTarget)
 		if err != nil {
-			//Error when parsing target. Send to root
+			// Error when parsing target. Send to root
 			h.hostRequest(w, r, h.Parent.Root)
 			return
 		}
@@ -270,10 +270,10 @@ func (h *ProxyHandler) handleRootRouting(w http.ResponseWriter, r *http.Request)
 		h.Parent.logRequest(r, false, 307, "root-redirect", domainOnly, "", h.Parent.Root)
 		http.Redirect(w, r, redirectTarget, http.StatusTemporaryRedirect)
 	case DefaultSite_NotFoundPage:
-		//Serve the not found page, use template if exists
+		// Serve the not found page, use template if exists
 		h.serve404PageWithTemplate(w, r)
 	case DefaultSite_NoResponse:
-		//No response. Just close the connection
+		// No response. Just close the connection
 		h.Parent.logRequest(r, false, 444, "root-no_resp", domainOnly, "", h.Parent.Root)
 		hijacker, ok := w.(http.Hijacker)
 		if !ok {
@@ -287,11 +287,11 @@ func (h *ProxyHandler) handleRootRouting(w http.ResponseWriter, r *http.Request)
 		}
 		conn.Close()
 	case DefaultSite_TeaPot:
-		//I'm a teapot
+		// I'm a teapot
 		h.Parent.logRequest(r, false, 418, "root-teapot", domainOnly, "", h.Parent.Root)
 		http.Error(w, "I'm a teapot", http.StatusTeapot)
 	default:
-		//Unknown routing option. Send empty response
+		// Unknown routing option. Send empty response
 		h.Parent.logRequest(r, false, 544, "root-unknown", domainOnly, "", h.Parent.Root)
 		http.Error(w, "544 - No Route Defined", 544)
 	}

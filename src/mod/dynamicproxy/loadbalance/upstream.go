@@ -17,7 +17,7 @@ import (
 // hostname used when connecting to a HTTPS upstream. Pass an empty string to derive
 // it from the upstream address.
 func (u *Upstream) StartProxy(tlsServerName string) error {
-	//Filter the tailing slash if any
+	// Filter the tailing slash if any
 	domain := u.OriginIpOrDomain
 	if len(domain) == 0 {
 		return errors.New("invalid endpoint config")
@@ -27,7 +27,7 @@ func (u *Upstream) StartProxy(tlsServerName string) error {
 	}
 
 	if !strings.HasPrefix("http://", domain) && !strings.HasPrefix("https://", domain) {
-		//TLS is not hardcoded in proxy target domain
+		// TLS is not hardcoded in proxy target domain
 		if u.RequireTLS {
 			domain = "https://" + domain
 		} else {
@@ -35,7 +35,7 @@ func (u *Upstream) StartProxy(tlsServerName string) error {
 		}
 	}
 
-	//Create a new proxy agent for this upstream
+	// Create a new proxy agent for this upstream
 	path, err := url.Parse(domain)
 	if err != nil {
 		return err
@@ -70,7 +70,7 @@ func (u *Upstream) Clone() *Upstream {
 
 // ServeHTTP uses this upstream proxy router to route the current request, return the status code and error if any
 func (u *Upstream) ServeHTTP(w http.ResponseWriter, r *http.Request, rrr *dpcore.ResponseRewriteRuleSet) (int, error) {
-	//Auto rewrite to upstream origin if not set
+	// Auto rewrite to upstream origin if not set
 	if rrr.ProxyDomain == "" {
 		rrr.ProxyDomain = u.OriginIpOrDomain
 	}

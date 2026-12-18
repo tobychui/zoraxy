@@ -55,12 +55,12 @@ IsBlacklisted default return is false (allow access)
 */
 func (s *AccessRule) IsBlacklisted(ipAddr string) bool {
 	if !s.BlacklistEnabled {
-		//Blacklist not enabled. Always return false
+		// Blacklist not enabled. Always return false
 		return false
 	}
 
 	if ipAddr == "" {
-		//Unable to get the target IP address
+		// Unable to get the target IP address
 		return false
 	}
 
@@ -89,12 +89,12 @@ when encountered error
 */
 func (s *AccessRule) IsWhitelisted(ipAddr string) bool {
 	if !s.WhitelistEnabled {
-		//Whitelist not enabled. Always return true (allow access)
+		// Whitelist not enabled. Always return true (allow access)
 		return true
 	}
 
 	if ipAddr == "" {
-		//Unable to get the target IP address, assume ok
+		// Unable to get the target IP address, assume ok
 		return true
 	}
 
@@ -127,7 +127,7 @@ func (s *AccessRule) SaveChanges() error {
 		return err
 	}
 
-	err = os.WriteFile(saveTarget, js, 0775)
+	err = os.WriteFile(saveTarget, js, 0o775)
 	return err
 }
 
@@ -145,13 +145,13 @@ func (c *Controller) DeleteAccessRuleByID(accessRuleID string) error {
 		return err
 	}
 
-	//Delete config file associated with this access rule
+	// Delete config file associated with this access rule
 	err = targetAccessRule.DeleteConfigFile()
 	if err != nil {
 		return err
 	}
 
-	//Delete the access rule in runtime
+	// Delete the access rule in runtime
 	c.ProxyAccessRule.Delete(accessRuleID)
 	return nil
 }

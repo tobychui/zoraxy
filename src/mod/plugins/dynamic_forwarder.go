@@ -84,19 +84,19 @@ func sanitizeDenyReason(reason string) string {
 // handled is true when the plugin took the request or denied it; denial is
 // set only for a deny, so the caller can log it.
 func (p *Plugin) HandleDynamicRoute(w http.ResponseWriter, r *http.Request, clientIP string) (handled bool, denial *Denial) {
-	//Make sure p.Spec.DynamicCaptureSniff and p.Spec.DynamicCaptureIngress are not empty and start with /
+	// Make sure p.Spec.DynamicCaptureSniff and p.Spec.DynamicCaptureIngress are not empty and start with /
 	if !p.AcceptDynamicRoute() {
 		return false, nil
 	}
 
-	//Make sure the paths start with / and do not end with /
+	// Make sure the paths start with / and do not end with /
 	sniffPath := capturePath(p.Spec.DynamicCaptureSniff)
 	ingressPath := capturePath(p.Spec.DynamicCaptureIngress)
 
-	//Send the request to the sniff endpoint
+	// Send the request to the sniff endpoint
 	sniffURL, err := url.Parse("http://127.0.0.1:" + strconv.Itoa(p.AssignedPort) + sniffPath + "/")
 	if err != nil {
-		//Error when parsing the sniff URL, let the next plugin handle the request
+		// Error when parsing the sniff URL, let the next plugin handle the request
 		return false, nil
 	}
 
@@ -110,7 +110,7 @@ func (p *Plugin) HandleDynamicRoute(w http.ResponseWriter, r *http.Request, clie
 		return false, nil
 	}
 
-	//Generate a unique request ID
+	// Generate a unique request ID
 	uniqueRequestID := uuid.New().String()
 
 	resp, err := sniff(r, sniffURL.String(), jsonData, uniqueRequestID)
