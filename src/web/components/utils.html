@@ -1,846 +1,1105 @@
 <div class="standardContainer">
+  <div class="ui basic segment">
+    <h2>Utilities</h2>
+    <p>
+      You might find these tools or information helpful when setting up your
+      gateway server
+    </p>
+  </div>
+  <div class="ui top attached tabular menu">
+    <a class="utils item active" data-tab="utiltab1"
+      ><i class="ui user circle blue icon"></i> Accounts</a
+    >
+    <a class="utils item" data-tab="utiltab2"
+      ><i class="ui grey file alternate outline icon"></i> Logger</a
+    >
+    <a class="utils item" data-tab="utiltab3">Toolbox</a>
+    <a class="utils item" data-tab="utiltab4">System</a>
+    <a class="utils item" data-tab="utiltab5"
+      ><i class="heart red icon"></i> Contributors</a
+    >
+  </div>
+
+  <div
+    class="ui bottom attached tab segment utilitiesTabs active"
+    data-tab="utiltab1"
+  >
+    <div class="extAuthOnly" style="display: none">
+      <div class="ui basic segment">
+        <i class="ui green circle check icon"></i> Account options are not
+        available due to -noauth flag is set to true.
+      </div>
+    </div>
+    <div class="selfauthOnly">
+      <h3>Change Password</h3>
+      <p>Update the current account credentials</p>
+      <div class="ui basic segment">
+        <h5><i class="chevron down icon"></i> Change Password</h5>
+        <div class="ui form">
+          <div class="field">
+            <label>Current Password</label>
+            <input
+              type="password"
+              name="oldPassword"
+              placeholder="Current Password"
+            />
+          </div>
+          <div class="field">
+            <label>New Password</label>
+            <input
+              type="password"
+              name="newPassword"
+              placeholder="New Password"
+            />
+          </div>
+          <div class="field">
+            <label>Confirm New Password</label>
+            <input
+              type="password"
+              name="confirmNewPassword"
+              placeholder="Confirm New Password"
+            />
+          </div>
+          <button class="ui basic button" onclick="changePassword()">
+            <i class="ui teal key icon"></i> Change Password
+          </button>
+        </div>
+
+        <div
+          id="passwordChangeSuccMsg"
+          class="ui green message"
+          style="display: none"
+        >
+          <i class="ui circle checkmark green icon"></i> Password Updated
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="ui bottom attached tab segment utilitiesTabs" data-tab="utiltab2">
+    <!-- Log Settings -->
+    <h3>Log Settings</h3>
+    <p>Configure log rotation settings for the system logger</p>
     <div class="ui basic segment">
-        <h2>Utilities</h2>
-        <p>You might find these tools or information helpful when setting up your gateway server</p>
+      <form id="log-settings-form" class="ui form">
+        <div class="field">
+          <div class="ui toggle checkbox">
+            <input type="checkbox" id="logRotationEnabled" name="enabled" />
+            <label>Enable Log Rotation</label>
+          </div>
+        </div>
+        <div class="field">
+          <label>Maximum Log File Size</label>
+          <div class="ui right labeled input">
+            <input
+              type="text"
+              id="logMaxSize"
+              name="maxSize"
+              placeholder="e.g. 200M, 10K, 500"
+              value="0"
+            />
+            <div class="ui basic label">bytes</div>
+          </div>
+          <small
+            >Enter size with suffix (K, M, G) or plain number. Set to 0 to
+            disable.</small
+          >
+        </div>
+        <div class="field">
+          <label>Maximum Backup Files</label>
+          <input
+            type="number"
+            id="logMaxBackups"
+            name="maxBackups"
+            placeholder="10"
+            min="1"
+            value="16"
+          />
+          <small>Maximum number of rotated log files to keep.</small>
+        </div>
+        <div class="field">
+          <div class="ui checkbox">
+            <input type="checkbox" id="logCompressionEnabled" name="compress" />
+            <label>Enable Log Compression</label>
+          </div>
+          <br />
+          <small
+            >When enabled, rotated log files will be compressed using ZIP
+            format.</small
+          >
+        </div>
+        <button class="ui basic button" type="submit">
+          <i class="green save icon"></i> Save Settings
+        </button>
+        <button
+          class="ui basic button"
+          id="rotateLogBtn"
+          onclick="triggerLogRotation(event)"
+        >
+          <i class="yellow archive icon"></i> Rotate Log Now
+        </button>
+        <div
+          id="logSettingsSuccessMsg"
+          class="ui green message"
+          style="display: none"
+        >
+          <i class="checkmark icon"></i> Log settings updated successfully
+        </div>
+        <div
+          id="logSettingsErrorMsg"
+          class="ui red message"
+          style="display: none"
+        >
+          <i class="exclamation triangle icon"></i>
+          <span id="logSettingsErrorText"></span>
+        </div>
+      </form>
     </div>
-    <div class="ui top attached tabular menu">
-        <a class="utils item active" data-tab="utiltab1"><i class="ui user circle blue icon"></i> Accounts</a>
-        <a class="utils item" data-tab="utiltab2"><i class="ui grey file alternate outline icon"></i> Logger</a>
-        <a class="utils item" data-tab="utiltab3">Toolbox</a>
-        <a class="utils item" data-tab="utiltab4">System</a>
-        <a class="utils item" data-tab="utiltab5"><i class="heart red icon"></i> Contributors</a>
+    <div class="ui divider"></div>
+
+    <!-- Log Viewer -->
+    <h3>System Log Viewer</h3>
+    <p>View and download Zoraxy log</p>
+    <a class="ui basic button" href="snippet/logview.html" target="_blank"
+      ><i class="ui blue file icon"></i> Open Log Viewer</a
+    >
+    <div class="ui divider"></div>
+  </div>
+  <div class="ui bottom attached tab segment utilitiesTabs" data-tab="utiltab3">
+    <h3>IP Address to CIDR</h3>
+    <p>
+      No experience with CIDR notations? Here are some tools you can use to make
+      setting up easier.
+    </p>
+    <div class="ui basic segment">
+      <h5><i class="chevron down icon"></i> IP Range to CIDR Conversion</h5>
+      <div class="ui message">
+        <i class="info circle icon"></i> Note that the CIDR generated here
+        covers additional IP address before or after the given range. If you
+        need more details settings, please use CIDR with a smaller range and add
+        additional IPs for detail range adjustment.
+      </div>
+      <div class="ui input">
+        <input type="text" placeholder="Start IP" id="startIpInput" />
+      </div>
+      <div class="ui input">
+        <input type="text" placeholder="End IP" id="endIpInput" />
+      </div>
+      <br />
+      <button
+        style="margin-top: 0.6em"
+        class="ui basic button"
+        onclick="convertToCIDR()"
+      >
+        Convert
+      </button>
+      <p>Results: <span id="cidrOutput">N/A</span></p>
     </div>
 
-    <div class="ui bottom attached tab segment utilitiesTabs active" data-tab="utiltab1">
-        <div class="extAuthOnly" style="display:none;">
-            <div class="ui basic segment">
-                <i class="ui green circle check icon"></i> Account options are not available due to -noauth flag is set to true.
-            </div>
-        </div>
-        <div class="selfauthOnly">
-            <h3>Change Password</h3>
-            <p>Update the current account credentials</p>
-            <div class="ui basic segment">
-                <h5><i class="chevron down icon"></i> Change Password</h5>
-                <div class="ui form">
-                    <div class="field">
-                        <label>Current Password</label>
-                        <input type="password" name="oldPassword" placeholder="Current Password">
-                    </div>
-                    <div class="field">
-                        <label>New Password</label>
-                        <input type="password" name="newPassword" placeholder="New Password">
-                    </div>
-                    <div class="field">
-                        <label>Confirm New Password</label>
-                        <input type="password" name="confirmNewPassword" placeholder="Confirm New Password">
-                    </div>
-                    <button class="ui basic button" onclick="changePassword()"><i class="ui teal key icon"></i> Change Password</button>
-                </div>
-    
-                <div id="passwordChangeSuccMsg" class="ui green message" style="display:none;">
-                    <i class="ui circle checkmark green icon "></i> Password Updated
-                </div>
-            </div>
-     </div>
+    <div class="ui basic segment">
+      <h5><i class="chevron down icon"></i> CIDR to IP Range Conversion</h5>
+      <div class="ui action input">
+        <input type="text" placeholder="CIDR" id="cidrInput" />
+        <button class="ui basic button" onclick="convertToIPRange()">
+          Convert
+        </button>
+      </div>
+      <p>Results: <span id="ipRangeOutput">N/A</span></p>
     </div>
-    <div class="ui bottom attached tab segment utilitiesTabs" data-tab="utiltab2">
-        <!-- Log Settings -->
-        <h3>Log Settings</h3>
-        <p>Configure log rotation settings for the system logger</p>
-        <div class="ui basic segment">
-            <form id="log-settings-form" class="ui form">
-                <div class="field">
-                    <div class="ui toggle checkbox">
-                        <input type="checkbox" id="logRotationEnabled" name="enabled">
-                        <label>Enable Log Rotation</label>
-                    </div>
-                </div>
-                <div class="field">
-                    <label>Maximum Log File Size</label>
-                    <div class="ui right labeled input">
-                        <input type="text" id="logMaxSize" name="maxSize" placeholder="e.g. 200M, 10K, 500" value="0">
-                        <div class="ui basic label">bytes</div>
-                    </div>
-                    <small>Enter size with suffix (K, M, G) or plain number. Set to 0 to disable.</small>
-                </div>
-                <div class="field">
-                    <label>Maximum Backup Files</label>
-                    <input type="number" id="logMaxBackups" name="maxBackups" placeholder="10" min="1" value="16">
-                    <small>Maximum number of rotated log files to keep.</small>
-                </div>
-                <div class="field">
-                    <div class="ui checkbox">
-                        <input type="checkbox" id="logCompressionEnabled" name="compress">
-                        <label>Enable Log Compression</label>
-                    </div>
-                    <br>
-                    <small>When enabled, rotated log files will be compressed using ZIP format.</small>
-                </div>
-                <button class="ui basic button" type="submit">
-                    <i class="green save icon"></i> Save Settings
-                </button>
-                <button class="ui basic button" id="rotateLogBtn" onclick="triggerLogRotation(event)">
-                    <i class="yellow archive icon" ></i> Rotate Log Now
-                </button>
-                <div id="logSettingsSuccessMsg" class="ui green message" style="display:none;">
-                    <i class="checkmark icon"></i> Log settings updated successfully
-                </div>
-                <div id="logSettingsErrorMsg" class="ui red message" style="display:none;">
-                    <i class="exclamation triangle icon"></i> <span id="logSettingsErrorText"></span>
-                </div>
-            </form>
+    <div class="ui divider"></div>
+    <h3>Geo-IP Lookup</h3>
+    <p>
+      Enter an IP address and see its estimated geographical location and access
+      control rule results.
+      <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer"
+        >IP Geolocation by DB-IP</a
+      >.
+    </p>
+    <div class="ui basic segment">
+      <div class="ui action input" style="width: 100%; max-width: 420px">
+        <input
+          type="text"
+          id="geoipInput"
+          placeholder="IPv4 or IPv6 address (e.g. 1.1.1.1)"
+        />
+        <button class="ui basic blue button" onclick="lookupGeoIp()">
+          <i class="search icon"></i> Lookup
+        </button>
+      </div>
+      <div id="geoipResult" style="display: none; margin-top: 1em">
+        <div class="ui small label" style="margin-bottom: 1em">
+          <i class="globe icon"></i> Country ISO Code:
+          <span id="geoipCountryCode" class="detail">-</span>
         </div>
-        <div class="ui divider"></div>
+        <h5>Access Rule Check</h5>
+        <p style="color: grey; font-size: 0.9em">
+          Shows whether this IP would be permitted by each configured access
+          rule.
+        </p>
+        <table class="ui very basic celled table" id="geoipRuleTable">
+          <thead>
+            <tr>
+              <th>Rule UUID</th>
+              <th>Rule Name</th>
+              <th>Access</th>
+            </tr>
+          </thead>
+          <tbody id="geoipRuleTableBody"></tbody>
+        </table>
+      </div>
+      <div id="geoipError" class="ui red message" style="display: none"></div>
+    </div>
+  </div>
+  <div class="ui bottom attached tab segment utilitiesTabs" data-tab="utiltab4">
+    <!-- Geo-IP Database Update -->
+    <h3>Geo-IP Database Update</h3>
+    <p>
+      The Geo-IP database resolves visitor IP addresses into country codes for
+      access control rules and statistics. Updating it keeps the country lookup
+      results accurate.
+    </p>
+    <p>
+      The database is the "IP to Country Lite" database by DB-IP, licensed under
+      <a
+        href="https://creativecommons.org/licenses/by/4.0/"
+        target="_blank"
+        rel="noopener noreferrer"
+        >CC BY 4.0</a
+      >.
+      <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer"
+        >IP Geolocation by DB-IP</a
+      >.
+    </p>
+    <div class="ui basic segment">
+      <table class="ui very basic collapsing celled table">
+        <tbody>
+          <tr>
+            <td>Database Source</td>
+            <td id="geodbSource">-</td>
+          </tr>
+          <tr>
+            <td>Database Date</td>
+            <td id="geodbDate">-</td>
+          </tr>
+          <tr>
+            <td>Loaded Entries</td>
+            <td id="geodbEntries">-</td>
+          </tr>
+          <tr>
+            <td>Last Updated</td>
+            <td id="geodbLastUpdate">-</td>
+          </tr>
+        </tbody>
+      </table>
+      <button
+        class="ui basic button"
+        id="geodbUpdateNowBtn"
+        onclick="updateGeoDBNow()"
+      >
+        <i class="ui blue download icon"></i> Update Now
+      </button>
+      <div class="ui form" style="margin-top: 1.4em">
+        <div class="field">
+          <div class="ui toggle checkbox">
+            <input type="checkbox" id="geodbAutoUpdateEnabled" />
+            <label>Enable Scheduled Update</label>
+          </div>
+          <br />
+          <small
+            >When enabled, the database is refreshed once a week counting from
+            the time Zoraxy was started, plus a random offset of up to 30
+            minutes. The randomized schedule prevents all Zoraxy instances
+            (including those started by a cron job at a fixed time) from
+            requesting the update server at the same moment.</small
+          >
+        </div>
+      </div>
+      <div id="geodbNextUpdate" class="ui green message" style="display: none">
+        <i class="clock outline icon"></i> Next update in
+        <span id="geodbCountdown">-</span>
+      </div>
+      <div id="geodbUpdateMsg" class="ui message" style="display: none"></div>
+    </div>
+    <div class="ui divider"></div>
 
-        <!-- Log Viewer -->
-        <h3>System Log Viewer</h3>
-        <p>View and download Zoraxy log</p>
-        <a class="ui basic button" href="snippet/logview.html" target="_blank"><i class="ui blue file icon"></i> Open Log Viewer</a>
-        <div class="ui divider"></div>
-    </div>
-    <div class="ui bottom attached tab segment utilitiesTabs" data-tab="utiltab3">
-        <h3> IP Address to CIDR</h3>
-        <p>No experience with CIDR notations? Here are some tools you can use to make setting up easier.</p>
-        <div class="ui basic segment">
-            <h5><i class="chevron down icon"></i> IP Range to CIDR Conversion</h5>
-            <div class="ui message">
-                <i class="info circle icon"></i> Note that the CIDR generated here covers additional IP address before or after the given range. If you need more details settings, please use CIDR with a smaller range and add additional IPs for detail range adjustment.
-            </div>
-            <div class="ui input">
-                <input type="text" placeholder="Start IP" id="startIpInput">
-            </div>
-            <div class="ui input">
-                <input type="text" placeholder="End IP" id="endIpInput">
-            </div>
-            <br>
-            <button style="margin-top: 0.6em;" class="ui basic button" onclick="convertToCIDR()">Convert</button>
-            <p>Results: <div id="cidrOutput">N/A</div></p>
-        </div>
-    
-        <div class="ui basic segment">
-            <h5><i class="chevron down icon"></i> CIDR to IP Range Conversion</h5>
-            <div class="ui action input">
-                <input type="text" placeholder="CIDR" id="cidrInput">
-                <button class="ui basic button" onclick="convertToIPRange()">Convert</button>
-            </div>
-            <p>Results: <div id="ipRangeOutput">N/A</div></p>
-        </div>
-        <div class="ui divider"></div>
-        <h3>Geo-IP Lookup</h3>
-        <p>Enter an IP address and see its estimated geographical location and access control rule results. <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">IP Geolocation by DB-IP</a>.</p>
-        <div class="ui basic segment">
-            <div class="ui action input" style="width: 100%; max-width: 420px;">
-                <input type="text" id="geoipInput" placeholder="IPv4 or IPv6 address (e.g. 1.1.1.1)">
-                <button class="ui basic blue button" onclick="lookupGeoIp()"><i class="search icon"></i> Lookup</button>
-            </div>
-            <div id="geoipResult" style="display:none; margin-top: 1em;">
-                <div class="ui small label" style="margin-bottom: 1em;">
-                    <i class="globe icon"></i> Country ISO Code: <span id="geoipCountryCode" class="detail">-</span>
-                </div>
-                <h5>Access Rule Check</h5>
-                <p style="color: grey; font-size: 0.9em;">Shows whether this IP would be permitted by each configured access rule.</p>
-                <table class="ui very basic celled table" id="geoipRuleTable">
-                    <thead>
-                        <tr>
-                            <th>Rule UUID</th>
-                            <th>Rule Name</th>
-                            <th>Access</th>
-                        </tr>
-                    </thead>
-                    <tbody id="geoipRuleTableBody">
-                    </tbody>
-                </table>
-            </div>
-            <div id="geoipError" class="ui red message" style="display:none;"></div>
-        </div>
-    </div>
-    <div class="ui bottom attached tab segment utilitiesTabs" data-tab="utiltab4">
-        <!-- Geo-IP Database Update -->
-        <h3>Geo-IP Database Update</h3>
-        <p>The Geo-IP database resolves visitor IP addresses into country codes for access control rules and statistics. Updating it keeps the country lookup results accurate.</p>
-        <p>The database is the "IP to Country Lite" database by DB-IP, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">IP Geolocation by DB-IP</a>.</p>
-        <div class="ui basic segment">
-            <table class="ui very basic collapsing celled table">
-                <tbody>
-                    <tr>
-                        <td>Database Source</td>
-                        <td id="geodbSource">-</td>
-                    </tr>
-                    <tr>
-                        <td>Database Date</td>
-                        <td id="geodbDate">-</td>
-                    </tr>
-                    <tr>
-                        <td>Loaded Entries</td>
-                        <td id="geodbEntries">-</td>
-                    </tr>
-                    <tr>
-                        <td>Last Updated</td>
-                        <td id="geodbLastUpdate">-</td>
-                    </tr>
-                </tbody>
-            </table>
-            <button class="ui basic button" id="geodbUpdateNowBtn" onclick="updateGeoDBNow();"><i class="ui blue download icon"></i> Update Now</button>
-            <div class="ui form" style="margin-top: 1.4em;">
-                <div class="field">
-                    <div class="ui toggle checkbox">
-                        <input type="checkbox" id="geodbAutoUpdateEnabled">
-                        <label>Enable Scheduled Update</label>
-                    </div>
-                    <br>
-                    <small>When enabled, the database is refreshed once a week counting from the time Zoraxy was started, plus a random offset of up to 30 minutes. The randomized schedule prevents all Zoraxy instances (including those started by a cron job at a fixed time) from requesting the update server at the same moment.</small>
-                </div>
-            </div>
-            <div id="geodbNextUpdate" class="ui green message" style="display:none;">
-                <i class="clock outline icon"></i> Next update in <span id="geodbCountdown">-</span>
-            </div>
-            <div id="geodbUpdateMsg" class="ui message" style="display:none;"></div>
-        </div>
-        <div class="ui divider"></div>
+    <!-- Config Tools -->
+    <h3>System Backup & Restore</h3>
+    <p>Options related to system backup, migrate and restore.</p>
+    <button
+      class="ui basic button"
+      onclick="showSideWrapper('snippet/configTools.html')"
+    >
+      <i class="ui green undo icon icon"></i> Open Config Tools
+    </button>
+    <div class="ui divider"></div>
 
-        <!-- Config Tools -->
-        <h3>System Backup & Restore</h3>
-        <p>Options related to system backup, migrate and restore.</p>
-        <button class="ui basic button" onclick="showSideWrapper('snippet/configTools.html');"><i class="ui green undo icon icon"></i> Open Config Tools</button>
-        <div class="ui divider"></div>
-        
-        <!-- Statistic Reset or Export -->
-        <h3>Advanced Statistics Operations</h3>
-        <p>Export or reset the statistics collected by Zoraxy within a selected time range</p>
-        <button class="ui basic red button" onclick="handleResetAllStats();"><i class="trash icon"></i> RESET ALL STATISTICS</button>
-        <div class="ui divider"></div>
-        
-            <!-- System Information -->
-        <div id="zoraxyinfo">
-            <h3 class="ui header">
-                System Information
-            </h3>
-            <p>Basic information about this zoraxy host</p>
-            <table class="ui very basic collapsing celled table">
-                <tbody>
-                    <tr>
-                        <td>Host UUID</td>
-                        <td class="uuid"></td>
-                    </tr>
-                    <tr>
-                        <td>Version</td>
-                        <td class="version"></td>
-                    </tr>
-                    <tr>
-                        <td>Build</td>
-                        <td class="development"></td>
-                    </tr>
-                    <tr>
-                        <td>Running Since</td>
-                        <td class="boottime"></td>
-                    </tr>
-                    <tr>
-                        <td>Enable SSH Loopback</td>
-                        <td class="sshlb"></td>
-                    </tr>
-                </tbody>
-            </table>
-            <p>Zoraxy is developed by tobychui for <a href="//imuslab.com" target="_blank">imuslab</a> and open source under <a href="https://www.gnu.org/licenses/agpl-3.0.txt">AGPL</a></p>
-        </div>
+    <!-- Statistic Reset or Export -->
+    <h3>Advanced Statistics Operations</h3>
+    <p>
+      Export or reset the statistics collected by Zoraxy within a selected time
+      range
+    </p>
+    <button class="ui basic red button" onclick="handleResetAllStats()">
+      <i class="trash icon"></i> RESET ALL STATISTICS
+    </button>
+    <div class="ui divider"></div>
+
+    <!-- System Information -->
+    <div id="zoraxyinfo">
+      <h3 class="ui header">System Information</h3>
+      <p>Basic information about this zoraxy host</p>
+      <table class="ui very basic collapsing celled table">
+        <tbody>
+          <tr>
+            <td>Host UUID</td>
+            <td class="uuid"></td>
+          </tr>
+          <tr>
+            <td>Version</td>
+            <td class="version"></td>
+          </tr>
+          <tr>
+            <td>Build</td>
+            <td class="development"></td>
+          </tr>
+          <tr>
+            <td>Running Since</td>
+            <td class="boottime"></td>
+          </tr>
+          <tr>
+            <td>Enable SSH Loopback</td>
+            <td class="sshlb"></td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        Zoraxy is developed by tobychui for
+        <a href="//imuslab.com" target="_blank">imuslab</a> and open source
+        under <a href="https://www.gnu.org/licenses/agpl-3.0.txt">AGPL</a>
+      </p>
     </div>
-    <div class="ui bottom attached tab segment utilitiesTabs" data-tab="utiltab5">
-        <!-- Financial Supporters -->
-        <h3><i class="heart red icon"></i> Financial Supporters</h3>
-        <p>Zoraxy is made possible by the generosity of our wonderful supporters. A huge thank you to everyone who has donated to keep this project free and open source!</p>
-        <div class="ui basic segment">
-            <div id="supportersList" class="ui">
-                <div class="ui active centered inline loader" style="margin: 2em 0;"></div>
-            </div>
-        </div>
-        <div class="ui divider"></div>
-        <!-- Privacy Notice -->
-        <div class="ui info message">
-            <i class="info circle icon"></i>
-            <strong>Privacy Notice:</strong> If you would prefer not to have your name displayed here, please open a pull request on the
-            <a href="https://github.com/tobychui/zoraxy" target="_blank">Zoraxy GitHub repository</a>
-            and edit the <code>src/web/script/supporters.txt</code> file — you may replace your name with a pseudonym or any text you like.
-            We fully respect your privacy and will merge such requests promptly.
-        </div>
+  </div>
+  <div class="ui bottom attached tab segment utilitiesTabs" data-tab="utiltab5">
+    <!-- Financial Supporters -->
+    <h3><i class="heart red icon"></i> Financial Supporters</h3>
+    <p>
+      Zoraxy is made possible by the generosity of our wonderful supporters. A
+      huge thank you to everyone who has donated to keep this project free and
+      open source!
+    </p>
+    <div class="ui basic segment">
+      <div id="supportersList" class="ui">
+        <div
+          class="ui active centered inline loader"
+          style="margin: 2em 0"
+        ></div>
+      </div>
     </div>
-    <br>
+    <div class="ui divider"></div>
+    <!-- Privacy Notice -->
+    <div class="ui info message">
+      <i class="info circle icon"></i>
+      <strong>Privacy Notice:</strong> If you would prefer not to have your name
+      displayed here, please open a pull request on the
+      <a href="https://github.com/tobychui/zoraxy" target="_blank"
+        >Zoraxy GitHub repository</a
+      >
+      and edit the <code>src/web/script/supporters.txt</code> file — you may
+      replace your name with a pseudonym or any text you like. We fully respect
+      your privacy and will merge such requests promptly.
+    </div>
+  </div>
+  <br />
 </div>
 <script>
-    $('.menu .utils.item').tab();
-    // Switch tabs when clicking on the menu items
-    $('.menu .utils.item').on('click', function() {
-        $('.menu .utils.item').removeClass('active');
-        $(this).addClass('active');
-        var tab = $(this).attr('data-tab');
-        $('.utilitiesTabs.tab.segment').removeClass('active');
-        $('div[data-tab="' + tab + '"]').addClass('active');
-    }); 
+  $(".menu .utils.item").tab();
+  // Switch tabs when clicking on the menu items
+  $(".menu .utils.item").on("click", function () {
+    $(".menu .utils.item").removeClass("active");
+    $(this).addClass("active");
+    var tab = $(this).attr("data-tab");
+    $(".utilitiesTabs.tab.segment").removeClass("active");
+    $('div[data-tab="' + tab + '"]').addClass("active");
+  });
 
-    /*
+  /*
         Account Password utilities
     */
 
-    $.get("/api/auth/userCount", function(data){
-        if (data == 0){
-            //Using external auth manager. Hide options
-            $(".selfauthOnly").hide();
-            $(".extAuthOnly").show();
-        }
-    });
+  $.get("/api/auth/userCount", function (data) {
+    if (data == 0) {
+      //Using external auth manager. Hide options
+      $(".selfauthOnly").hide();
+      $(".extAuthOnly").show();
+    }
+  });
 
-    $.get("/api/info/x", function(data){
-        function timeConverter(UNIX_timestamp){
-            var a = new Date(UNIX_timestamp * 1000);
-            var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-            var year = a.getFullYear();
-            var month = months[a.getMonth()];
-            var date = a.getDate();
-            var hour = a.getHours();
-            var min = a.getMinutes();
-            var sec = a.getSeconds();
-            var time = date + ' ' + month + ' ' + year + ' ' + hour + ':' + min + ':' + sec ;
-            return time;
-        }
-
-        function secondsToDhms(seconds) {
-            seconds = Number(seconds);
-            var d = Math.floor(seconds / (3600*24));
-            var h = Math.floor(seconds % (3600*24) / 3600);
-            var m = Math.floor(seconds % 3600 / 60);
-            var s = Math.floor(seconds % 60);
-
-            var dDisplay = d > 0 ? d + (d == 1 ? " day, " : " days, ") : "";
-            var hDisplay = h > 0 ? h + (h == 1 ? " hour, " : " hours, ") : "";
-            var mDisplay = m > 0 ? m + (m == 1 ? " minute, " : " minutes, ") : "";
-            var sDisplay = s > 0 ? s + (s == 1 ? " second" : " seconds") : "";
-            return dDisplay + hDisplay + mDisplay + sDisplay;
-        }
-
-        console.log(data);
-        $("#zoraxyinfo .uuid").text(data.NodeUUID);
-        $("#zoraxyinfo .development").text(data.Development?"Development":"Release");
-        $("#zoraxyinfo .version").text(data.Version);
-        $(".zrversion").text("v." + data.Version); //index footer
-        $("#zoraxyinfo .boottime").text(timeConverter(data.BootTime) + ` ( ${secondsToDhms(parseInt(Date.now()/1000) - data.BootTime)} ago)`);
-        $("#zoraxyinfo .sshlb").html(data.EnableSshLoopback?`<i class="ui yellow exclamation triangle icon"></i> Enabled`:`Disabled`);
-    });
-
-    function changePassword() {
-        const oldPassword = document.getElementsByName('oldPassword')[0].value;
-        const newPassword = document.getElementsByName('newPassword')[0].value;
-        const confirmNewPassword = document.getElementsByName('confirmNewPassword')[0].value;
-        
-        $.cjax({
-            type: "POST",
-            url: "/api/auth/changePassword",
-            data: {
-                oldPassword: oldPassword,
-                newPassword: newPassword,
-                confirmPassword: confirmNewPassword,
-            },
-            success: function (data) {
-                if (data.error != undefined){
-                    alert(data.error);
-                }else{
-                    $("#passwordChangeSuccMsg").stop().finish().slideDown("fast").delay(3000).slideUp("fast");
-                    $('[name="oldPassword"]').val('');
-                    $('[name="newPassword"]').val('');
-                    $('[name="confirmNewPassword"]').val('');
-                    //Offer to end this session. No answer keeps the user logged in
-                    confirmBox("Password updated. Log out now?", function(choice){
-                        if (choice === true){
-                            logout();
-                        }
-                    });
-                }
-            },
-            error: function (xhr, status, error) {
-                alert("Error changing password: " + error);
-            },
-        });
+  $.get("/api/info/x", function (data) {
+    function timeConverter(UNIX_timestamp) {
+      var a = new Date(UNIX_timestamp * 1000);
+      var months = [
+        "Jan",
+        "Feb",
+        "Mar",
+        "Apr",
+        "May",
+        "Jun",
+        "Jul",
+        "Aug",
+        "Sep",
+        "Oct",
+        "Nov",
+        "Dec",
+      ];
+      var year = a.getFullYear();
+      var month = months[a.getMonth()];
+      var date = a.getDate();
+      var hour = a.getHours();
+      var min = a.getMinutes();
+      var sec = a.getSeconds();
+      var time =
+        date + " " + month + " " + year + " " + hour + ":" + min + ":" + sec;
+      return time;
     }
 
-    loadLogSettings();
+    function secondsToDhms(seconds) {
+      seconds = Number(seconds);
+      var d = Math.floor(seconds / (3600 * 24));
+      var h = Math.floor((seconds % (3600 * 24)) / 3600);
+      var m = Math.floor((seconds % 3600) / 60);
+      var s = Math.floor(seconds % 60);
 
-    /*
+      var dDisplay = d > 0 ? d + (d == 1 ? " day, " : " days, ") : "";
+      var hDisplay = h > 0 ? h + (h == 1 ? " hour, " : " hours, ") : "";
+      var mDisplay = m > 0 ? m + (m == 1 ? " minute, " : " minutes, ") : "";
+      var sDisplay = s > 0 ? s + (s == 1 ? " second" : " seconds") : "";
+      return dDisplay + hDisplay + mDisplay + sDisplay;
+    }
+
+    console.log(data);
+    $("#zoraxyinfo .uuid").text(data.NodeUUID);
+    $("#zoraxyinfo .development").text(
+      data.Development ? "Development" : "Release",
+    );
+    $("#zoraxyinfo .version").text(data.Version);
+    $(".zrversion").text("v." + data.Version); //index footer
+    $("#zoraxyinfo .boottime").text(
+      timeConverter(data.BootTime) +
+        ` ( ${secondsToDhms(parseInt(Date.now() / 1000) - data.BootTime)} ago)`,
+    );
+    $("#zoraxyinfo .sshlb").html(
+      data.EnableSshLoopback
+        ? `<i class="ui yellow exclamation triangle icon"></i> Enabled`
+        : `Disabled`,
+    );
+  });
+
+  function changePassword() {
+    const oldPassword = document.getElementsByName("oldPassword")[0].value;
+    const newPassword = document.getElementsByName("newPassword")[0].value;
+    const confirmNewPassword =
+      document.getElementsByName("confirmNewPassword")[0].value;
+
+    $.cjax({
+      type: "POST",
+      url: "/api/auth/changePassword",
+      data: {
+        oldPassword: oldPassword,
+        newPassword: newPassword,
+        confirmPassword: confirmNewPassword,
+      },
+      success: function (data) {
+        if (data.error != undefined) {
+          alert(data.error);
+        } else {
+          $("#passwordChangeSuccMsg")
+            .stop()
+            .finish()
+            .slideDown("fast")
+            .delay(3000)
+            .slideUp("fast");
+          $('[name="oldPassword"]').val("");
+          $('[name="newPassword"]').val("");
+          $('[name="confirmNewPassword"]').val("");
+          //Offer to end this session. No answer keeps the user logged in
+          confirmBox("Password updated. Log out now?", function (choice) {
+            if (choice === true) {
+              logout();
+            }
+          });
+        }
+      },
+      error: function (xhr, status, error) {
+        alert("Error changing password: " + error);
+      },
+    });
+  }
+
+  loadLogSettings();
+
+  /*
         Geo-IP Database Update
     */
-    let geodbNextUpdateTime = 0;    //Unix timestamp of the next scheduled update, 0 if not scheduled
-    let geodbCountdownTimer = null; //Interval handler for the countdown ticker
+  let geodbNextUpdateTime = 0; //Unix timestamp of the next scheduled update, 0 if not scheduled
+  let geodbCountdownTimer = null; //Interval handler for the countdown ticker
 
-    //Convert a unix timestamp into a human readable time string
-    function geodbUnixToString(unixTimestamp){
-        if (unixTimestamp == undefined || unixTimestamp <= 0){
-            return "N/A";
-        }
-        return new Date(unixTimestamp * 1000).toLocaleString();
+  //Convert a unix timestamp into a human readable time string
+  function geodbUnixToString(unixTimestamp) {
+    if (unixTimestamp == undefined || unixTimestamp <= 0) {
+      return "N/A";
     }
+    return new Date(unixTimestamp * 1000).toLocaleString();
+  }
 
-    //Format the remaining seconds into "x days x hours x minutes x seconds"
-    function geodbFormatCountdown(remainingSeconds){
-        if (remainingSeconds < 0){
-            remainingSeconds = 0;
-        }
-        let d = Math.floor(remainingSeconds / 86400);
-        let h = Math.floor(remainingSeconds % 86400 / 3600);
-        let m = Math.floor(remainingSeconds % 3600 / 60);
-        let s = Math.floor(remainingSeconds % 60);
-
-        let counterText = "";
-        if (d > 0){ counterText += d + (d == 1 ? " day " : " days "); }
-        if (d > 0 || h > 0){ counterText += h + (h == 1 ? " hour " : " hours "); }
-        if (d > 0 || h > 0 || m > 0){ counterText += m + (m == 1 ? " minute " : " minutes "); }
-        counterText += s + (s == 1 ? " second" : " seconds");
-        return counterText;
+  //Format the remaining seconds into "x days x hours x minutes x seconds"
+  function geodbFormatCountdown(remainingSeconds) {
+    if (remainingSeconds < 0) {
+      remainingSeconds = 0;
     }
+    let d = Math.floor(remainingSeconds / 86400);
+    let h = Math.floor((remainingSeconds % 86400) / 3600);
+    let m = Math.floor((remainingSeconds % 3600) / 60);
+    let s = Math.floor(remainingSeconds % 60);
 
-    function loadGeoDBUpdateStatus(){
-        $.get("/api/geodb/updateStatus", function(data){
-            if (data.error != undefined){
-                showGeoDBMessage(data.error, false);
-                return;
-            }
-
-            $("#geodbSource").html(data.usingExternalDB ?
-                `<i class="green check circle icon"></i> Downloaded database` :
-                `<i class="grey box icon"></i> Bundled database (never updated)`);
-            $("#geodbDate").text(data.usingExternalDB ? geodbUnixToString(data.databaseTime) : "Same as Zoraxy build date");
-            $("#geodbEntries").text(data.ipv4EntryCount.toLocaleString() + " IPv4 / " + data.ipv6EntryCount.toLocaleString() + " IPv6 ranges");
-            $("#geodbLastUpdate").text(geodbUnixToString(data.lastUpdateTime));
-            $("#geodbAutoUpdateEnabled").prop("checked", data.autoUpdateEnabled);
-
-            if (data.lastUpdateError != ""){
-                showGeoDBMessage("Last update failed: " + data.lastUpdateError, false);
-            }
-
-            //Start or stop the countdown depending on the scheduler state
-            geodbNextUpdateTime = data.nextUpdateTime;
-            if (data.autoUpdateEnabled && geodbNextUpdateTime > 0){
-                $("#geodbNextUpdate").show();
-                startGeoDBCountdown();
-            }else{
-                $("#geodbNextUpdate").hide();
-                stopGeoDBCountdown();
-            }
-        }).fail(function(){
-            showGeoDBMessage("Unable to load Geo-IP database status", false);
-        });
+    let counterText = "";
+    if (d > 0) {
+      counterText += d + (d == 1 ? " day " : " days ");
     }
+    if (d > 0 || h > 0) {
+      counterText += h + (h == 1 ? " hour " : " hours ");
+    }
+    if (d > 0 || h > 0 || m > 0) {
+      counterText += m + (m == 1 ? " minute " : " minutes ");
+    }
+    counterText += s + (s == 1 ? " second" : " seconds");
+    return counterText;
+  }
 
-    function startGeoDBCountdown(){
+  function loadGeoDBUpdateStatus() {
+    $.get("/api/geodb/updateStatus", function (data) {
+      if (data.error != undefined) {
+        showGeoDBMessage(data.error, false);
+        return;
+      }
+
+      $("#geodbSource").html(
+        data.usingExternalDB
+          ? `<i class="green check circle icon"></i> Downloaded database`
+          : `<i class="grey box icon"></i> Bundled database (never updated)`,
+      );
+      $("#geodbDate").text(
+        data.usingExternalDB
+          ? geodbUnixToString(data.databaseTime)
+          : "Same as Zoraxy build date",
+      );
+      $("#geodbEntries").text(
+        data.ipv4EntryCount.toLocaleString() +
+          " IPv4 / " +
+          data.ipv6EntryCount.toLocaleString() +
+          " IPv6 ranges",
+      );
+      $("#geodbLastUpdate").text(geodbUnixToString(data.lastUpdateTime));
+      $("#geodbAutoUpdateEnabled").prop("checked", data.autoUpdateEnabled);
+
+      if (data.lastUpdateError != "") {
+        showGeoDBMessage("Last update failed: " + data.lastUpdateError, false);
+      }
+
+      //Start or stop the countdown depending on the scheduler state
+      geodbNextUpdateTime = data.nextUpdateTime;
+      if (data.autoUpdateEnabled && geodbNextUpdateTime > 0) {
+        $("#geodbNextUpdate").show();
+        startGeoDBCountdown();
+      } else {
+        $("#geodbNextUpdate").hide();
         stopGeoDBCountdown();
-        renderGeoDBCountdown();
-        geodbCountdownTimer = setInterval(renderGeoDBCountdown, 1000);
-    }
-
-    function stopGeoDBCountdown(){
-        if (geodbCountdownTimer != null){
-            clearInterval(geodbCountdownTimer);
-            geodbCountdownTimer = null;
-        }
-    }
-
-    function renderGeoDBCountdown(){
-        if (geodbNextUpdateTime <= 0){
-            return;
-        }
-
-        let currentTime = Math.floor(Date.now() / 1000);
-        let remainingSeconds = geodbNextUpdateTime - currentTime;
-        if (remainingSeconds <= 0){
-            //Timer is up. Poll the backend until the next update is scheduled
-            $("#geodbCountdown").text("any moment now");
-            if (currentTime % 10 == 0){
-                loadGeoDBUpdateStatus();
-            }
-            return;
-        }
-
-        $("#geodbCountdown").text(geodbFormatCountdown(remainingSeconds));
-    }
-
-    function updateGeoDBNow(){
-        let updateBtn = $("#geodbUpdateNowBtn");
-        let originalBtnText = updateBtn.html();
-        updateBtn.html('<i class="spinner loading icon"></i> Updating...').addClass("loading disabled");
-
-        $.cjax({
-            type: "POST",
-            url: "/api/geodb/updateNow",
-            success: function(data){
-                if (data.error != undefined){
-                    showGeoDBMessage("Update failed: " + data.error, false);
-                }else{
-                    showGeoDBMessage("Geo-IP database updated and reloaded", true);
-                }
-                loadGeoDBUpdateStatus();
-            },
-            error: function(xhr, status, error){
-                showGeoDBMessage("Update failed: " + error, false);
-            },
-            complete: function(){
-                updateBtn.html(originalBtnText).removeClass("loading disabled");
-            }
-        });
-    }
-
-    function setGeoDBAutoUpdate(enabled){
-        $.cjax({
-            type: "POST",
-            url: "/api/geodb/autoUpdate",
-            data: {enable: enabled},
-            success: function(data){
-                if (data.error != undefined){
-                    showGeoDBMessage(data.error, false);
-                    //Revert the toggle to the actual state
-                }else{
-                    showGeoDBMessage(enabled ? "Scheduled update enabled" : "Scheduled update disabled", true);
-                }
-                loadGeoDBUpdateStatus();
-            },
-            error: function(xhr, status, error){
-                showGeoDBMessage("Unable to update setting: " + error, false);
-                loadGeoDBUpdateStatus();
-            }
-        });
-    }
-
-    function showGeoDBMessage(message, isSuccess){
-        $("#geodbUpdateMsg").removeClass("green red")
-            .addClass(isSuccess ? "green" : "red")
-            .html(`<i class="${isSuccess ? "check circle" : "exclamation triangle"} icon"></i> ` + $("<span>").text(message).html())
-            .stop().finish().slideDown("fast").delay(isSuccess ? 3000 : 8000).slideUp("fast");
-    }
-
-    //Bind the change event on the input element instead of using the checkbox
-    //module onChange, as the checkbox modules are re-initialized further below
-    $("#geodbAutoUpdateEnabled").on("change", function(){
-        setGeoDBAutoUpdate($(this).is(":checked"));
+      }
+    }).fail(function () {
+      showGeoDBMessage("Unable to load Geo-IP database status", false);
     });
+  }
 
-    loadGeoDBUpdateStatus();
+  function startGeoDBCountdown() {
+    stopGeoDBCountdown();
+    renderGeoDBCountdown();
+    geodbCountdownTimer = setInterval(renderGeoDBCountdown, 1000);
+  }
 
-    /*
+  function stopGeoDBCountdown() {
+    if (geodbCountdownTimer != null) {
+      clearInterval(geodbCountdownTimer);
+      geodbCountdownTimer = null;
+    }
+  }
+
+  function renderGeoDBCountdown() {
+    if (geodbNextUpdateTime <= 0) {
+      return;
+    }
+
+    let currentTime = Math.floor(Date.now() / 1000);
+    let remainingSeconds = geodbNextUpdateTime - currentTime;
+    if (remainingSeconds <= 0) {
+      //Timer is up. Poll the backend until the next update is scheduled
+      $("#geodbCountdown").text("any moment now");
+      if (currentTime % 10 == 0) {
+        loadGeoDBUpdateStatus();
+      }
+      return;
+    }
+
+    $("#geodbCountdown").text(geodbFormatCountdown(remainingSeconds));
+  }
+
+  function updateGeoDBNow() {
+    let updateBtn = $("#geodbUpdateNowBtn");
+    let originalBtnText = updateBtn.html();
+    updateBtn
+      .html('<i class="spinner loading icon"></i> Updating...')
+      .addClass("loading disabled");
+
+    $.cjax({
+      type: "POST",
+      url: "/api/geodb/updateNow",
+      success: function (data) {
+        if (data.error != undefined) {
+          showGeoDBMessage("Update failed: " + data.error, false);
+        } else {
+          showGeoDBMessage("Geo-IP database updated and reloaded", true);
+        }
+        loadGeoDBUpdateStatus();
+      },
+      error: function (xhr, status, error) {
+        showGeoDBMessage("Update failed: " + error, false);
+      },
+      complete: function () {
+        updateBtn.html(originalBtnText).removeClass("loading disabled");
+      },
+    });
+  }
+
+  function setGeoDBAutoUpdate(enabled) {
+    $.cjax({
+      type: "POST",
+      url: "/api/geodb/autoUpdate",
+      data: { enable: enabled },
+      success: function (data) {
+        if (data.error != undefined) {
+          showGeoDBMessage(data.error, false);
+          //Revert the toggle to the actual state
+        } else {
+          showGeoDBMessage(
+            enabled ? "Scheduled update enabled" : "Scheduled update disabled",
+            true,
+          );
+        }
+        loadGeoDBUpdateStatus();
+      },
+      error: function (xhr, status, error) {
+        showGeoDBMessage("Unable to update setting: " + error, false);
+        loadGeoDBUpdateStatus();
+      },
+    });
+  }
+
+  function showGeoDBMessage(message, isSuccess) {
+    $("#geodbUpdateMsg")
+      .removeClass("green red")
+      .addClass(isSuccess ? "green" : "red")
+      .html(
+        `<i class="${isSuccess ? "check circle" : "exclamation triangle"} icon"></i> ` +
+          $("<span>").text(message).html(),
+      )
+      .stop()
+      .finish()
+      .slideDown("fast")
+      .delay(isSuccess ? 3000 : 8000)
+      .slideUp("fast");
+  }
+
+  //Bind the change event on the input element instead of using the checkbox
+  //module onChange, as the checkbox modules are re-initialized further below
+  $("#geodbAutoUpdateEnabled").on("change", function () {
+    setGeoDBAutoUpdate($(this).is(":checked"));
+  });
+
+  loadGeoDBUpdateStatus();
+
+  /*
         Geo-IP Lookup & Access Rule Check
     */
-    function lookupGeoIp() {
-        const ip = document.getElementById('geoipInput').value.trim();
-        if (!ip) {
-            document.getElementById('geoipError').textContent = 'Please enter an IP address.';
-            document.getElementById('geoipError').style.display = 'block';
-            document.getElementById('geoipResult').style.display = 'none';
-            return;
-        }
-        document.getElementById('geoipError').style.display = 'none';
-        document.getElementById('geoipResult').style.display = 'none';
+  function lookupGeoIp() {
+    const ip = document.getElementById("geoipInput").value.trim();
+    if (!ip) {
+      document.getElementById("geoipError").textContent =
+        "Please enter an IP address.";
+      document.getElementById("geoipError").style.display = "block";
+      document.getElementById("geoipResult").style.display = "none";
+      return;
+    }
+    document.getElementById("geoipError").style.display = "none";
+    document.getElementById("geoipResult").style.display = "none";
 
-        $.get('/api/info/ipcheck', { ip: ip }, function(data) {
-            if (data.error) {
-                document.getElementById('geoipError').textContent = data.error;
-                document.getElementById('geoipError').style.display = 'block';
-                return;
-            }
-            const countryCode = data.countryIsoCode || '(unknown)';
-            document.getElementById('geoipCountryCode').textContent = countryCode;
+    $.get("/api/info/ipcheck", { ip: ip }, function (data) {
+      if (data.error) {
+        document.getElementById("geoipError").textContent = data.error;
+        document.getElementById("geoipError").style.display = "block";
+        return;
+      }
+      const countryCode = data.countryIsoCode || "(unknown)";
+      document.getElementById("geoipCountryCode").textContent = countryCode;
 
-            const tbody = document.getElementById('geoipRuleTableBody');
-            tbody.innerHTML = '';
-            (data.rules || []).forEach(function(rule) {
-                const icon = rule.allowed
-                    ? '<i class="green check circle icon"></i> Allow'
-                    : '<i class="red times circle icon"></i> Deny';
-                tbody.innerHTML += `<tr>
+      const tbody = document.getElementById("geoipRuleTableBody");
+      tbody.innerHTML = "";
+      (data.rules || []).forEach(function (rule) {
+        const icon = rule.allowed
+          ? '<i class="green check circle icon"></i> Allow'
+          : '<i class="red times circle icon"></i> Deny';
+        tbody.innerHTML += `<tr>
                     <td style="font-family: monospace; font-size: 0.85em;">${rule.id}</td>
                     <td>${rule.name}</td>
                     <td>${icon}</td>
                 </tr>`;
-            });
-            if ((data.rules || []).length === 0) {
-                tbody.innerHTML = '<tr><td colspan="3">No access rules configured.</td></tr>';
-            }
-            document.getElementById('geoipResult').style.display = 'block';
-        }).fail(function(xhr) {
-            let msg = 'Lookup failed.';
-            try { msg = JSON.parse(xhr.responseText).error || msg; } catch(e) {}
-            document.getElementById('geoipError').textContent = msg;
-            document.getElementById('geoipError').style.display = 'block';
-        });
-    }
+      });
+      if ((data.rules || []).length === 0) {
+        tbody.innerHTML =
+          '<tr><td colspan="3">No access rules configured.</td></tr>';
+      }
+      document.getElementById("geoipResult").style.display = "block";
+    }).fail(function (xhr) {
+      let msg = "Lookup failed.";
+      try {
+        msg = JSON.parse(xhr.responseText).error || msg;
+      } catch (e) {}
+      document.getElementById("geoipError").textContent = msg;
+      document.getElementById("geoipError").style.display = "block";
+    });
+  }
 
-    // Allow pressing Enter in the IP input to trigger lookup
-    document.getElementById('geoipInput').addEventListener('keydown', function(e) {
-        if (e.key === 'Enter') lookupGeoIp();
+  // Allow pressing Enter in the IP input to trigger lookup
+  document
+    .getElementById("geoipInput")
+    .addEventListener("keydown", function (e) {
+      if (e.key === "Enter") lookupGeoIp();
     });
 
-    /*
+  /*
         IP Address Utilities
     */
-    //events handler
-    function convertToCIDR() {
-      const startIp = document.getElementById('startIpInput').value.trim();
-      const endIp = document.getElementById('endIpInput').value.trim();
-      const cidrOutput = document.getElementById('cidrOutput');
-      const cidr = ipRangeToCIDR(startIp, endIp);
-      const ipRange = cidrToRange(cidr);
-      cidrOutput.innerHTML = `CIDR: ${cidr} <br> (Cover range: ${ipRange[0]} to ${ipRange[1]})`;
+  //events handler
+  function convertToCIDR() {
+    const startIp = document.getElementById("startIpInput").value.trim();
+    const endIp = document.getElementById("endIpInput").value.trim();
+    const cidrOutput = document.getElementById("cidrOutput");
+    const cidr = ipRangeToCIDR(startIp, endIp);
+    const ipRange = cidrToRange(cidr);
+    cidrOutput.innerHTML = `CIDR: ${cidr} <br> (Cover range: ${ipRange[0]} to ${ipRange[1]})`;
+  }
+
+  // CIDR to IP Range Conversion
+  function convertToIPRange() {
+    const cidr = document.getElementById("cidrInput").value.trim();
+    const ipRangeOutput = document.getElementById("ipRangeOutput");
+    const ipRange = cidrToRange(cidr);
+    ipRangeOutput.innerHTML = `Start IP: ${ipRange[0]}<br>End IP: ${ipRange[1]}`;
+  }
+
+  //Ip conversion function
+  function cidrToRange(cidr) {
+    var range = [2];
+    cidr = cidr.split("/");
+    var cidr_1 = parseInt(cidr[1]);
+    range[0] = long2ip(ip2long(cidr[0]) & (-1 << (32 - cidr_1)));
+    start = ip2long(range[0]);
+    range[1] = long2ip(start + Math.pow(2, 32 - cidr_1) - 1);
+    return range;
+  }
+
+  function ipRangeToCIDR(ipStart, ipEnd) {
+    var start = ip2long(ipStart);
+    var end = ip2long(ipEnd);
+    var cidr = 32;
+
+    while (start != end) {
+      start >>= 1;
+      end >>= 1;
+      cidr--;
     }
 
-    // CIDR to IP Range Conversion
-    function convertToIPRange() {
-      const cidr = document.getElementById('cidrInput').value.trim();
-      const ipRangeOutput = document.getElementById('ipRangeOutput');
-      const ipRange = cidrToRange(cidr);
-      ipRangeOutput.innerHTML = `Start IP: ${ipRange[0]}<br>End IP: ${ipRange[1]}`;
+    return ipStart + "/" + cidr;
+  }
+
+  function ip2long(argIP) {
+    //  discuss at: https://locutus.io/php/ip2long/
+    // original by: Waldo Malqui Silva (https://waldo.malqui.info)
+    // improved by: Victor
+    //  revised by: fearphage (https://my.opera.com/fearphage/)
+    //  revised by: Theriault (https://github.com/Theriault)
+    //    estarget: es2015
+    //   example 1: ip2long('192.0.34.166')
+    //   returns 1: 3221234342
+    //   example 2: ip2long('0.0xABCDEF')
+    //   returns 2: 11259375
+    //   example 3: ip2long('255.255.255.256')
+    //   returns 3: false
+    let i = 0;
+    // PHP allows decimal, octal, and hexadecimal IP components.
+    // PHP allows between 1 (e.g. 127) to 4 (e.g 127.0.0.1) components.
+    const pattern = new RegExp(
+      [
+        "^([1-9]\\d*|0[0-7]*|0x[\\da-f]+)",
+        "(?:\\.([1-9]\\d*|0[0-7]*|0x[\\da-f]+))?",
+        "(?:\\.([1-9]\\d*|0[0-7]*|0x[\\da-f]+))?",
+        "(?:\\.([1-9]\\d*|0[0-7]*|0x[\\da-f]+))?$",
+      ].join(""),
+      "i",
+    );
+    argIP = argIP.match(pattern); // Verify argIP format.
+    if (!argIP) {
+      // Invalid format.
+      return false;
     }
-
-    //Ip conversion function
-    function cidrToRange(cidr) {
-        var range = [2];
-        cidr = cidr.split('/');
-        var cidr_1 = parseInt(cidr[1])
-        range[0] = long2ip((ip2long(cidr[0])) & ((-1 << (32 - cidr_1))));
-        start = ip2long(range[0])
-        range[1] = long2ip( start + Math.pow(2, (32 - cidr_1)) - 1);
-        return range;
+    // Reuse argIP variable for component counter.
+    argIP[0] = 0;
+    for (i = 1; i < 5; i += 1) {
+      argIP[0] += !!(argIP[i] || "").length;
+      argIP[i] = parseInt(argIP[i]) || 0;
     }
-
-    function ipRangeToCIDR(ipStart, ipEnd) {
-        var start = ip2long(ipStart);
-        var end = ip2long(ipEnd);
-        var cidr = 32;
-
-        while (start != end) {
-            start >>= 1;
-            end >>= 1;
-            cidr--;
-        }
-
-        return ipStart + '/' + cidr;
+    // Continue to use argIP for overflow values.
+    // PHP does not allow any component to overflow.
+    argIP.push(256, 256, 256, 256);
+    // Recalculate overflow of last component supplied to make up for missing components.
+    argIP[4 + argIP[0]] *= Math.pow(256, 4 - argIP[0]);
+    if (
+      argIP[1] >= argIP[5] ||
+      argIP[2] >= argIP[6] ||
+      argIP[3] >= argIP[7] ||
+      argIP[4] >= argIP[8]
+    ) {
+      return false;
     }
+    return (
+      argIP[1] * (argIP[0] === 1 || 16777216) +
+      argIP[2] * (argIP[0] <= 2 || 65536) +
+      argIP[3] * (argIP[0] <= 3 || 256) +
+      argIP[4] * 1
+    );
+  }
 
-    function ip2long (argIP) {
-        //  discuss at: https://locutus.io/php/ip2long/
-        // original by: Waldo Malqui Silva (https://waldo.malqui.info)
-        // improved by: Victor
-        //  revised by: fearphage (https://my.opera.com/fearphage/)
-        //  revised by: Theriault (https://github.com/Theriault)
-        //    estarget: es2015
-        //   example 1: ip2long('192.0.34.166')
-        //   returns 1: 3221234342
-        //   example 2: ip2long('0.0xABCDEF')
-        //   returns 2: 11259375
-        //   example 3: ip2long('255.255.255.256')
-        //   returns 3: false
-        let i = 0
-        // PHP allows decimal, octal, and hexadecimal IP components.
-        // PHP allows between 1 (e.g. 127) to 4 (e.g 127.0.0.1) components.
-        const pattern = new RegExp([
-            '^([1-9]\\d*|0[0-7]*|0x[\\da-f]+)',
-            '(?:\\.([1-9]\\d*|0[0-7]*|0x[\\da-f]+))?',
-            '(?:\\.([1-9]\\d*|0[0-7]*|0x[\\da-f]+))?',
-            '(?:\\.([1-9]\\d*|0[0-7]*|0x[\\da-f]+))?$'
-        ].join(''), 'i')
-        argIP = argIP.match(pattern) // Verify argIP format.
-        if (!argIP) {
-            // Invalid format.
-            return false
-        }
-        // Reuse argIP variable for component counter.
-        argIP[0] = 0
-        for (i = 1; i < 5; i += 1) {
-            argIP[0] += !!((argIP[i] || '').length)
-            argIP[i] = parseInt(argIP[i]) || 0
-        }
-        // Continue to use argIP for overflow values.
-        // PHP does not allow any component to overflow.
-        argIP.push(256, 256, 256, 256)
-        // Recalculate overflow of last component supplied to make up for missing components.
-        argIP[4 + argIP[0]] *= Math.pow(256, 4 - argIP[0])
-        if (argIP[1] >= argIP[5] ||
-            argIP[2] >= argIP[6] ||
-            argIP[3] >= argIP[7] ||
-            argIP[4] >= argIP[8]) {
-            return false
-        }
-        return argIP[1] * (argIP[0] === 1 || 16777216) +
-            argIP[2] * (argIP[0] <= 2 || 65536) +
-            argIP[3] * (argIP[0] <= 3 || 256) +
-            argIP[4] * 1
+  function long2ip(ip) {
+    //  discuss at: https://locutus.io/php/long2ip/
+    // original by: Waldo Malqui Silva (https://fayr.us/waldo/)
+    //   example 1: long2ip( 3221234342 )
+    //   returns 1: '192.0.34.166'
+    if (!isFinite(ip)) {
+      return false;
     }
+    return [
+      (ip >>> 24) & 0xff,
+      (ip >>> 16) & 0xff,
+      (ip >>> 8) & 0xff,
+      ip & 0xff,
+    ].join(".");
+  }
 
-    function long2ip (ip) {
-        //  discuss at: https://locutus.io/php/long2ip/
-        // original by: Waldo Malqui Silva (https://fayr.us/waldo/)
-        //   example 1: long2ip( 3221234342 )
-        //   returns 1: '192.0.34.166'
-        if (!isFinite(ip)) {
-            return false
-        }
-        return [ip >>> 24 & 0xFF, ip >>> 16 & 0xFF, ip >>> 8 & 0xFF, ip & 0xFF].join('.')
-    }
-
-    /*
+  /*
         Log Settings
     */
-    function loadLogSettings() {
-        $.get("/api/logger/config", function(data) {
-            if (data.error) {
-                console.error("Failed to load log settings:", data.error);
-                return;
-            }
-            $("#logRotationEnabled").prop("checked", data.enabled);
-            $("#logMaxSize").val(data.maxSize);
-            $("#logMaxBackups").val(data.maxBackups || 16);
-            $("#logCompressionEnabled").prop("checked", data.compress);
-            // Re-initialize checkboxes after setting values
-            $('.ui.checkbox').checkbox();
-        }).fail(function(xhr, status, error) {
-            console.error("Failed to load log settings:", error);
-        });
-    }
-
-    function saveLogSettings() {
-        const settings = {
-            enabled: $("#logRotationEnabled").is(":checked"),
-            maxSize: $("#logMaxSize").val().trim(),
-            maxBackups: parseInt($("#logMaxBackups").val()) || 16,
-            compress: $("#logCompressionEnabled").is(":checked")
-        };
-
-        // Validate maxSize format
-        const maxSizeRegex = /^\d+[KMG]?$/i;
-        if (!maxSizeRegex.test(settings.maxSize)) {
-            showLogSettingsError("Max size must be a number optionally followed by K, M, or G (e.g., 200M, 10K, 500)");
-            return;
-        }
-
-        // Basic validation
-        if (settings.maxSize === "") {
-            showLogSettingsError("Max size cannot be empty");
-            return;
-        }
-
-        if (settings.maxBackups < 1) {
-            showLogSettingsError("Max backups must be at least 1");
-            return;
-        }
-
-        $.cjax({
-            type: "POST",
-            url: "/api/logger/config",
-            data: JSON.stringify(settings),
-            success: function(data) {
-                if (data.error) {
-                    showLogSettingsError(data.error);
-                } else {
-                    showLogSettingsSuccess();
-                }
-            },
-            error: function(xhr, status, error) {
-                showLogSettingsError("Failed to save settings: " + error);
-            }
-        });
-    }
-
-    function showLogSettingsSuccess() {
-        $("#logSettingsErrorMsg").hide();
-        $("#logSettingsSuccessMsg").stop().finish().slideDown("fast").delay(3000).slideUp("fast");
-    }
-
-    function showLogSettingsError(message) {
-        $("#logSettingsSuccessMsg").hide();
-        $("#logSettingsErrorText").text(message);
-        $("#logSettingsErrorMsg").stop().finish().slideDown("fast").delay(5000).slideUp("fast");
-    }
-
-    function triggerLogRotation(event) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        // Show loading state on button
-        const rotateBtn = $('#rotateLogBtn');
-        const originalText = rotateBtn.html();
-        rotateBtn.html('<i class="spinner loading icon"></i> Rotating...').addClass('loading disabled');
-
-        $.get("/api/log/rotate/trigger", function(data) {
-            if (data.error) {
-                showLogSettingsError("Failed to rotate log: " + data.error);
-            } else {
-                showLogSettingsSuccess();
-                // Update success message for rotation
-                $("#logSettingsSuccessMsg").html('<i class="archive icon"></i> Log rotation triggered successfully').stop().finish().slideDown("fast").delay(3000).slideUp("fast");
-            }
-        }).fail(function(xhr, status, error) {
-            showLogSettingsError("Failed to rotate log: " + error);
-        }).always(function() {
-            // Restore button state
-            rotateBtn.html(originalText).removeClass('loading disabled');
-        });
-    }
-
-    // Initialize Semantic UI checkboxes
-    $('.ui.checkbox').checkbox();
-
-    // Bind form submission
-    $("#log-settings-form").submit(function(e) {
-        e.preventDefault();
-        saveLogSettings();
+  function loadLogSettings() {
+    $.get("/api/logger/config", function (data) {
+      if (data.error) {
+        console.error("Failed to load log settings:", data.error);
+        return;
+      }
+      $("#logRotationEnabled").prop("checked", data.enabled);
+      $("#logMaxSize").val(data.maxSize);
+      $("#logMaxBackups").val(data.maxBackups || 16);
+      $("#logCompressionEnabled").prop("checked", data.compress);
+      // Re-initialize checkboxes after setting values
+      $(".ui.checkbox").checkbox();
+    }).fail(function (xhr, status, error) {
+      console.error("Failed to load log settings:", error);
     });
+  }
 
-    /*
+  function saveLogSettings() {
+    const settings = {
+      enabled: $("#logRotationEnabled").is(":checked"),
+      maxSize: $("#logMaxSize").val().trim(),
+      maxBackups: parseInt($("#logMaxBackups").val()) || 16,
+      compress: $("#logCompressionEnabled").is(":checked"),
+    };
+
+    // Validate maxSize format
+    const maxSizeRegex = /^\d+[KMG]?$/i;
+    if (!maxSizeRegex.test(settings.maxSize)) {
+      showLogSettingsError(
+        "Max size must be a number optionally followed by K, M, or G (e.g., 200M, 10K, 500)",
+      );
+      return;
+    }
+
+    // Basic validation
+    if (settings.maxSize === "") {
+      showLogSettingsError("Max size cannot be empty");
+      return;
+    }
+
+    if (settings.maxBackups < 1) {
+      showLogSettingsError("Max backups must be at least 1");
+      return;
+    }
+
+    $.cjax({
+      type: "POST",
+      url: "/api/logger/config",
+      data: JSON.stringify(settings),
+      success: function (data) {
+        if (data.error) {
+          showLogSettingsError(data.error);
+        } else {
+          showLogSettingsSuccess();
+        }
+      },
+      error: function (xhr, status, error) {
+        showLogSettingsError("Failed to save settings: " + error);
+      },
+    });
+  }
+
+  function showLogSettingsSuccess() {
+    $("#logSettingsErrorMsg").hide();
+    $("#logSettingsSuccessMsg")
+      .stop()
+      .finish()
+      .slideDown("fast")
+      .delay(3000)
+      .slideUp("fast");
+  }
+
+  function showLogSettingsError(message) {
+    $("#logSettingsSuccessMsg").hide();
+    $("#logSettingsErrorText").text(message);
+    $("#logSettingsErrorMsg")
+      .stop()
+      .finish()
+      .slideDown("fast")
+      .delay(5000)
+      .slideUp("fast");
+  }
+
+  function triggerLogRotation(event) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    // Show loading state on button
+    const rotateBtn = $("#rotateLogBtn");
+    const originalText = rotateBtn.html();
+    rotateBtn
+      .html('<i class="spinner loading icon"></i> Rotating...')
+      .addClass("loading disabled");
+
+    $.get("/api/log/rotate/trigger", function (data) {
+      if (data.error) {
+        showLogSettingsError("Failed to rotate log: " + data.error);
+      } else {
+        showLogSettingsSuccess();
+        // Update success message for rotation
+        $("#logSettingsSuccessMsg")
+          .html(
+            '<i class="archive icon"></i> Log rotation triggered successfully',
+          )
+          .stop()
+          .finish()
+          .slideDown("fast")
+          .delay(3000)
+          .slideUp("fast");
+      }
+    })
+      .fail(function (xhr, status, error) {
+        showLogSettingsError("Failed to rotate log: " + error);
+      })
+      .always(function () {
+        // Restore button state
+        rotateBtn.html(originalText).removeClass("loading disabled");
+      });
+  }
+
+  // Initialize Semantic UI checkboxes
+  $(".ui.checkbox").checkbox();
+
+  // Bind form submission
+  $("#log-settings-form").submit(function (e) {
+    e.preventDefault();
+    saveLogSettings();
+  });
+
+  /*
         Statistics Operations
     */
-    function handleResetAllStats(){
-        if (confirm("Confirm remove ALL statistics from the system? This action is irreversible.")){
-            $.cjax({
-                url: "/api/analytic/resetAll",
-                method: "POST",
-                success: function(data){
-                    if (data.error != undefined){
-                        msgbox(data.error, false, 5000);
-                    }else{
-                        msgbox("All Statistics Cleared");
-                    }
-                }
-            })
-        }
+  function handleResetAllStats() {
+    if (
+      confirm(
+        "Confirm remove ALL statistics from the system? This action is irreversible.",
+      )
+    ) {
+      $.cjax({
+        url: "/api/analytic/resetAll",
+        method: "POST",
+        success: function (data) {
+          if (data.error != undefined) {
+            msgbox(data.error, false, 5000);
+          } else {
+            msgbox("All Statistics Cleared");
+          }
+        },
+      });
     }
+  }
 
-    /*
+  /*
         Financial Supporters
     */
-    function loadSupporters() {
-        $.get("/script/supporters.txt", function(raw) {
-            var names = [];
-            raw.split("\n").forEach(function(line) {
-                var trimmed = line.trim();
-                if (trimmed && trimmed[0] !== '#') {
-                    names.push(trimmed);
-                }
-            });
+  function loadSupporters() {
+    $.get("/script/supporters.txt", function (raw) {
+      var names = [];
+      raw.split("\n").forEach(function (line) {
+        var trimmed = line.trim();
+        if (trimmed && trimmed[0] !== "#") {
+          names.push(trimmed);
+        }
+      });
 
-            var container = $("#supportersList");
-            container.empty();
+      var container = $("#supportersList");
+      container.empty();
 
-            if (names.length === 0) {
-                container.html('<p style="color: grey;">No supporters listed yet.</p>');
-                return;
-            }
+      if (names.length === 0) {
+        container.html('<p style="color: grey;">No supporters listed yet.</p>');
+        return;
+      }
 
-            var html = '<div style="display: flex; flex-wrap: wrap; gap: 0.6em; padding: 0.5em 0;">';
-            names.forEach(function(name) {
-                html += '<div class="ui black label" style="font-size: 1em; padding: 0.6em 1em;">'
-                    + '<i class="heart red icon" style="color: #db2828 !important; background-color: transparent !important;"></i>'
-                    + $('<span>').text(name).html()
-                    + '</div>';
-            });
-            html += '</div>';
-            html += '<p style="margin-top: 1.2em; color: grey; font-size: 0.9em;">'
-                + names.length + ' generous supporter' + (names.length !== 1 ? 's' : '') + ' and counting &mdash; thank you!'
-                + '</p>';
-            container.html(html);
-        }).fail(function() {
-            $("#supportersList").html('<p style="color: grey;">Unable to load supporters list.</p>');
-        });
-    }
+      var html =
+        '<div style="display: flex; flex-wrap: wrap; gap: 0.6em; padding: 0.5em 0;">';
+      names.forEach(function (name) {
+        html +=
+          '<div class="ui black label" style="font-size: 1em; padding: 0.6em 1em;">' +
+          '<i class="heart red icon" style="color: #db2828 !important; background-color: transparent !important;"></i>' +
+          $("<span>").text(name).html() +
+          "</div>";
+      });
+      html += "</div>";
+      html +=
+        '<p style="margin-top: 1.2em; color: grey; font-size: 0.9em;">' +
+        names.length +
+        " generous supporter" +
+        (names.length !== 1 ? "s" : "") +
+        " and counting &mdash; thank you!" +
+        "</p>";
+      container.html(html);
+    }).fail(function () {
+      $("#supportersList").html(
+        '<p style="color: grey;">Unable to load supporters list.</p>',
+      );
+    });
+  }
 
-    loadSupporters();
+  loadSupporters();
+</script>
