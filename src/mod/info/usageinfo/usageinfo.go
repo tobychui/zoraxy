@@ -123,6 +123,7 @@ func GetCPUUsage() float64 {
 
 	} else {
 		// CPU Usage Not supported on this platform
+		return usage
 	}
 
 	return usage
@@ -185,6 +186,9 @@ func GetNumericRAMUsage() (int64, int64) {
 		freeMemStr := string(freeMemByteArr)
 		freeMemStr = strings.ReplaceAll(freeMemStr, "\n", "")
 		freeMemSize, err := strconv.ParseFloat(strings.ReplaceAll(string(freeMemStr), "M", ""), 64)
+		if err != nil {
+			return usedRam, totalRam
+		}
 
 		// Get phy memory size
 		cmd = shellexec.Command(query_phymem_command)
@@ -198,6 +202,9 @@ func GetNumericRAMUsage() (int64, int64) {
 
 		// phyMemSize in MB
 		phyMemSizeFloat, err := strconv.ParseFloat(phyMemStr, 64)
+		if err != nil {
+			return usedRam, totalRam
+		}
 		phyMemSizeFloat = math.Floor(phyMemSizeFloat)
 		total := phyMemSizeFloat
 
@@ -299,6 +306,9 @@ func GetRAMUsage() (string, string, float64) {
 		freeMemStr := string(freeMemByteArr)
 		freeMemStr = strings.ReplaceAll(freeMemStr, "\n", "")
 		freeMemSize, err := strconv.ParseFloat(strings.ReplaceAll(string(freeMemStr), "M", ""), 64)
+		if err != nil {
+			return usedRam, totalRam, usedPercentage
+		}
 		// Get phy memory size
 		cmd = shellexec.Command(query_phymem_command)
 		phyMemByteArr, err := cmd.CombinedOutput()
@@ -311,6 +321,9 @@ func GetRAMUsage() (string, string, float64) {
 
 		// phyMemSize in MB
 		phyMemSizeFloat, err := strconv.ParseFloat(phyMemStr, 64)
+		if err != nil {
+			return usedRam, totalRam, usedPercentage
+		}
 		phyMemSizeFloat = phyMemSizeFloat / 1048576
 		phyMemSizeFloat = math.Floor(phyMemSizeFloat)
 		totalRam = strconv.FormatFloat(phyMemSizeFloat, 'f', -1, 64) + "MB"

@@ -86,7 +86,8 @@ func (l *Logger) ArchiveLog(filename string) error {
 			return err
 		}
 		os.Remove(archivedPath)
-		archivedPath += ".gz"
+		// Uncomment if a later step needs the compressed file path:
+		// archivedPath += ".gz"
 	}
 
 	if err := l.cleanupOldBackups(backupDir, filename); err != nil {
@@ -153,7 +154,8 @@ func (l *Logger) RotateLog() error {
 		}
 		// Remove the uncompressed rotated file after compression
 		os.Remove(rotatedPath)
-		rotatedPath += ".gz"
+		// Uncomment if a later step needs the compressed file path:
+		// rotatedPath += ".gz"
 	}
 
 	if err := l.cleanupOldBackups(backupDir, l.CurrentLogFile); err != nil {

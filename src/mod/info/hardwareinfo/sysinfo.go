@@ -82,8 +82,9 @@ func GetCPUInfo(w http.ResponseWriter, r *http.Request) {
 		intelSpeed, err := cmd.CombinedOutput()
 		if err != nil {
 			speed = []byte("??? ")
+		} else {
+			speed = intelSpeed
 		}
-		speed = intelSpeed
 	}
 
 	cmdin = `cat /proc/cpuinfo | grep -m1 "Hardware"`

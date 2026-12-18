@@ -203,7 +203,7 @@ func (t *RuleTable) ToggleEnableRedirectRule(redirectURL string, enabled bool) e
 func (t *RuleTable) MatchRedirectRule(requestedURL string) *RedirectRule {
 	// Iterate through all the keys in the rules map
 	var targetRedirectionRule *RedirectRule = nil
-	var maxMatch int = 0
+	maxMatch := 0
 	t.rules.Range(func(key interface{}, value interface{}) bool {
 		rule := value.(*RedirectRule)
 		keyStr := key.(string)
