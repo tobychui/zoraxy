@@ -6,9 +6,9 @@ package sshprox
 import "embed"
 
 /*
-	Bianry embedding for ARM64 builds
+Bianry embedding for ARM64 builds
 
-	Make sure when compile, gotty binary exists in static.gotty
+Make sure when compile, gotty binary exists in static.gotty
 */
 var (
 	//go:embed gotty/gotty_linux_arm64

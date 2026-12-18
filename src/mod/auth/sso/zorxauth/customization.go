@@ -588,4 +588,3 @@ func (ar *AuthRouter) HandleCustomizationReset(w http.ResponseWriter, r *http.Re
 
 	utils.SendOK(w)
 }
-

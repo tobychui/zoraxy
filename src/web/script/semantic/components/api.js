@@ -8,192 +8,158 @@
  *
  */
 
-;(function ($, window, document, undefined) {
+(function ($, window, document, undefined) {
+  "use strict";
 
-'use strict';
+  var window =
+    typeof window != "undefined" && window.Math == Math
+      ? window
+      : typeof self != "undefined" && self.Math == Math
+        ? self
+        : Function("return this")();
 
-var
-  window = (typeof window != 'undefined' && window.Math == Math)
-    ? window
-    : (typeof self != 'undefined' && self.Math == Math)
-      ? self
-      : Function('return this')()
-;
+  $.api = $.fn.api = function (parameters) {
+    var // use window context if none specified
+      $allModules = $.isFunction(this) ? $(window) : $(this),
+      moduleSelector = $allModules.selector || "",
+      time = new Date().getTime(),
+      performance = [],
+      query = arguments[0],
+      methodInvoked = typeof query == "string",
+      queryArguments = [].slice.call(arguments, 1),
+      returnedValue;
 
-$.api = $.fn.api = function(parameters) {
-
-  var
-    // use window context if none specified
-    $allModules     = $.isFunction(this)
-        ? $(window)
-        : $(this),
-    moduleSelector = $allModules.selector || '',
-    time           = new Date().getTime(),
-    performance    = [],
-
-    query          = arguments[0],
-    methodInvoked  = (typeof query == 'string'),
-    queryArguments = [].slice.call(arguments, 1),
-
-    returnedValue
-  ;
-
-  $allModules
-    .each(function() {
-      var
-        settings          = ( $.isPlainObject(parameters) )
+    $allModules.each(function () {
+      var settings = $.isPlainObject(parameters)
           ? $.extend(true, {}, $.fn.api.settings, parameters)
           : $.extend({}, $.fn.api.settings),
-
         // internal aliases
-        namespace       = settings.namespace,
-        metadata        = settings.metadata,
-        selector        = settings.selector,
-        error           = settings.error,
-        className       = settings.className,
-
+        namespace = settings.namespace,
+        metadata = settings.metadata,
+        selector = settings.selector,
+        error = settings.error,
+        className = settings.className,
         // define namespaces for modules
-        eventNamespace  = '.' + namespace,
-        moduleNamespace = 'module-' + namespace,
-
+        eventNamespace = "." + namespace,
+        moduleNamespace = "module-" + namespace,
         // element that creates request
-        $module         = $(this),
-        $form           = $module.closest(selector.form),
-
+        $module = $(this),
+        $form = $module.closest(selector.form),
         // context used for state
-        $context        = (settings.stateContext)
-          ? $(settings.stateContext)
-          : $module,
-
+        $context = settings.stateContext ? $(settings.stateContext) : $module,
         // request details
         ajaxSettings,
         requestSettings,
         url,
         data,
         requestStartTime,
-
         // standard module
-        element         = this,
-        context         = $context[0],
-        instance        = $module.data(moduleNamespace),
-        module
-      ;
+        element = this,
+        context = $context[0],
+        instance = $module.data(moduleNamespace),
+        module;
 
       module = {
-
-        initialize: function() {
-          if(!methodInvoked) {
+        initialize: function () {
+          if (!methodInvoked) {
             module.bind.events();
           }
           module.instantiate();
         },
 
-        instantiate: function() {
-          module.verbose('Storing instance of module', module);
+        instantiate: function () {
+          module.verbose("Storing instance of module", module);
           instance = module;
-          $module
-            .data(moduleNamespace, instance)
-          ;
+          $module.data(moduleNamespace, instance);
         },
 
-        destroy: function() {
-          module.verbose('Destroying previous module for', element);
-          $module
-            .removeData(moduleNamespace)
-            .off(eventNamespace)
-          ;
+        destroy: function () {
+          module.verbose("Destroying previous module for", element);
+          $module.removeData(moduleNamespace).off(eventNamespace);
         },
 
         bind: {
-          events: function() {
-            var
-              triggerEvent = module.get.event()
-            ;
-            if( triggerEvent ) {
-              module.verbose('Attaching API events to element', triggerEvent);
-              $module
-                .on(triggerEvent + eventNamespace, module.event.trigger)
-              ;
-            }
-            else if(settings.on == 'now') {
-              module.debug('Querying API endpoint immediately');
+          events: function () {
+            var triggerEvent = module.get.event();
+            if (triggerEvent) {
+              module.verbose("Attaching API events to element", triggerEvent);
+              $module.on(triggerEvent + eventNamespace, module.event.trigger);
+            } else if (settings.on == "now") {
+              module.debug("Querying API endpoint immediately");
               module.query();
             }
-          }
+          },
         },
 
         decode: {
-          json: function(response) {
-            if(response !== undefined && typeof response == 'string') {
+          json: function (response) {
+            if (response !== undefined && typeof response == "string") {
               try {
-               response = JSON.parse(response);
-              }
-              catch(e) {
+                response = JSON.parse(response);
+              } catch (e) {
                 // isnt json string
               }
             }
             return response;
-          }
+          },
         },
 
         read: {
-          cachedResponse: function(url) {
-            var
-              response
-            ;
-            if(window.Storage === undefined) {
+          cachedResponse: function (url) {
+            var response;
+            if (window.Storage === undefined) {
               module.error(error.noStorage);
               return;
             }
             response = sessionStorage.getItem(url);
-            module.debug('Using cached response', url, response);
+            module.debug("Using cached response", url, response);
             response = module.decode.json(response);
             return response;
-          }
+          },
         },
         write: {
-          cachedResponse: function(url, response) {
-            if(response && response === '') {
-              module.debug('Response empty, not caching', response);
+          cachedResponse: function (url, response) {
+            if (response && response === "") {
+              module.debug("Response empty, not caching", response);
               return;
             }
-            if(window.Storage === undefined) {
+            if (window.Storage === undefined) {
               module.error(error.noStorage);
               return;
             }
-            if( $.isPlainObject(response) ) {
+            if ($.isPlainObject(response)) {
               response = JSON.stringify(response);
             }
             sessionStorage.setItem(url, response);
-            module.verbose('Storing cached response for url', url, response);
-          }
+            module.verbose("Storing cached response for url", url, response);
+          },
         },
 
-        query: function() {
-
-          if(module.is.disabled()) {
-            module.debug('Element is disabled API request aborted');
+        query: function () {
+          if (module.is.disabled()) {
+            module.debug("Element is disabled API request aborted");
             return;
           }
 
-          if(module.is.loading()) {
-            if(settings.interruptRequests) {
-              module.debug('Interrupting previous request');
+          if (module.is.loading()) {
+            if (settings.interruptRequests) {
+              module.debug("Interrupting previous request");
               module.abort();
-            }
-            else {
-              module.debug('Cancelling request, previous request is still pending');
+            } else {
+              module.debug(
+                "Cancelling request, previous request is still pending",
+              );
               return;
             }
           }
 
           // pass element metadata to url (value, text)
-          if(settings.defaultData) {
+          if (settings.defaultData) {
             $.extend(true, settings.urlData, module.get.defaultData());
           }
 
           // Add form content
-          if(settings.serializeForm) {
+          if (settings.serializeForm) {
             settings.data = module.add.formData(settings.data);
           }
 
@@ -201,27 +167,26 @@ $.api = $.fn.api = function(parameters) {
           requestSettings = module.get.settings();
 
           // check if before send cancelled request
-          if(requestSettings === false) {
+          if (requestSettings === false) {
             module.cancelled = true;
             module.error(error.beforeSend);
             return;
-          }
-          else {
+          } else {
             module.cancelled = false;
           }
 
           // get url
           url = module.get.templatedURL();
 
-          if(!url && !module.is.mocked()) {
+          if (!url && !module.is.mocked()) {
             module.error(error.missingURL);
             return;
           }
 
           // replace variables
-          url = module.add.urlData( url );
+          url = module.add.urlData(url);
           // missing url parameters
-          if( !url && !module.is.mocked()) {
+          if (!url && !module.is.mocked()) {
             return;
           }
 
@@ -229,190 +194,214 @@ $.api = $.fn.api = function(parameters) {
 
           // look for jQuery ajax parameters in settings
           ajaxSettings = $.extend(true, {}, settings, {
-            type       : settings.method || settings.type,
-            data       : data,
-            url        : settings.base + url,
-            beforeSend : settings.beforeXHR,
-            success    : function() {},
-            failure    : function() {},
-            complete   : function() {}
+            type: settings.method || settings.type,
+            data: data,
+            url: settings.base + url,
+            beforeSend: settings.beforeXHR,
+            success: function () {},
+            failure: function () {},
+            complete: function () {},
           });
 
-          module.debug('Querying URL', ajaxSettings.url);
-          module.verbose('Using AJAX settings', ajaxSettings);
-          if(settings.cache === 'local' && module.read.cachedResponse(url)) {
-            module.debug('Response returned from local cache');
+          module.debug("Querying URL", ajaxSettings.url);
+          module.verbose("Using AJAX settings", ajaxSettings);
+          if (settings.cache === "local" && module.read.cachedResponse(url)) {
+            module.debug("Response returned from local cache");
             module.request = module.create.request();
-            module.request.resolveWith(context, [ module.read.cachedResponse(url) ]);
+            module.request.resolveWith(context, [
+              module.read.cachedResponse(url),
+            ]);
             return;
           }
 
-          if( !settings.throttle ) {
-            module.debug('Sending request', data, ajaxSettings.method);
+          if (!settings.throttle) {
+            module.debug("Sending request", data, ajaxSettings.method);
             module.send.request();
-          }
-          else {
-            if(!settings.throttleFirstRequest && !module.timer) {
-              module.debug('Sending request', data, ajaxSettings.method);
+          } else {
+            if (!settings.throttleFirstRequest && !module.timer) {
+              module.debug("Sending request", data, ajaxSettings.method);
               module.send.request();
-              module.timer = setTimeout(function(){}, settings.throttle);
-            }
-            else {
-              module.debug('Throttling request', settings.throttle);
+              module.timer = setTimeout(function () {}, settings.throttle);
+            } else {
+              module.debug("Throttling request", settings.throttle);
               clearTimeout(module.timer);
-              module.timer = setTimeout(function() {
-                if(module.timer) {
+              module.timer = setTimeout(function () {
+                if (module.timer) {
                   delete module.timer;
                 }
-                module.debug('Sending throttled request', data, ajaxSettings.method);
+                module.debug(
+                  "Sending throttled request",
+                  data,
+                  ajaxSettings.method,
+                );
                 module.send.request();
               }, settings.throttle);
             }
           }
-
         },
 
         should: {
-          removeError: function() {
-            return ( settings.hideError === true || (settings.hideError === 'auto' && !module.is.form()) );
-          }
+          removeError: function () {
+            return (
+              settings.hideError === true ||
+              (settings.hideError === "auto" && !module.is.form())
+            );
+          },
         },
 
         is: {
-          disabled: function() {
-            return ($module.filter(selector.disabled).length > 0);
+          disabled: function () {
+            return $module.filter(selector.disabled).length > 0;
           },
-          expectingJSON: function() {
-            return settings.dataType === 'json' || settings.dataType === 'jsonp';
+          expectingJSON: function () {
+            return (
+              settings.dataType === "json" || settings.dataType === "jsonp"
+            );
           },
-          form: function() {
-            return $module.is('form') || $context.is('form');
+          form: function () {
+            return $module.is("form") || $context.is("form");
           },
-          mocked: function() {
-            return (settings.mockResponse || settings.mockResponseAsync || settings.response || settings.responseAsync);
+          mocked: function () {
+            return (
+              settings.mockResponse ||
+              settings.mockResponseAsync ||
+              settings.response ||
+              settings.responseAsync
+            );
           },
-          input: function() {
-            return $module.is('input');
+          input: function () {
+            return $module.is("input");
           },
-          loading: function() {
-            return (module.request)
-              ? (module.request.state() == 'pending')
-              : false
-            ;
+          loading: function () {
+            return module.request ? module.request.state() == "pending" : false;
           },
-          abortedRequest: function(xhr) {
-            if(xhr && xhr.readyState !== undefined && xhr.readyState === 0) {
-              module.verbose('XHR request determined to be aborted');
+          abortedRequest: function (xhr) {
+            if (xhr && xhr.readyState !== undefined && xhr.readyState === 0) {
+              module.verbose("XHR request determined to be aborted");
               return true;
-            }
-            else {
-              module.verbose('XHR request was not aborted');
+            } else {
+              module.verbose("XHR request was not aborted");
               return false;
             }
           },
-          validResponse: function(response) {
-            if( (!module.is.expectingJSON()) || !$.isFunction(settings.successTest) ) {
-              module.verbose('Response is not JSON, skipping validation', settings.successTest, response);
+          validResponse: function (response) {
+            if (
+              !module.is.expectingJSON() ||
+              !$.isFunction(settings.successTest)
+            ) {
+              module.verbose(
+                "Response is not JSON, skipping validation",
+                settings.successTest,
+                response,
+              );
               return true;
             }
-            module.debug('Checking JSON returned success', settings.successTest, response);
-            if( settings.successTest(response) ) {
-              module.debug('Response passed success test', response);
+            module.debug(
+              "Checking JSON returned success",
+              settings.successTest,
+              response,
+            );
+            if (settings.successTest(response)) {
+              module.debug("Response passed success test", response);
               return true;
-            }
-            else {
-              module.debug('Response failed success test', response);
+            } else {
+              module.debug("Response failed success test", response);
               return false;
             }
-          }
+          },
         },
 
         was: {
-          cancelled: function() {
-            return (module.cancelled || false);
+          cancelled: function () {
+            return module.cancelled || false;
           },
-          succesful: function() {
-            return (module.request && module.request.state() == 'resolved');
+          succesful: function () {
+            return module.request && module.request.state() == "resolved";
           },
-          failure: function() {
-            return (module.request && module.request.state() == 'rejected');
+          failure: function () {
+            return module.request && module.request.state() == "rejected";
           },
-          complete: function() {
-            return (module.request && (module.request.state() == 'resolved' || module.request.state() == 'rejected') );
-          }
+          complete: function () {
+            return (
+              module.request &&
+              (module.request.state() == "resolved" ||
+                module.request.state() == "rejected")
+            );
+          },
         },
 
         add: {
-          urlData: function(url, urlData) {
-            var
-              requiredVariables,
-              optionalVariables
-            ;
-            if(url) {
+          urlData: function (url, urlData) {
+            var requiredVariables, optionalVariables;
+            if (url) {
               requiredVariables = url.match(settings.regExp.required);
               optionalVariables = url.match(settings.regExp.optional);
-              urlData           = urlData || settings.urlData;
-              if(requiredVariables) {
-                module.debug('Looking for required URL variables', requiredVariables);
-                $.each(requiredVariables, function(index, templatedString) {
-                  var
-                    // allow legacy {$var} style
-                    variable = (templatedString.indexOf('$') !== -1)
-                      ? templatedString.substr(2, templatedString.length - 3)
-                      : templatedString.substr(1, templatedString.length - 2),
-                    value   = ($.isPlainObject(urlData) && urlData[variable] !== undefined)
-                      ? urlData[variable]
-                      : ($module.data(variable) !== undefined)
-                        ? $module.data(variable)
-                        : ($context.data(variable) !== undefined)
-                          ? $context.data(variable)
-                          : urlData[variable]
-                  ;
+              urlData = urlData || settings.urlData;
+              if (requiredVariables) {
+                module.debug(
+                  "Looking for required URL variables",
+                  requiredVariables,
+                );
+                $.each(requiredVariables, function (index, templatedString) {
+                  var // allow legacy {$var} style
+                    variable =
+                      templatedString.indexOf("$") !== -1
+                        ? templatedString.substr(2, templatedString.length - 3)
+                        : templatedString.substr(1, templatedString.length - 2),
+                    value =
+                      $.isPlainObject(urlData) &&
+                      urlData[variable] !== undefined
+                        ? urlData[variable]
+                        : $module.data(variable) !== undefined
+                          ? $module.data(variable)
+                          : $context.data(variable) !== undefined
+                            ? $context.data(variable)
+                            : urlData[variable];
                   // remove value
-                  if(value === undefined) {
+                  if (value === undefined) {
                     module.error(error.requiredParameter, variable, url);
                     url = false;
                     return false;
-                  }
-                  else {
-                    module.verbose('Found required variable', variable, value);
-                    value = (settings.encodeParameters)
+                  } else {
+                    module.verbose("Found required variable", variable, value);
+                    value = settings.encodeParameters
                       ? module.get.urlEncodedValue(value)
-                      : value
-                    ;
+                      : value;
                     url = url.replace(templatedString, value);
                   }
                 });
               }
-              if(optionalVariables) {
-                module.debug('Looking for optional URL variables', requiredVariables);
-                $.each(optionalVariables, function(index, templatedString) {
-                  var
-                    // allow legacy {/$var} style
-                    variable = (templatedString.indexOf('$') !== -1)
-                      ? templatedString.substr(3, templatedString.length - 4)
-                      : templatedString.substr(2, templatedString.length - 3),
-                    value   = ($.isPlainObject(urlData) && urlData[variable] !== undefined)
-                      ? urlData[variable]
-                      : ($module.data(variable) !== undefined)
-                        ? $module.data(variable)
-                        : ($context.data(variable) !== undefined)
-                          ? $context.data(variable)
-                          : urlData[variable]
-                  ;
+              if (optionalVariables) {
+                module.debug(
+                  "Looking for optional URL variables",
+                  requiredVariables,
+                );
+                $.each(optionalVariables, function (index, templatedString) {
+                  var // allow legacy {/$var} style
+                    variable =
+                      templatedString.indexOf("$") !== -1
+                        ? templatedString.substr(3, templatedString.length - 4)
+                        : templatedString.substr(2, templatedString.length - 3),
+                    value =
+                      $.isPlainObject(urlData) &&
+                      urlData[variable] !== undefined
+                        ? urlData[variable]
+                        : $module.data(variable) !== undefined
+                          ? $module.data(variable)
+                          : $context.data(variable) !== undefined
+                            ? $context.data(variable)
+                            : urlData[variable];
                   // optional replacement
-                  if(value !== undefined) {
-                    module.verbose('Optional variable Found', variable, value);
+                  if (value !== undefined) {
+                    module.verbose("Optional variable Found", variable, value);
                     url = url.replace(templatedString, value);
-                  }
-                  else {
-                    module.verbose('Optional variable not found', variable);
+                  } else {
+                    module.verbose("Optional variable not found", variable);
                     // remove preceding slash if set
-                    if(url.indexOf('/' + templatedString) !== -1) {
-                      url = url.replace('/' + templatedString, '');
-                    }
-                    else {
-                      url = url.replace(templatedString, '');
+                    if (url.indexOf("/" + templatedString) !== -1) {
+                      url = url.replace("/" + templatedString, "");
+                    } else {
+                      url = url.replace(templatedString, "");
                     }
                   }
                 });
@@ -420,748 +409,776 @@ $.api = $.fn.api = function(parameters) {
             }
             return url;
           },
-          formData: function(data) {
-            var
-              canSerialize = ($.fn.serializeObject !== undefined),
-              formData     = (canSerialize)
+          formData: function (data) {
+            var canSerialize = $.fn.serializeObject !== undefined,
+              formData = canSerialize
                 ? $form.serializeObject()
                 : $form.serialize(),
-              hasOtherData
-            ;
-            data         = data || settings.data;
+              hasOtherData;
+            data = data || settings.data;
             hasOtherData = $.isPlainObject(data);
 
-            if(hasOtherData) {
-              if(canSerialize) {
-                module.debug('Extending existing data with form data', data, formData);
+            if (hasOtherData) {
+              if (canSerialize) {
+                module.debug(
+                  "Extending existing data with form data",
+                  data,
+                  formData,
+                );
                 data = $.extend(true, {}, data, formData);
-              }
-              else {
+              } else {
                 module.error(error.missingSerialize);
-                module.debug('Cant extend data. Replacing data with form data', data, formData);
+                module.debug(
+                  "Cant extend data. Replacing data with form data",
+                  data,
+                  formData,
+                );
                 data = formData;
               }
-            }
-            else {
-              module.debug('Adding form data', formData);
+            } else {
+              module.debug("Adding form data", formData);
               data = formData;
             }
             return data;
-          }
+          },
         },
 
         send: {
-          request: function() {
+          request: function () {
             module.set.loading();
             module.request = module.create.request();
-            if( module.is.mocked() ) {
+            if (module.is.mocked()) {
               module.mockedXHR = module.create.mockedXHR();
-            }
-            else {
+            } else {
               module.xhr = module.create.xhr();
             }
             settings.onRequest.call(context, module.request, module.xhr);
-          }
+          },
         },
 
         event: {
-          trigger: function(event) {
+          trigger: function (event) {
             module.query();
-            if(event.type == 'submit' || event.type == 'click') {
+            if (event.type == "submit" || event.type == "click") {
               event.preventDefault();
             }
           },
           xhr: {
-            always: function() {
+            always: function () {
               // nothing special
             },
-            done: function(response, textStatus, xhr) {
-              var
-                context            = this,
-                elapsedTime        = (new Date().getTime() - requestStartTime),
-                timeLeft           = (settings.loadingDuration - elapsedTime),
-                translatedResponse = ( $.isFunction(settings.onResponse) )
+            done: function (response, textStatus, xhr) {
+              var context = this,
+                elapsedTime = new Date().getTime() - requestStartTime,
+                timeLeft = settings.loadingDuration - elapsedTime,
+                translatedResponse = $.isFunction(settings.onResponse)
                   ? module.is.expectingJSON()
-                    ? settings.onResponse.call(context, $.extend(true, {}, response))
+                    ? settings.onResponse.call(
+                        context,
+                        $.extend(true, {}, response),
+                      )
                     : settings.onResponse.call(context, response)
-                  : false
-              ;
-              timeLeft = (timeLeft > 0)
-                ? timeLeft
-                : 0
-              ;
-              if(translatedResponse) {
-                module.debug('Modified API response in onResponse callback', settings.onResponse, translatedResponse, response);
+                  : false;
+              timeLeft = timeLeft > 0 ? timeLeft : 0;
+              if (translatedResponse) {
+                module.debug(
+                  "Modified API response in onResponse callback",
+                  settings.onResponse,
+                  translatedResponse,
+                  response,
+                );
                 response = translatedResponse;
               }
-              if(timeLeft > 0) {
-                module.debug('Response completed early delaying state change by', timeLeft);
+              if (timeLeft > 0) {
+                module.debug(
+                  "Response completed early delaying state change by",
+                  timeLeft,
+                );
               }
-              setTimeout(function() {
-                if( module.is.validResponse(response) ) {
+              setTimeout(function () {
+                if (module.is.validResponse(response)) {
                   module.request.resolveWith(context, [response, xhr]);
-                }
-                else {
-                  module.request.rejectWith(context, [xhr, 'invalid']);
+                } else {
+                  module.request.rejectWith(context, [xhr, "invalid"]);
                 }
               }, timeLeft);
             },
-            fail: function(xhr, status, httpMessage) {
-              var
-                context     = this,
-                elapsedTime = (new Date().getTime() - requestStartTime),
-                timeLeft    = (settings.loadingDuration - elapsedTime)
-              ;
-              timeLeft = (timeLeft > 0)
-                ? timeLeft
-                : 0
-              ;
-              if(timeLeft > 0) {
-                module.debug('Response completed early delaying state change by', timeLeft);
+            fail: function (xhr, status, httpMessage) {
+              var context = this,
+                elapsedTime = new Date().getTime() - requestStartTime,
+                timeLeft = settings.loadingDuration - elapsedTime;
+              timeLeft = timeLeft > 0 ? timeLeft : 0;
+              if (timeLeft > 0) {
+                module.debug(
+                  "Response completed early delaying state change by",
+                  timeLeft,
+                );
               }
-              setTimeout(function() {
-                if( module.is.abortedRequest(xhr) ) {
-                  module.request.rejectWith(context, [xhr, 'aborted', httpMessage]);
-                }
-                else {
-                  module.request.rejectWith(context, [xhr, 'error', status, httpMessage]);
+              setTimeout(function () {
+                if (module.is.abortedRequest(xhr)) {
+                  module.request.rejectWith(context, [
+                    xhr,
+                    "aborted",
+                    httpMessage,
+                  ]);
+                } else {
+                  module.request.rejectWith(context, [
+                    xhr,
+                    "error",
+                    status,
+                    httpMessage,
+                  ]);
                 }
               }, timeLeft);
-            }
+            },
           },
           request: {
-            done: function(response, xhr) {
-              module.debug('Successful API Response', response);
-              if(settings.cache === 'local' && url) {
+            done: function (response, xhr) {
+              module.debug("Successful API Response", response);
+              if (settings.cache === "local" && url) {
                 module.write.cachedResponse(url, response);
-                module.debug('Saving server response locally', module.cache);
+                module.debug("Saving server response locally", module.cache);
               }
               settings.onSuccess.call(context, response, $module, xhr);
             },
-            complete: function(firstParameter, secondParameter) {
-              var
-                xhr,
-                response
-              ;
+            complete: function (firstParameter, secondParameter) {
+              var xhr, response;
               // have to guess callback parameters based on request success
-              if( module.was.succesful() ) {
+              if (module.was.succesful()) {
                 response = firstParameter;
-                xhr      = secondParameter;
-              }
-              else {
-                xhr      = firstParameter;
+                xhr = secondParameter;
+              } else {
+                xhr = firstParameter;
                 response = module.get.responseFromXHR(xhr);
               }
               module.remove.loading();
               settings.onComplete.call(context, response, $module, xhr);
             },
-            fail: function(xhr, status, httpMessage) {
-              var
-                // pull response from xhr if available
-                response     = module.get.responseFromXHR(xhr),
-                errorMessage = module.get.errorFromRequest(response, status, httpMessage)
-              ;
-              if(status == 'aborted') {
-                module.debug('XHR Aborted (Most likely caused by page navigation or CORS Policy)', status, httpMessage);
+            fail: function (xhr, status, httpMessage) {
+              var // pull response from xhr if available
+                response = module.get.responseFromXHR(xhr),
+                errorMessage = module.get.errorFromRequest(
+                  response,
+                  status,
+                  httpMessage,
+                );
+              if (status == "aborted") {
+                module.debug(
+                  "XHR Aborted (Most likely caused by page navigation or CORS Policy)",
+                  status,
+                  httpMessage,
+                );
                 settings.onAbort.call(context, status, $module, xhr);
                 return true;
-              }
-              else if(status == 'invalid') {
-                module.debug('JSON did not pass success test. A server-side error has most likely occurred', response);
-              }
-              else if(status == 'error') {
-                if(xhr !== undefined) {
-                  module.debug('XHR produced a server error', status, httpMessage);
+              } else if (status == "invalid") {
+                module.debug(
+                  "JSON did not pass success test. A server-side error has most likely occurred",
+                  response,
+                );
+              } else if (status == "error") {
+                if (xhr !== undefined) {
+                  module.debug(
+                    "XHR produced a server error",
+                    status,
+                    httpMessage,
+                  );
                   // make sure we have an error to display to console
-                  if( xhr.status != 200 && httpMessage !== undefined && httpMessage !== '') {
-                    module.error(error.statusMessage + httpMessage, ajaxSettings.url);
+                  if (
+                    xhr.status != 200 &&
+                    httpMessage !== undefined &&
+                    httpMessage !== ""
+                  ) {
+                    module.error(
+                      error.statusMessage + httpMessage,
+                      ajaxSettings.url,
+                    );
                   }
                   settings.onError.call(context, errorMessage, $module, xhr);
                 }
               }
 
-              if(settings.errorDuration && status !== 'aborted') {
-                module.debug('Adding error state');
+              if (settings.errorDuration && status !== "aborted") {
+                module.debug("Adding error state");
                 module.set.error();
-                if( module.should.removeError() ) {
+                if (module.should.removeError()) {
                   setTimeout(module.remove.error, settings.errorDuration);
                 }
               }
-              module.debug('API Request failed', errorMessage, xhr);
+              module.debug("API Request failed", errorMessage, xhr);
               settings.onFailure.call(context, response, $module, xhr);
-            }
-          }
+            },
+          },
         },
 
         create: {
-
-          request: function() {
+          request: function () {
             // api request promise
             return $.Deferred()
               .always(module.event.request.complete)
               .done(module.event.request.done)
-              .fail(module.event.request.fail)
-            ;
+              .fail(module.event.request.fail);
           },
 
           mockedXHR: function () {
-            var
-              // xhr does not simulate these properties of xhr but must return them
-              textStatus     = false,
-              status         = false,
-              httpMessage    = false,
-              responder      = settings.mockResponse      || settings.response,
-              asyncResponder = settings.mockResponseAsync || settings.responseAsync,
+            var // xhr does not simulate these properties of xhr but must return them
+              textStatus = false,
+              status = false,
+              httpMessage = false,
+              responder = settings.mockResponse || settings.response,
+              asyncResponder =
+                settings.mockResponseAsync || settings.responseAsync,
               asyncCallback,
               response,
-              mockedXHR
-            ;
+              mockedXHR;
 
             mockedXHR = $.Deferred()
               .always(module.event.xhr.complete)
               .done(module.event.xhr.done)
-              .fail(module.event.xhr.fail)
-            ;
+              .fail(module.event.xhr.fail);
 
-            if(responder) {
-              if( $.isFunction(responder) ) {
-                module.debug('Using specified synchronous callback', responder);
+            if (responder) {
+              if ($.isFunction(responder)) {
+                module.debug("Using specified synchronous callback", responder);
                 response = responder.call(context, requestSettings);
-              }
-              else {
-                module.debug('Using settings specified response', responder);
+              } else {
+                module.debug("Using settings specified response", responder);
                 response = responder;
               }
               // simulating response
-              mockedXHR.resolveWith(context, [ response, textStatus, { responseText: response }]);
-            }
-            else if( $.isFunction(asyncResponder) ) {
-              asyncCallback = function(response) {
-                module.debug('Async callback returned response', response);
+              mockedXHR.resolveWith(context, [
+                response,
+                textStatus,
+                { responseText: response },
+              ]);
+            } else if ($.isFunction(asyncResponder)) {
+              asyncCallback = function (response) {
+                module.debug("Async callback returned response", response);
 
-                if(response) {
-                  mockedXHR.resolveWith(context, [ response, textStatus, { responseText: response }]);
-                }
-                else {
-                  mockedXHR.rejectWith(context, [{ responseText: response }, status, httpMessage]);
+                if (response) {
+                  mockedXHR.resolveWith(context, [
+                    response,
+                    textStatus,
+                    { responseText: response },
+                  ]);
+                } else {
+                  mockedXHR.rejectWith(context, [
+                    { responseText: response },
+                    status,
+                    httpMessage,
+                  ]);
                 }
               };
-              module.debug('Using specified async response callback', asyncResponder);
+              module.debug(
+                "Using specified async response callback",
+                asyncResponder,
+              );
               asyncResponder.call(context, requestSettings, asyncCallback);
             }
             return mockedXHR;
           },
 
-          xhr: function() {
-            var
-              xhr
-            ;
+          xhr: function () {
+            var xhr;
             // ajax request promise
             xhr = $.ajax(ajaxSettings)
               .always(module.event.xhr.always)
               .done(module.event.xhr.done)
-              .fail(module.event.xhr.fail)
-            ;
-            module.verbose('Created server request', xhr, ajaxSettings);
+              .fail(module.event.xhr.fail);
+            module.verbose("Created server request", xhr, ajaxSettings);
             return xhr;
-          }
+          },
         },
 
         set: {
-          error: function() {
-            module.verbose('Adding error state to element', $context);
+          error: function () {
+            module.verbose("Adding error state to element", $context);
             $context.addClass(className.error);
           },
-          loading: function() {
-            module.verbose('Adding loading state to element', $context);
+          loading: function () {
+            module.verbose("Adding loading state to element", $context);
             $context.addClass(className.loading);
             requestStartTime = new Date().getTime();
-          }
+          },
         },
 
         remove: {
-          error: function() {
-            module.verbose('Removing error state from element', $context);
+          error: function () {
+            module.verbose("Removing error state from element", $context);
             $context.removeClass(className.error);
           },
-          loading: function() {
-            module.verbose('Removing loading state from element', $context);
+          loading: function () {
+            module.verbose("Removing loading state from element", $context);
             $context.removeClass(className.loading);
-          }
+          },
         },
 
         get: {
-          responseFromXHR: function(xhr) {
+          responseFromXHR: function (xhr) {
             return $.isPlainObject(xhr)
-              ? (module.is.expectingJSON())
+              ? module.is.expectingJSON()
                 ? module.decode.json(xhr.responseText)
                 : xhr.responseText
-              : false
-            ;
+              : false;
           },
-          errorFromRequest: function(response, status, httpMessage) {
-            return ($.isPlainObject(response) && response.error !== undefined)
+          errorFromRequest: function (response, status, httpMessage) {
+            return $.isPlainObject(response) && response.error !== undefined
               ? response.error // use json error message
-              : (settings.error[status] !== undefined) // use server error message
+              : settings.error[status] !== undefined // use server error message
                 ? settings.error[status]
-                : httpMessage
-            ;
+                : httpMessage;
           },
-          request: function() {
+          request: function () {
             return module.request || false;
           },
-          xhr: function() {
+          xhr: function () {
             return module.xhr || false;
           },
-          settings: function() {
-            var
-              runSettings
-            ;
+          settings: function () {
+            var runSettings;
             runSettings = settings.beforeSend.call(context, settings);
-            if(runSettings) {
-              if(runSettings.success !== undefined) {
-                module.debug('Legacy success callback detected', runSettings);
+            if (runSettings) {
+              if (runSettings.success !== undefined) {
+                module.debug("Legacy success callback detected", runSettings);
                 module.error(error.legacyParameters, runSettings.success);
                 runSettings.onSuccess = runSettings.success;
               }
-              if(runSettings.failure !== undefined) {
-                module.debug('Legacy failure callback detected', runSettings);
+              if (runSettings.failure !== undefined) {
+                module.debug("Legacy failure callback detected", runSettings);
                 module.error(error.legacyParameters, runSettings.failure);
                 runSettings.onFailure = runSettings.failure;
               }
-              if(runSettings.complete !== undefined) {
-                module.debug('Legacy complete callback detected', runSettings);
+              if (runSettings.complete !== undefined) {
+                module.debug("Legacy complete callback detected", runSettings);
                 module.error(error.legacyParameters, runSettings.complete);
                 runSettings.onComplete = runSettings.complete;
               }
             }
-            if(runSettings === undefined) {
+            if (runSettings === undefined) {
               module.error(error.noReturnedValue);
             }
-            if(runSettings === false) {
+            if (runSettings === false) {
               return runSettings;
             }
-            return (runSettings !== undefined)
+            return runSettings !== undefined
               ? $.extend(true, {}, runSettings)
-              : $.extend(true, {}, settings)
-            ;
+              : $.extend(true, {}, settings);
           },
-          urlEncodedValue: function(value) {
-            var
-              decodedValue   = window.decodeURIComponent(value),
-              encodedValue   = window.encodeURIComponent(value),
-              alreadyEncoded = (decodedValue !== value)
-            ;
-            if(alreadyEncoded) {
-              module.debug('URL value is already encoded, avoiding double encoding', value);
+          urlEncodedValue: function (value) {
+            var decodedValue = window.decodeURIComponent(value),
+              encodedValue = window.encodeURIComponent(value),
+              alreadyEncoded = decodedValue !== value;
+            if (alreadyEncoded) {
+              module.debug(
+                "URL value is already encoded, avoiding double encoding",
+                value,
+              );
               return value;
             }
-            module.verbose('Encoding value using encodeURIComponent', value, encodedValue);
+            module.verbose(
+              "Encoding value using encodeURIComponent",
+              value,
+              encodedValue,
+            );
             return encodedValue;
           },
-          defaultData: function() {
-            var
-              data = {}
-            ;
-            if( !$.isWindow(element) ) {
-              if( module.is.input() ) {
+          defaultData: function () {
+            var data = {};
+            if (!$.isWindow(element)) {
+              if (module.is.input()) {
                 data.value = $module.val();
-              }
-              else if( module.is.form() ) {
-
-              }
-              else {
+              } else if (module.is.form()) {
+              } else {
                 data.text = $module.text();
               }
             }
             return data;
           },
-          event: function() {
-            if( $.isWindow(element) || settings.on == 'now' ) {
-              module.debug('API called without element, no events attached');
+          event: function () {
+            if ($.isWindow(element) || settings.on == "now") {
+              module.debug("API called without element, no events attached");
               return false;
-            }
-            else if(settings.on == 'auto') {
-              if( $module.is('input') ) {
-                return (element.oninput !== undefined)
-                  ? 'input'
-                  : (element.onpropertychange !== undefined)
-                    ? 'propertychange'
-                    : 'keyup'
-                ;
+            } else if (settings.on == "auto") {
+              if ($module.is("input")) {
+                return element.oninput !== undefined
+                  ? "input"
+                  : element.onpropertychange !== undefined
+                    ? "propertychange"
+                    : "keyup";
+              } else if ($module.is("form")) {
+                return "submit";
+              } else {
+                return "click";
               }
-              else if( $module.is('form') ) {
-                return 'submit';
-              }
-              else {
-                return 'click';
-              }
-            }
-            else {
+            } else {
               return settings.on;
             }
           },
-          templatedURL: function(action) {
-            action = action || $module.data(metadata.action) || settings.action || false;
-            url    = $module.data(metadata.url) || settings.url || false;
-            if(url) {
-              module.debug('Using specified url', url);
+          templatedURL: function (action) {
+            action =
+              action ||
+              $module.data(metadata.action) ||
+              settings.action ||
+              false;
+            url = $module.data(metadata.url) || settings.url || false;
+            if (url) {
+              module.debug("Using specified url", url);
               return url;
             }
-            if(action) {
-              module.debug('Looking up url for action', action, settings.api);
-              if(settings.api[action] === undefined && !module.is.mocked()) {
-                module.error(error.missingAction, settings.action, settings.api);
+            if (action) {
+              module.debug("Looking up url for action", action, settings.api);
+              if (settings.api[action] === undefined && !module.is.mocked()) {
+                module.error(
+                  error.missingAction,
+                  settings.action,
+                  settings.api,
+                );
                 return;
               }
               url = settings.api[action];
-            }
-            else if( module.is.form() ) {
-              url = $module.attr('action') || $context.attr('action') || false;
-              module.debug('No url or action specified, defaulting to form action', url);
+            } else if (module.is.form()) {
+              url = $module.attr("action") || $context.attr("action") || false;
+              module.debug(
+                "No url or action specified, defaulting to form action",
+                url,
+              );
             }
             return url;
-          }
+          },
         },
 
-        abort: function() {
-          var
-            xhr = module.get.xhr()
-          ;
-          if( xhr && xhr.state() !== 'resolved') {
-            module.debug('Cancelling API request');
+        abort: function () {
+          var xhr = module.get.xhr();
+          if (xhr && xhr.state() !== "resolved") {
+            module.debug("Cancelling API request");
             xhr.abort();
           }
         },
 
         // reset state
-        reset: function() {
+        reset: function () {
           module.remove.error();
           module.remove.loading();
         },
 
-        setting: function(name, value) {
-          module.debug('Changing setting', name, value);
-          if( $.isPlainObject(name) ) {
+        setting: function (name, value) {
+          module.debug("Changing setting", name, value);
+          if ($.isPlainObject(name)) {
             $.extend(true, settings, name);
-          }
-          else if(value !== undefined) {
-            if($.isPlainObject(settings[name])) {
+          } else if (value !== undefined) {
+            if ($.isPlainObject(settings[name])) {
               $.extend(true, settings[name], value);
-            }
-            else {
+            } else {
               settings[name] = value;
             }
-          }
-          else {
+          } else {
             return settings[name];
           }
         },
-        internal: function(name, value) {
-          if( $.isPlainObject(name) ) {
+        internal: function (name, value) {
+          if ($.isPlainObject(name)) {
             $.extend(true, module, name);
-          }
-          else if(value !== undefined) {
+          } else if (value !== undefined) {
             module[name] = value;
-          }
-          else {
+          } else {
             return module[name];
           }
         },
-        debug: function() {
-          if(!settings.silent && settings.debug) {
-            if(settings.performance) {
+        debug: function () {
+          if (!settings.silent && settings.debug) {
+            if (settings.performance) {
               module.performance.log(arguments);
-            }
-            else {
-              module.debug = Function.prototype.bind.call(console.info, console, settings.name + ':');
+            } else {
+              module.debug = Function.prototype.bind.call(
+                console.info,
+                console,
+                settings.name + ":",
+              );
               module.debug.apply(console, arguments);
             }
           }
         },
-        verbose: function() {
-          if(!settings.silent && settings.verbose && settings.debug) {
-            if(settings.performance) {
+        verbose: function () {
+          if (!settings.silent && settings.verbose && settings.debug) {
+            if (settings.performance) {
               module.performance.log(arguments);
-            }
-            else {
-              module.verbose = Function.prototype.bind.call(console.info, console, settings.name + ':');
+            } else {
+              module.verbose = Function.prototype.bind.call(
+                console.info,
+                console,
+                settings.name + ":",
+              );
               module.verbose.apply(console, arguments);
             }
           }
         },
-        error: function() {
-          if(!settings.silent) {
-            module.error = Function.prototype.bind.call(console.error, console, settings.name + ':');
+        error: function () {
+          if (!settings.silent) {
+            module.error = Function.prototype.bind.call(
+              console.error,
+              console,
+              settings.name + ":",
+            );
             module.error.apply(console, arguments);
           }
         },
         performance: {
-          log: function(message) {
-            var
-              currentTime,
-              executionTime,
-              previousTime
-            ;
-            if(settings.performance) {
-              currentTime   = new Date().getTime();
-              previousTime  = time || currentTime;
+          log: function (message) {
+            var currentTime, executionTime, previousTime;
+            if (settings.performance) {
+              currentTime = new Date().getTime();
+              previousTime = time || currentTime;
               executionTime = currentTime - previousTime;
-              time          = currentTime;
+              time = currentTime;
               performance.push({
-                'Name'           : message[0],
-                'Arguments'      : [].slice.call(message, 1) || '',
+                Name: message[0],
+                Arguments: [].slice.call(message, 1) || "",
                 //'Element'        : element,
-                'Execution Time' : executionTime
+                "Execution Time": executionTime,
               });
             }
             clearTimeout(module.performance.timer);
-            module.performance.timer = setTimeout(module.performance.display, 500);
+            module.performance.timer = setTimeout(
+              module.performance.display,
+              500,
+            );
           },
-          display: function() {
-            var
-              title = settings.name + ':',
-              totalTime = 0
-            ;
+          display: function () {
+            var title = settings.name + ":",
+              totalTime = 0;
             time = false;
             clearTimeout(module.performance.timer);
-            $.each(performance, function(index, data) {
-              totalTime += data['Execution Time'];
+            $.each(performance, function (index, data) {
+              totalTime += data["Execution Time"];
             });
-            title += ' ' + totalTime + 'ms';
-            if(moduleSelector) {
-              title += ' \'' + moduleSelector + '\'';
+            title += " " + totalTime + "ms";
+            if (moduleSelector) {
+              title += " '" + moduleSelector + "'";
             }
-            if( (console.group !== undefined || console.table !== undefined) && performance.length > 0) {
+            if (
+              (console.group !== undefined || console.table !== undefined) &&
+              performance.length > 0
+            ) {
               console.groupCollapsed(title);
-              if(console.table) {
+              if (console.table) {
                 console.table(performance);
-              }
-              else {
-                $.each(performance, function(index, data) {
-                  console.log(data['Name'] + ': ' + data['Execution Time']+'ms');
+              } else {
+                $.each(performance, function (index, data) {
+                  console.log(
+                    data["Name"] + ": " + data["Execution Time"] + "ms",
+                  );
                 });
               }
               console.groupEnd();
             }
             performance = [];
-          }
+          },
         },
-        invoke: function(query, passedArguments, context) {
-          var
-            object = instance,
+        invoke: function (query, passedArguments, context) {
+          var object = instance,
             maxDepth,
             found,
-            response
-          ;
+            response;
           passedArguments = passedArguments || queryArguments;
-          context         = element         || context;
-          if(typeof query == 'string' && object !== undefined) {
-            query    = query.split(/[\. ]/);
+          context = element || context;
+          if (typeof query == "string" && object !== undefined) {
+            query = query.split(/[\. ]/);
             maxDepth = query.length - 1;
-            $.each(query, function(depth, value) {
-              var camelCaseValue = (depth != maxDepth)
-                ? value + query[depth + 1].charAt(0).toUpperCase() + query[depth + 1].slice(1)
-                : query
-              ;
-              if( $.isPlainObject( object[camelCaseValue] ) && (depth != maxDepth) ) {
+            $.each(query, function (depth, value) {
+              var camelCaseValue =
+                depth != maxDepth
+                  ? value +
+                    query[depth + 1].charAt(0).toUpperCase() +
+                    query[depth + 1].slice(1)
+                  : query;
+              if (
+                $.isPlainObject(object[camelCaseValue]) &&
+                depth != maxDepth
+              ) {
                 object = object[camelCaseValue];
-              }
-              else if( object[camelCaseValue] !== undefined ) {
+              } else if (object[camelCaseValue] !== undefined) {
                 found = object[camelCaseValue];
                 return false;
-              }
-              else if( $.isPlainObject( object[value] ) && (depth != maxDepth) ) {
+              } else if ($.isPlainObject(object[value]) && depth != maxDepth) {
                 object = object[value];
-              }
-              else if( object[value] !== undefined ) {
+              } else if (object[value] !== undefined) {
                 found = object[value];
                 return false;
-              }
-              else {
+              } else {
                 module.error(error.method, query);
                 return false;
               }
             });
           }
-          if ( $.isFunction( found ) ) {
+          if ($.isFunction(found)) {
             response = found.apply(context, passedArguments);
-          }
-          else if(found !== undefined) {
+          } else if (found !== undefined) {
             response = found;
           }
-          if($.isArray(returnedValue)) {
+          if ($.isArray(returnedValue)) {
             returnedValue.push(response);
-          }
-          else if(returnedValue !== undefined) {
+          } else if (returnedValue !== undefined) {
             returnedValue = [returnedValue, response];
-          }
-          else if(response !== undefined) {
+          } else if (response !== undefined) {
             returnedValue = response;
           }
           return found;
-        }
+        },
       };
 
-      if(methodInvoked) {
-        if(instance === undefined) {
+      if (methodInvoked) {
+        if (instance === undefined) {
           module.initialize();
         }
         module.invoke(query);
-      }
-      else {
-        if(instance !== undefined) {
-          instance.invoke('destroy');
+      } else {
+        if (instance !== undefined) {
+          instance.invoke("destroy");
         }
         module.initialize();
       }
-    })
-  ;
+    });
 
-  return (returnedValue !== undefined)
-    ? returnedValue
-    : this
-  ;
-};
+    return returnedValue !== undefined ? returnedValue : this;
+  };
 
-$.api.settings = {
+  $.api.settings = {
+    name: "API",
+    namespace: "api",
 
-  name              : 'API',
-  namespace         : 'api',
+    debug: false,
+    verbose: false,
+    performance: true,
 
-  debug             : false,
-  verbose           : false,
-  performance       : true,
+    // object containing all templates endpoints
+    api: {},
 
-  // object containing all templates endpoints
-  api               : {},
+    // whether to cache responses
+    cache: true,
 
-  // whether to cache responses
-  cache             : true,
+    // whether new requests should abort previous requests
+    interruptRequests: true,
 
-  // whether new requests should abort previous requests
-  interruptRequests : true,
+    // event binding
+    on: "auto",
 
-  // event binding
-  on                : 'auto',
+    // context for applying state classes
+    stateContext: false,
 
-  // context for applying state classes
-  stateContext      : false,
+    // duration for loading state
+    loadingDuration: 0,
 
-  // duration for loading state
-  loadingDuration   : 0,
+    // whether to hide errors after a period of time
+    hideError: "auto",
 
-  // whether to hide errors after a period of time
-  hideError         : 'auto',
+    // duration for error state
+    errorDuration: 2000,
 
-  // duration for error state
-  errorDuration     : 2000,
+    // whether parameters should be encoded with encodeURIComponent
+    encodeParameters: true,
 
-  // whether parameters should be encoded with encodeURIComponent
-  encodeParameters  : true,
+    // API action to use
+    action: false,
 
-  // API action to use
-  action            : false,
+    // templated URL to use
+    url: false,
 
-  // templated URL to use
-  url               : false,
+    // base URL to apply to all endpoints
+    base: "",
 
-  // base URL to apply to all endpoints
-  base              : '',
+    // data that will
+    urlData: {},
 
-  // data that will
-  urlData           : {},
+    // whether to add default data to url data
+    defaultData: true,
 
-  // whether to add default data to url data
-  defaultData          : true,
+    // whether to serialize closest form
+    serializeForm: false,
 
-  // whether to serialize closest form
-  serializeForm        : false,
+    // how long to wait before request should occur
+    throttle: 0,
 
-  // how long to wait before request should occur
-  throttle             : 0,
+    // whether to throttle first request or only repeated
+    throttleFirstRequest: true,
 
-  // whether to throttle first request or only repeated
-  throttleFirstRequest : true,
+    // standard ajax settings
+    method: "get",
+    data: {},
+    dataType: "json",
 
-  // standard ajax settings
-  method            : 'get',
-  data              : {},
-  dataType          : 'json',
+    // mock response
+    mockResponse: false,
+    mockResponseAsync: false,
 
-  // mock response
-  mockResponse      : false,
-  mockResponseAsync : false,
+    // aliases for mock
+    response: false,
+    responseAsync: false,
 
-  // aliases for mock
-  response          : false,
-  responseAsync     : false,
+    // callbacks before request
+    beforeSend: function (settings) {
+      return settings;
+    },
+    beforeXHR: function (xhr) {},
+    onRequest: function (promise, xhr) {},
 
-  // callbacks before request
-  beforeSend  : function(settings) { return settings; },
-  beforeXHR   : function(xhr) {},
-  onRequest   : function(promise, xhr) {},
+    // after request
+    onResponse: false, // function(response) { },
 
-  // after request
-  onResponse  : false, // function(response) { },
+    // response was successful, if JSON passed validation
+    onSuccess: function (response, $module) {},
 
-  // response was successful, if JSON passed validation
-  onSuccess   : function(response, $module) {},
+    // request finished without aborting
+    onComplete: function (response, $module) {},
 
-  // request finished without aborting
-  onComplete  : function(response, $module) {},
+    // failed JSON success test
+    onFailure: function (response, $module) {},
 
-  // failed JSON success test
-  onFailure   : function(response, $module) {},
+    // server error
+    onError: function (errorMessage, $module) {},
 
-  // server error
-  onError     : function(errorMessage, $module) {},
+    // request aborted
+    onAbort: function (errorMessage, $module) {},
 
-  // request aborted
-  onAbort     : function(errorMessage, $module) {},
+    successTest: false,
 
-  successTest : false,
+    // errors
+    error: {
+      beforeSend: "The before send function has aborted the request",
+      error: "There was an error with your request",
+      exitConditions: "API Request Aborted. Exit conditions met",
+      JSONParse: "JSON could not be parsed during error handling",
+      legacyParameters: "You are using legacy API success callback names",
+      method: "The method you called is not defined",
+      missingAction: "API action used but no url was defined",
+      missingSerialize:
+        "jquery-serialize-object is required to add form data to an existing data object",
+      missingURL: "No URL specified for api event",
+      noReturnedValue:
+        "The beforeSend callback must return a settings object, beforeSend ignored.",
+      noStorage: "Caching responses locally requires session storage",
+      parseError: "There was an error parsing your request",
+      requiredParameter: "Missing a required URL parameter: ",
+      statusMessage: "Server gave an error: ",
+      timeout: "Your request timed out",
+    },
 
-  // errors
-  error : {
-    beforeSend        : 'The before send function has aborted the request',
-    error             : 'There was an error with your request',
-    exitConditions    : 'API Request Aborted. Exit conditions met',
-    JSONParse         : 'JSON could not be parsed during error handling',
-    legacyParameters  : 'You are using legacy API success callback names',
-    method            : 'The method you called is not defined',
-    missingAction     : 'API action used but no url was defined',
-    missingSerialize  : 'jquery-serialize-object is required to add form data to an existing data object',
-    missingURL        : 'No URL specified for api event',
-    noReturnedValue   : 'The beforeSend callback must return a settings object, beforeSend ignored.',
-    noStorage         : 'Caching responses locally requires session storage',
-    parseError        : 'There was an error parsing your request',
-    requiredParameter : 'Missing a required URL parameter: ',
-    statusMessage     : 'Server gave an error: ',
-    timeout           : 'Your request timed out'
-  },
+    regExp: {
+      required: /\{\$*[A-z0-9]+\}/g,
+      optional: /\{\/\$*[A-z0-9]+\}/g,
+    },
 
-  regExp  : {
-    required : /\{\$*[A-z0-9]+\}/g,
-    optional : /\{\/\$*[A-z0-9]+\}/g,
-  },
+    className: {
+      loading: "loading",
+      error: "error",
+    },
 
-  className: {
-    loading : 'loading',
-    error   : 'error'
-  },
+    selector: {
+      disabled: ".disabled",
+      form: "form",
+    },
 
-  selector: {
-    disabled : '.disabled',
-    form      : 'form'
-  },
-
-  metadata: {
-    action  : 'action',
-    url     : 'url'
-  }
-};
-
-
-
-})( jQuery, window, document );
+    metadata: {
+      action: "action",
+      url: "url",
+    },
+  };
+})(jQuery, window, document);

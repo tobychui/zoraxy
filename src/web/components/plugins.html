@@ -1,5 +1,5 @@
 <style>
-  #selectablePluginList{
+  #selectablePluginList {
     max-height: 300px;
     overflow-y: auto;
     border-radius: 0.4em;
@@ -13,7 +13,7 @@
     background-color: var(--theme_bg_active);
   }
 
-  #selectedTagPluginList{
+  #selectedTagPluginList {
     max-height: 300px;
     overflow-y: auto;
     border-radius: 0.4em;
@@ -55,39 +55,39 @@
     width: auto !important;
   }
 
-  .selectablePluginItem{
+  .selectablePluginItem {
     position: relative;
   }
 
-  .selectablePluginItem.active{
+  .selectablePluginItem.active {
     background-color: var(--theme_bg_active);
   }
-    
-  .selectablePluginItem .selectedIcon{
+
+  .selectablePluginItem .selectedIcon {
     position: absolute;
     right: 0.2em;
     bottom: 0.2em;
-    display:none;
+    display: none;
   }
-  .selectablePluginItem.active .selectedIcon{
+  .selectablePluginItem.active .selectedIcon {
     display: block;
   }
 
-  .selectedPluginItem{
+  .selectedPluginItem {
     position: relative;
   }
 
-  .selectedPluginItem.active{
+  .selectedPluginItem.active {
     background-color: var(--theme_bg_active);
   }
-    
-  .selectedPluginItem .selectedIcon{
+
+  .selectedPluginItem .selectedIcon {
     position: absolute;
     right: 0.2em;
     bottom: 0.2em;
-    display:none;
+    display: none;
   }
-  .selectedPluginItem.active .selectedIcon{
+  .selectedPluginItem.active .selectedIcon {
     display: block;
   }
 
@@ -110,19 +110,19 @@
     width: auto !important;
   }
 
-  .pluginAddRemoveButtons{
-    border-left: 1px solid var(--divider_color); 
+  .pluginAddRemoveButtons {
+    border-left: 1px solid var(--divider_color);
     border-right: 1px solid var(--divider_color);
-    display: flex !important; 
-    align-items: center !important; 
+    display: flex !important;
+    align-items: center !important;
     justify-content: center !important;
   }
 
-  .pluginAddRemoveButtons .mobileViewOnly{
-      display: none;
+  .pluginAddRemoveButtons .mobileViewOnly {
+    display: none;
   }
 
-  .selectColTitle{
+  .selectColTitle {
     font-weight: bold;
     margin-bottom: 0.4em;
     text-align: center;
@@ -134,152 +134,220 @@
       border-left: none;
       border-right: none;
       border-top: 1px solid var(--divider_color);
-      border-bottom:  1px solid var(--divider_color);
+      border-bottom: 1px solid var(--divider_color);
     }
 
-    .pluginAddRemoveButtons .mobileViewOnly{
+    .pluginAddRemoveButtons .mobileViewOnly {
       display: block;
     }
 
-    .pluginAddRemoveButtons .wideViewOnly{
+    .pluginAddRemoveButtons .wideViewOnly {
       display: none;
     }
   }
 </style>
 <div class="standardContainer">
-    <div class="ui basic segment">
-        <h2>Plugins</h2>
-        <p>Add custom features to your Zoraxy!</p>
+  <div class="ui basic segment">
+    <h2>Plugins</h2>
+    <p>Add custom features to your Zoraxy!</p>
+  </div>
+  <div class="ui yellow message">
+    <div class="header">Experimental Feature</div>
+    <p>
+      This feature is experimental and may not work as expected. Use with
+      caution.
+    </p>
+  </div>
+  <h4 class="ui header">
+    Plugin Map
+    <div class="sub header">
+      Assigning a plugin to a tag will make the plugin available to the HTTP
+      Proxy rule with the same tag.
     </div>
-    <div class="ui yellow message">
-      <div class="header">Experimental Feature</div>
-      <p>This feature is experimental and may not work as expected. Use with caution.</p>
-    </div>
-    <h4 class="ui header">
-      Plugin Map
-     <div class="sub header">Assigning a plugin to a tag will make the plugin available to the HTTP Proxy rule with the same tag.</div>
-    </h4>
-    <br>
-    <div class="ui stackable grid">
-      <div class="seven wide column">
-        <!-- Selectable plugin list -->
-        <div class="selectColTitle">Unassigned Plugins</div>
-        <div id="selectablePluginList" class="ui relaxed divided list" style="border: 1px solid var(--divider_color);">
-          <div class="item" style="pointer-events: none; user-select: none; opacity: 0.6;">
-            <i class="ui green check circle icon"></i> No selected tag
-          </div>
-        </div>
-      </div>
-      <div class="two wide column pluginAddRemoveButtons">
-        <!-- Add and Remove button -->
-        <div>
-          <div class="wideViewOnly">
-            <button class="ui basic red icon button removeSelectedPluginFromTagBtn" title="Remove selected plugin from tag">
-              <i class="left arrow icon"></i>
-            </button>
-            <br>
-            <button class="ui basic green icon button addSelectedPluginTotagBtn" title="Add selected plugin to tag" style="margin-top: 0.4em;">
-              <i class="right arrow icon"></i>
-            </button>
-          </div>
-          <div class="mobileViewOnly">
-            <button class="ui basic red icon button removeSelectedPluginFromTagBtn" title="Remove selected plugin from tag">
-              <i class="up arrow icon"></i>
-            </button>
-            <br>
-            <button class="ui basic green icon button addSelectedPluginTotagBtn" title="Add selected plugin to tag" style="margin-top: 0.4em;">
-              <i class="down arrow icon"></i>
-            </button>
-          </div>
-        </div>
-      </div>
-      <div class="seven wide column">
-        <!-- Tag / Plugin List -->
-        <div class="ui fluid selection dropdown" id="pluginTagList">
-          <input type="hidden" name="tag">
-          <i class="dropdown icon"></i>
-          <div class="default text">Select Tag</div>
-          <div class="menu">
-            <!-- <div class="item" data-value="tag1">Tag 1</div> -->
-          </div>
-        </div>
-        <button class="ui basic fluid button" onclick="loadTags();" style="margin-top: 0.4em;"><i class="ui green refresh icon"></i> Refresh Tag List</button>
-        <div class="ui divider"></div>
-        <div class="selectColTitle">Assigned Plugins</div>
-        <div id="selectedTagPluginList" class="ui relaxed divided list" style="border: 1px solid var(--divider_color);">
-            <div class="item" style="pointer-events: none; user-select: none; opacity: 0.6;">
-            <i class="ui arrow up icon"></i> Select a tag to view assigned plugins
-            </div>
+  </h4>
+  <br />
+  <div class="ui stackable grid">
+    <div class="seven wide column">
+      <!-- Selectable plugin list -->
+      <div class="selectColTitle">Unassigned Plugins</div>
+      <div
+        id="selectablePluginList"
+        class="ui relaxed divided list"
+        style="border: 1px solid var(--divider_color)"
+      >
+        <div
+          class="item"
+          style="pointer-events: none; user-select: none; opacity: 0.6"
+        >
+          <i class="ui green check circle icon"></i> No selected tag
         </div>
       </div>
     </div>
-    <br>
-    <div class="ui divider"></div>
-    <h4 class="ui header">
-       Plugin List
-      <div class="sub header">A list of installed plugins and their enable state</div>
-    </h4>
-    <table class="ui basic celled table">
-        <thead>
-          <tr>
-            <th>Plugin Name</th>
-            <th>Descriptions</th>
-            <th>Category</th>
-            <th>Action</th>
-        </tr></thead>
-        <tbody id="pluginTable">
-          
-        </tbody>
-      </table>
-      <div class="ui basic segment advanceoptions">
-          <div id="pluginDeveloperSettings" class="ui accordion advanceSettings">
-              <div class="title">
-                <i class="dropdown icon"></i>
-                  Developer Settings
-              </div>
-              <div class="content ui form">
-                <div class="ui inverted message" style="margin-top: 0.6em;">
-                  <div class="header">Developer Only</div>
-                  <p>These functions are intended for developers only. Enabling them may add latency to plugin loading & routing. Proceed with caution.<br>
-                  <b>Tips: You can start zoraxy with -dev=true to enable auto-reload when start</b></p>
-                </div>
-                <br>
-                <div id="enablePluginAutoReload" class="ui toggle notloopbackOnly tlsEnabledOnly checkbox" style="margin-top: 0.6em;">
-                    <input id="enable_plugin_auto_reload" type="checkbox">
-                    <label>Enable Plugin Auto Reload<br>
-                    <small>Automatic reload plugin when the plugin binary changed</small></label>
-                </div>
-                <br><br>
-                <div class="field" style="max-width: 50%;margin-bottom: 0px;">
-                  <label>Check Interval</label>
-                  <input type="number" id="autoreload-interval" placeholder="Check Interval" min="1" max="60" step="1" value="1">
-                </div>
-                <small>Specify the interval (in seconds) for checking plugin changes. <br>Minimum is 1 second, maximum is 60 seconds.</small>
-              </div>
-          </div>
+    <div class="two wide column pluginAddRemoveButtons">
+      <!-- Add and Remove button -->
+      <div>
+        <div class="wideViewOnly">
+          <button
+            class="ui basic red icon button removeSelectedPluginFromTagBtn"
+            title="Remove selected plugin from tag"
+          >
+            <i class="left arrow icon"></i>
+          </button>
+          <br />
+          <button
+            class="ui basic green icon button addSelectedPluginTotagBtn"
+            title="Add selected plugin to tag"
+            style="margin-top: 0.4em"
+          >
+            <i class="right arrow icon"></i>
+          </button>
+        </div>
+        <div class="mobileViewOnly">
+          <button
+            class="ui basic red icon button removeSelectedPluginFromTagBtn"
+            title="Remove selected plugin from tag"
+          >
+            <i class="up arrow icon"></i>
+          </button>
+          <br />
+          <button
+            class="ui basic green icon button addSelectedPluginTotagBtn"
+            title="Add selected plugin to tag"
+            style="margin-top: 0.4em"
+          >
+            <i class="down arrow icon"></i>
+          </button>
+        </div>
       </div>
+    </div>
+    <div class="seven wide column">
+      <!-- Tag / Plugin List -->
+      <div class="ui fluid selection dropdown" id="pluginTagList">
+        <input type="hidden" name="tag" />
+        <i class="dropdown icon"></i>
+        <div class="default text">Select Tag</div>
+        <div class="menu">
+          <!-- <div class="item" data-value="tag1">Tag 1</div> -->
+        </div>
+      </div>
+      <button
+        class="ui basic fluid button"
+        onclick="loadTags()"
+        style="margin-top: 0.4em"
+      >
+        <i class="ui green refresh icon"></i> Refresh Tag List
+      </button>
+      <div class="ui divider"></div>
+      <div class="selectColTitle">Assigned Plugins</div>
+      <div
+        id="selectedTagPluginList"
+        class="ui relaxed divided list"
+        style="border: 1px solid var(--divider_color)"
+      >
+        <div
+          class="item"
+          style="pointer-events: none; user-select: none; opacity: 0.6"
+        >
+          <i class="ui arrow up icon"></i> Select a tag to view assigned plugins
+        </div>
+      </div>
+    </div>
+  </div>
+  <br />
+  <div class="ui divider"></div>
+  <h4 class="ui header">
+    Plugin List
+    <div class="sub header">
+      A list of installed plugins and their enable state
+    </div>
+  </h4>
+  <table class="ui basic celled table">
+    <thead>
+      <tr>
+        <th>Plugin Name</th>
+        <th>Descriptions</th>
+        <th>Category</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody id="pluginTable"></tbody>
+  </table>
+  <div class="ui basic segment advanceoptions">
+    <div id="pluginDeveloperSettings" class="ui accordion advanceSettings">
+      <div class="title">
+        <i class="dropdown icon"></i>
+        Developer Settings
+      </div>
+      <div class="content ui form">
+        <div class="ui inverted message" style="margin-top: 0.6em">
+          <div class="header">Developer Only</div>
+          <p>
+            These functions are intended for developers only. Enabling them may
+            add latency to plugin loading & routing. Proceed with caution.<br />
+            <b
+              >Tips: You can start zoraxy with -dev=true to enable auto-reload
+              when start</b
+            >
+          </p>
+        </div>
+        <br />
+        <div
+          id="enablePluginAutoReload"
+          class="ui toggle notloopbackOnly tlsEnabledOnly checkbox"
+          style="margin-top: 0.6em"
+        >
+          <input id="enable_plugin_auto_reload" type="checkbox" />
+          <label
+            >Enable Plugin Auto Reload<br />
+            <small
+              >Automatic reload plugin when the plugin binary changed</small
+            ></label
+          >
+        </div>
+        <br /><br />
+        <div class="field" style="max-width: 50%; margin-bottom: 0px">
+          <label>Check Interval</label>
+          <input
+            type="number"
+            id="autoreload-interval"
+            placeholder="Check Interval"
+            min="1"
+            max="60"
+            step="1"
+            value="1"
+          />
+        </div>
+        <small
+          >Specify the interval (in seconds) for checking plugin changes.
+          <br />Minimum is 1 second, maximum is 60 seconds.</small
+        >
+      </div>
+    </div>
+  </div>
 
-      <br>
-      <button class="ui basic violet button" onclick="openPluginStore();"><i class="shopping bag icon"></i>Open App Store</button>
+  <br />
+  <button class="ui basic violet button" onclick="openPluginStore()">
+    <i class="shopping bag icon"></i>Open App Store
+  </button>
 </div>
 
 <script>
-var plugin_list = [];
+  var plugin_list = [];
 
-/* Plugin Tag Assignment */
-$('#pluginTagList').dropdown();
-$('#pluginTagList').on('change', function() {
-  const selectedTag = $(this).dropdown('get value');
-  loadPluginsForTag(selectedTag);
-});
+  /* Plugin Tag Assignment */
+  $("#pluginTagList").dropdown();
+  $("#pluginTagList").on("change", function () {
+    const selectedTag = $(this).dropdown("get value");
+    loadPluginsForTag(selectedTag);
+  });
 
-function loadPluginsForTag(tag) {
-  $.get(`/api/plugins/groups/list?tag=${tag}`, function(data) {
-    $("#selectedTagPluginList").html("");
+  function loadPluginsForTag(tag) {
+    $.get(`/api/plugins/groups/list?tag=${tag}`, function (data) {
+      $("#selectedTagPluginList").html("");
 
-    let selectedPluginIDs = [];
-    data.forEach(plugin => {
-      $("#selectedTagPluginList").append(`
+      let selectedPluginIDs = [];
+      data.forEach((plugin) => {
+        $("#selectedTagPluginList").append(`
         <div class="item selectedPluginItem" pluginid="${plugin.Spec.id}">
           <img class="ui avatar image" src="/api/plugins/icon?plugin_id=${plugin.Spec.id}">
           <div class="content">
@@ -292,27 +360,27 @@ function loadPluginsForTag(tag) {
         </div>
       `);
 
-      selectedPluginIDs.push(plugin.Spec.id);
-    });
+        selectedPluginIDs.push(plugin.Spec.id);
+      });
 
-    if (data.length == 0){
-      $("#selectedTagPluginList").append(`
+      if (data.length == 0) {
+        $("#selectedTagPluginList").append(`
         <div class="item"  style="pointer-events: none; user-select: none; opacity: 0.6;">
           <i class="ui green circle check icon"></i> No plugins assigned to this tag
         </div>
       `);
-    }
-
-    //Load the remaining plugins to the selectable list
-    $("#selectablePluginList").html("");
-    let selectablePluginCount = 0;
-    plugin_list.forEach(plugin => {
-      if (plugin.Spec.type != 0) {
-        //This is not a router plugin, skip
-        return;
       }
-      if (!selectedPluginIDs.includes(plugin.Spec.id)) {
-        $("#selectablePluginList").append(`
+
+      //Load the remaining plugins to the selectable list
+      $("#selectablePluginList").html("");
+      let selectablePluginCount = 0;
+      plugin_list.forEach((plugin) => {
+        if (plugin.Spec.type != 0) {
+          //This is not a router plugin, skip
+          return;
+        }
+        if (!selectedPluginIDs.includes(plugin.Spec.id)) {
+          $("#selectablePluginList").append(`
           <div class="item selectablePluginItem" pluginid="${plugin.Spec.id}">
             <img class="ui avatar image" src="/api/plugins/icon?plugin_id=${plugin.Spec.id}">
             <div class="content">
@@ -324,53 +392,53 @@ function loadPluginsForTag(tag) {
             </div>
           </div>
         `);
-        selectablePluginCount++;
-      }
-    });
+          selectablePluginCount++;
+        }
+      });
 
-    if (selectablePluginCount == 0){
-      $("#selectablePluginList").append(`
+      if (selectablePluginCount == 0) {
+        $("#selectablePluginList").append(`
         <div class="item" style="pointer-events: none; user-select: none; opacity: 0.6;">
           <i class="ui green circle check icon"></i> No plugins available to assign
         </div>
       `);
-    }
+      }
 
-    bindEventsToSelectableItems();
-  });
-}
-
-//Load all the tags from the server
-function loadTags(){
-  $.get(`/api/proxy/listTags`, function(data){
-    $("#pluginTagList").find(".menu").html("");
-    if (data.error != undefined){
-      msgbox(data.error, false);
-      return;
-    }
-    $("#pluginTagList").find(".menu").html("");
-    data.forEach(tag => {
-      $("#pluginTagList").find(".menu").append(`
-        <div class="item" data-value="${tag}">${tag}</div>
-      `);
+      bindEventsToSelectableItems();
     });
-  });
+  }
 
-}
-loadTags();
-
-//This is used as a dummy function to initialize the selectable plugin list
-function initSelectablePluginList(){
-  $("#selectablePluginList").html(`<div class="item" style="pointer-events: none; user-select: none; opacity: 0.6;">
-            <i class="ui green check circle icon"></i> No selected tag
-          </div>`);
-  $.get(`/api/plugins/list`, function(data){
-      data.forEach(plugin => {
-      if (plugin.Spec.type != 0) {
-        //This is not a router plugin, skip
+  //Load all the tags from the server
+  function loadTags() {
+    $.get(`/api/proxy/listTags`, function (data) {
+      $("#pluginTagList").find(".menu").html("");
+      if (data.error != undefined) {
+        msgbox(data.error, false);
         return;
       }
-      $("#selectablePluginList").append(`
+      $("#pluginTagList").find(".menu").html("");
+      data.forEach((tag) => {
+        $("#pluginTagList").find(".menu").append(`
+        <div class="item" data-value="${tag}">${tag}</div>
+      `);
+      });
+    });
+  }
+  loadTags();
+
+  //This is used as a dummy function to initialize the selectable plugin list
+  function initSelectablePluginList() {
+    $("#selectablePluginList")
+      .html(`<div class="item" style="pointer-events: none; user-select: none; opacity: 0.6;">
+            <i class="ui green check circle icon"></i> No selected tag
+          </div>`);
+    $.get(`/api/plugins/list`, function (data) {
+      data.forEach((plugin) => {
+        if (plugin.Spec.type != 0) {
+          //This is not a router plugin, skip
+          return;
+        }
+        $("#selectablePluginList").append(`
         <div class="item" style="pointer-events: none; user-select: none; opacity: 0.6;">
           <img class="ui avatar image" src="/api/plugins/icon?plugin_id=${plugin.Spec.id}">
           <div class="content">
@@ -379,171 +447,172 @@ function initSelectablePluginList(){
           </div>
         </div>
       `);
-      
-    });
+      });
 
-    if (data.length == 0){
-      $("#selectablePluginList").append(`
+      if (data.length == 0) {
+        $("#selectablePluginList").append(`
         <div class="item" style="pointer-events: none; user-select: none; opacity: 0.6;">
           <p><i class="ui green circle check icon"></i> No plugins available to assign</p>
           <p>Plugins can be installed to Zoraxy by placing the plugin files in the plugins directory.</p>
         </div>
       `);
-    }
-  });
-  
-}
-initSelectablePluginList();
+      }
+    });
+  }
+  initSelectablePluginList();
 
-function bindEventsToSelectableItems(){
-  $(".selectablePluginItem").on("click", function(){
-    $(".selectablePluginItem.active").removeClass("active");
-    $(this).addClass("active");
-  });
+  function bindEventsToSelectableItems() {
+    $(".selectablePluginItem").on("click", function () {
+      $(".selectablePluginItem.active").removeClass("active");
+      $(this).addClass("active");
+    });
 
-  $(".selectedPluginItem").on("click", function(){
+    $(".selectedPluginItem").on("click", function () {
       $(".selectedPluginItem.active").removeClass("active");
       $(this).addClass("active");
-  });
-}
+    });
+  }
 
-//Bind events for the buttons
-function bindTagAssignButtonEvents(){
-  $(".addSelectedPluginTotagBtn").on("click", function(){
-    const selectedPlugin = $(".selectablePluginItem.active");
-    const selectedTag = $("#pluginTagList").dropdown("get value");
-    if (selectedPlugin.length == 0){
-      msgbox("Please select a plugin to add", false);
-      return;
-    }
-    if (selectedTag == ""){
-      msgbox("Please select a tag to add the plugin to", false);
-      return;
-    }
-    const pluginId = selectedPlugin.attr("pluginid");
-    addPluginToTag(pluginId, selectedTag);
-  });
-
-  $(".removeSelectedPluginFromTagBtn").on("click", function(){
-    const selectedPlugin = $(".selectedPluginItem.active");
-    const selectedTag = $("#pluginTagList").dropdown("get value");
-    if (selectedPlugin.length == 0){
-      msgbox("Please select a plugin to remove", false);
-      return;
-    }
-    if (selectedTag == ""){
-      msgbox("Please select a tag to remove the plugin from", false);
-      return;
-    }
-    const pluginId = selectedPlugin.attr("pluginid");
-    removePluginFromTag(pluginId, selectedTag);
-  });
-}
-bindTagAssignButtonEvents();
-
-function addPluginToTag(pluginId, tag){
-  $.cjax({
-    url: '/api/plugins/groups/add',
-    type: 'POST',
-    data: {plugin_id: pluginId, tag: tag},
-    success: function(data){
-      if (data.error != undefined){
-        msgbox(data.error, false);
-      }else{
-        msgbox("Plugin added to tag", true);
-      }
-      loadPluginsForTag(tag);
-    }
-  });
-}
-
-function removePluginFromTag(pluginId, tag){
-  $.cjax({
-    url: '/api/plugins/groups/remove',
-    type: 'POST',
-    data: {plugin_id: pluginId, tag: tag},
-    success: function(data){
-      if (data.error != undefined){
-        msgbox(data.error, false);
-      }else{
-        msgbox("Plugin removed from tag", true);
-      }
-      loadPluginsForTag(tag);
-    }
-  });
-}
-
-/* Plugin List */
-//Render the plugin list to Zoraxy homepage side menu
-function initPluginSideMenu(){
-  $.get(`/api/plugins/list`, function(data){
-    $("#pluginMenu").html("");
-    let enabledPluginCount = 0;
-    plugin_list = data;
-    data.forEach(plugin => {
-      if (!plugin.Enabled){
+  //Bind events for the buttons
+  function bindTagAssignButtonEvents() {
+    $(".addSelectedPluginTotagBtn").on("click", function () {
+      const selectedPlugin = $(".selectablePluginItem.active");
+      const selectedTag = $("#pluginTagList").dropdown("get value");
+      if (selectedPlugin.length == 0) {
+        msgbox("Please select a plugin to add", false);
         return;
       }
-      $("#pluginMenu").append(`
+      if (selectedTag == "") {
+        msgbox("Please select a tag to add the plugin to", false);
+        return;
+      }
+      const pluginId = selectedPlugin.attr("pluginid");
+      addPluginToTag(pluginId, selectedTag);
+    });
+
+    $(".removeSelectedPluginFromTagBtn").on("click", function () {
+      const selectedPlugin = $(".selectedPluginItem.active");
+      const selectedTag = $("#pluginTagList").dropdown("get value");
+      if (selectedPlugin.length == 0) {
+        msgbox("Please select a plugin to remove", false);
+        return;
+      }
+      if (selectedTag == "") {
+        msgbox("Please select a tag to remove the plugin from", false);
+        return;
+      }
+      const pluginId = selectedPlugin.attr("pluginid");
+      removePluginFromTag(pluginId, selectedTag);
+    });
+  }
+  bindTagAssignButtonEvents();
+
+  function addPluginToTag(pluginId, tag) {
+    $.cjax({
+      url: "/api/plugins/groups/add",
+      type: "POST",
+      data: { plugin_id: pluginId, tag: tag },
+      success: function (data) {
+        if (data.error != undefined) {
+          msgbox(data.error, false);
+        } else {
+          msgbox("Plugin added to tag", true);
+        }
+        loadPluginsForTag(tag);
+      },
+    });
+  }
+
+  function removePluginFromTag(pluginId, tag) {
+    $.cjax({
+      url: "/api/plugins/groups/remove",
+      type: "POST",
+      data: { plugin_id: pluginId, tag: tag },
+      success: function (data) {
+        if (data.error != undefined) {
+          msgbox(data.error, false);
+        } else {
+          msgbox("Plugin removed from tag", true);
+        }
+        loadPluginsForTag(tag);
+      },
+    });
+  }
+
+  /* Plugin List */
+  //Render the plugin list to Zoraxy homepage side menu
+  function initPluginSideMenu() {
+    $.get(`/api/plugins/list`, function (data) {
+      $("#pluginMenu").html("");
+      let enabledPluginCount = 0;
+      plugin_list = data;
+      data.forEach((plugin) => {
+        if (!plugin.Enabled) {
+          return;
+        }
+        $("#pluginMenu").append(`
         <a class="item" tag="pluginContextWindow" pluginid="${plugin.Spec.id}">
             <img style="width: 20px;" class="ui mini right spaced image" src="/api/plugins/icon?plugin_id=${plugin.Spec.id}"> ${plugin.Spec.name}
         </a>
       `);
-      enabledPluginCount++;
-    });
-    if (enabledPluginCount == 0){
-      $("#pluginMenu").append(`
+        enabledPluginCount++;
+      });
+      if (enabledPluginCount == 0) {
+        $("#pluginMenu").append(`
          <a class="item" style="pointer-events: none; user-select: none; opacity: 0.6;">
             <i class="green circle check icon"></i> No Plugins Installed
         </a>
       `);
-    }
+      }
 
-    //Rebind events for the plugin menu
-    $("#pluginMenu").find(".item").each(function(){
-        $(this).off("click").on("click", function(event){
-            let tabid = $(this).attr("tag");
-            openTabById(tabid, $(this));
-            loadPluginUIContextIfAvailable();
+      //Rebind events for the plugin menu
+      $("#pluginMenu")
+        .find(".item")
+        .each(function () {
+          $(this)
+            .off("click")
+            .on("click", function (event) {
+              let tabid = $(this).attr("tag");
+              openTabById(tabid, $(this));
+              loadPluginUIContextIfAvailable();
+            });
         });
+
+      /* Handling Plugin Manager State, see index.html */
+      //Callback to be called when the plugin list is updated
+      if (plugin_manager_state && !plugin_manager_state.initated) {
+        plugin_manager_state.initated = true;
+        if (plugin_manager_state.initCallback) {
+          plugin_manager_state.initCallback();
+        }
+      }
+
+      //Callback to be called when the plugin list is updated
+      if (plugin_manager_state && plugin_manager_state.listUpdateCallback) {
+        plugin_manager_state.listUpdateCallback();
+      }
     });
-
-    /* Handling Plugin Manager State, see index.html */
-    //Callback to be called when the plugin list is updated
-    if (plugin_manager_state && !plugin_manager_state.initated){
-      plugin_manager_state.initated = true;
-      if (plugin_manager_state.initCallback){
-        plugin_manager_state.initCallback();
-      }
-    }
-
-    //Callback to be called when the plugin list is updated
-    if (plugin_manager_state && plugin_manager_state.listUpdateCallback){
-      plugin_manager_state.listUpdateCallback();
-    }
-
-  });
-}
-initPluginSideMenu();
-
-function loadPluginUIContextIfAvailable(){
-  if(typeof(initPluginUIView) != "undefined"){
-    initPluginUIView();
   }
-}
+  initPluginSideMenu();
 
-function initiatePluginList(){
-  $.get(`/api/plugins/list`, function(data){
-    $("#pluginTable").html("");
+  function loadPluginUIContextIfAvailable() {
+    if (typeof initPluginUIView != "undefined") {
+      initPluginUIView();
+    }
+  }
 
-    data.forEach(plugin => {
-      let authorContact = plugin.Spec.author_contact;
-      if(!authorContact.startsWith('http')){
-        authorContact = `mailto:${authorContact}`;
-      }
+  function initiatePluginList() {
+    $.get(`/api/plugins/list`, function (data) {
+      $("#pluginTable").html("");
 
-      let versionString = `v${plugin.Spec.version_major}.${plugin.Spec.version_minor}.${plugin.Spec.version_patch}`;
-      const row = `
+      data.forEach((plugin) => {
+        let authorContact = plugin.Spec.author_contact;
+        if (!authorContact.startsWith("http")) {
+          authorContact = `mailto:${authorContact}`;
+        }
+
+        let versionString = `v${plugin.Spec.version_major}.${plugin.Spec.version_minor}.${plugin.Spec.version_patch}`;
+        const row = `
         <tr>
           <td data-label="PluginName">
             <h4 class="ui header">
@@ -556,7 +625,7 @@ function initiatePluginList(){
             </td>
           <td data-label="Descriptions">${plugin.Spec.description}<br>
           <a href="${plugin.Spec.url}" target="_blank">${plugin.Spec.url}</a></td>
-          <td data-label="Category">${plugin.Spec.type==0?"Router":"Utilities"}</td>
+          <td data-label="Category">${plugin.Spec.type == 0 ? "Router" : "Utilities"}</td>
           <td data-label="Action">
             <button onclick="uninstallPlugin('${plugin.Spec.id}', '${plugin.Spec.name}', this);" class="ui basic red icon button">
               <i class="trash icon"></i>
@@ -564,105 +633,107 @@ function initiatePluginList(){
              <button onclick="getPluginInfo('${plugin.Spec.id}', this);" class="ui basic icon button" pluginid="${plugin.Spec.id}">
               <i class="info circle icon"></i>
             </button>
-            <button onclick="stopPlugin('${plugin.Spec.id}', this);" class="ui basic button pluginEnableButton" pluginid="${plugin.Spec.id}" ${plugin.Enabled ? '' : 'style="display:none;"'}>
+            <button onclick="stopPlugin('${plugin.Spec.id}', this);" class="ui basic button pluginEnableButton" pluginid="${plugin.Spec.id}" ${plugin.Enabled ? "" : 'style="display:none;"'}>
               <i class="red stop circle icon"></i> Stop
             </button>
-            <button onclick="startPlugin('${plugin.Spec.id}', this);" class="ui basic button pluginDisableButton" pluginid="${plugin.Spec.id}" ${plugin.Enabled ? 'style="display:none;"' : ''}>
+            <button onclick="startPlugin('${plugin.Spec.id}', this);" class="ui basic button pluginDisableButton" pluginid="${plugin.Spec.id}" ${plugin.Enabled ? 'style="display:none;"' : ""}>
               <i class="green play circle icon"></i> Start
             </button>
-            ${plugin.SupportHotRebuild ? `<button onclick="rebuildPlugin('${plugin.Spec.id}', this);" class="ui basic button pluginRebuildButton" pluginid="${plugin.Spec.id}">
+            ${
+              plugin.SupportHotRebuild
+                ? `<button onclick="rebuildPlugin('${plugin.Spec.id}', this);" class="ui basic button pluginRebuildButton" pluginid="${plugin.Spec.id}">
               <i class="wrench icon"></i> Rebuild
-            </button>` : ''}
+            </button>`
+                : ""
+            }
           </td>
         </tr>
       `;
-      $("#pluginTable").append(row);
-    });
+        $("#pluginTable").append(row);
+      });
 
-    if (data.length == 0){
-      $("#pluginTable").append(`
+      if (data.length == 0) {
+        $("#pluginTable").append(`
         <tr>
           <td colspan="4" style="text-align: center;"><i class="ui green circle check icon"></i> No plugins installed</td>
         </tr>
       `);
-    }
-
-    console.log(data);
-  });
-}
-
-initiatePluginList();
-
-
-
-/* Plugin Lifecycle */
-function startPlugin(pluginId, btn=undefined){
-  if (btn) {
-    $(btn).html('<i class="spinner loading icon"></i> Starting');
-    $(btn).addClass('disabled');
-  }
-  $.cjax({
-    url: '/api/plugins/enable',
-    type: 'POST',
-    data: {plugin_id: pluginId},
-    success: function(data){
-      if (data.error != undefined){
-        msgbox(data.error, false);
-      }else{
-        msgbox("Plugin started", true);
       }
-      initiatePluginList();
-      initPluginSideMenu();
-    }
-  });
-}
 
-function stopPlugin(pluginId, btn=undefined) {
-  if (btn) {
-    $(btn).html('<i class="spinner loading icon"></i> Stopping');
-    $(btn).addClass('disabled');
+      console.log(data);
+    });
   }
-  $.cjax({
-    url: '/api/plugins/disable',
-    type: 'POST',
-    data: {plugin_id: pluginId},
-    success: function(data){
-      if (data.error != undefined){
-        msgbox(data.error, false);
-      }else{
-        msgbox("Plugin stopped", true);
-      }
-      initiatePluginList();
-      initPluginSideMenu();
-    }
-  });
-}
 
-function rebuildPlugin(pluginId, btn=undefined) {
-  if (btn) {
-    $(btn).html('<i class="spinner loading icon"></i> Rebuilding');
-    $(btn).addClass('disabled');
+  initiatePluginList();
+
+  /* Plugin Lifecycle */
+  function startPlugin(pluginId, btn = undefined) {
+    if (btn) {
+      $(btn).html('<i class="spinner loading icon"></i> Starting');
+      $(btn).addClass("disabled");
+    }
+    $.cjax({
+      url: "/api/plugins/enable",
+      type: "POST",
+      data: { plugin_id: pluginId },
+      success: function (data) {
+        if (data.error != undefined) {
+          msgbox(data.error, false);
+        } else {
+          msgbox("Plugin started", true);
+        }
+        initiatePluginList();
+        initPluginSideMenu();
+      },
+    });
   }
-  $.cjax({
-    url: '/api/plugins/rebuild',
-    type: 'POST',
-    data: {plugin_id: pluginId},
-    success: function(data){
-      if (data.error != undefined){
-        // Show build error with detailed output
-        showBuildErrorDialog(data.error);
-      }else{
-        msgbox("Plugin rebuilt successfully", true);
-      }
-      initiatePluginList();
-      initPluginSideMenu();
-    }
-  });
-}
 
-function showBuildErrorDialog(errorMessage) {
-  // Create a modal dialog to show build errors
-  let modalHtml = `
+  function stopPlugin(pluginId, btn = undefined) {
+    if (btn) {
+      $(btn).html('<i class="spinner loading icon"></i> Stopping');
+      $(btn).addClass("disabled");
+    }
+    $.cjax({
+      url: "/api/plugins/disable",
+      type: "POST",
+      data: { plugin_id: pluginId },
+      success: function (data) {
+        if (data.error != undefined) {
+          msgbox(data.error, false);
+        } else {
+          msgbox("Plugin stopped", true);
+        }
+        initiatePluginList();
+        initPluginSideMenu();
+      },
+    });
+  }
+
+  function rebuildPlugin(pluginId, btn = undefined) {
+    if (btn) {
+      $(btn).html('<i class="spinner loading icon"></i> Rebuilding');
+      $(btn).addClass("disabled");
+    }
+    $.cjax({
+      url: "/api/plugins/rebuild",
+      type: "POST",
+      data: { plugin_id: pluginId },
+      success: function (data) {
+        if (data.error != undefined) {
+          // Show build error with detailed output
+          showBuildErrorDialog(data.error);
+        } else {
+          msgbox("Plugin rebuilt successfully", true);
+        }
+        initiatePluginList();
+        initPluginSideMenu();
+      },
+    });
+  }
+
+  function showBuildErrorDialog(errorMessage) {
+    // Create a modal dialog to show build errors
+    let modalHtml = `
     <div id="buildErrorModal" class="ui modal">
       <div class="header">
         <i class="exclamation triangle icon"></i> Plugin Build Failed
@@ -682,55 +753,54 @@ function showBuildErrorDialog(errorMessage) {
       </div>
     </div>
   `;
-  
-  // Remove existing modal if any
-  $('#buildErrorModal').remove();
-  
-  // Append and show the modal
-  $('body').append(modalHtml);
-  $('#buildErrorModal').modal('show');
-}
 
-/* Plugin information */
-function getPluginInfo(pluginId, btn){
-  let payload = encodeURIComponent(JSON.stringify({plugin_id: pluginId}));
-  showSideWrapper("snippet/pluginInfo.html?t=" + Date.now() + "#" + payload);
-}
+    // Remove existing modal if any
+    $("#buildErrorModal").remove();
 
-function openPluginStore(){
-  //The Plugin Store side wrapper is replaced by the App Store tab
-  openTabById("appstore");
-}
-
-function uninstallPlugin(pluginId, pluginName, btn=undefined) {
-      if (confirm("Are you sure you want to remove " + pluginName + " plugin?")) {
-          if (btn) {
-              $(btn).html('<i class="spinner loading icon"></i>');
-              $(btn).addClass('disabled');
-          }
-          $.cjax({
-              url: '/api/plugins/store/uninstall',
-              type: 'POST',
-              data: { "pluginID": pluginId },
-              success: function(data) {
-                  if (data.error != undefined) {
-                      msgbox(data.error, false);
-                  } else {
-                      msgbox(pluginName + " uninstalled successfully", true);
-                      initiatePluginList();
-                      initPluginSideMenu();
-                  }
-              }
-          });
-      }
+    // Append and show the modal
+    $("body").append(modalHtml);
+    $("#buildErrorModal").modal("show");
   }
 
+  /* Plugin information */
+  function getPluginInfo(pluginId, btn) {
+    let payload = encodeURIComponent(JSON.stringify({ plugin_id: pluginId }));
+    showSideWrapper("snippet/pluginInfo.html?t=" + Date.now() + "#" + payload);
+  }
+
+  function openPluginStore() {
+    //The Plugin Store side wrapper is replaced by the App Store tab
+    openTabById("appstore");
+  }
+
+  function uninstallPlugin(pluginId, pluginName, btn = undefined) {
+    if (confirm("Are you sure you want to remove " + pluginName + " plugin?")) {
+      if (btn) {
+        $(btn).html('<i class="spinner loading icon"></i>');
+        $(btn).addClass("disabled");
+      }
+      $.cjax({
+        url: "/api/plugins/store/uninstall",
+        type: "POST",
+        data: { pluginID: pluginId },
+        success: function (data) {
+          if (data.error != undefined) {
+            msgbox(data.error, false);
+          } else {
+            msgbox(pluginName + " uninstalled successfully", true);
+            initiatePluginList();
+            initPluginSideMenu();
+          }
+        },
+      });
+    }
+  }
 
   /* Developer Settings */
 
   function initDeveloperSettings() {
     // Fetch the auto reload status
-    $.get('/api/plugins/developer/enableAutoReload', function(data) {
+    $.get("/api/plugins/developer/enableAutoReload", function (data) {
       if (data.error != undefined) {
         msgbox(data.error, false);
         return;
@@ -738,13 +808,13 @@ function uninstallPlugin(pluginId, pluginName, btn=undefined) {
 
       // Set the checkbox for Plugin Auto Reload
       if (data == true) {
-        $("#enablePluginAutoReload").checkbox('set checked');
+        $("#enablePluginAutoReload").checkbox("set checked");
       } else {
-        $("#enablePluginAutoReload").checkbox('set unchecked');
+        $("#enablePluginAutoReload").checkbox("set unchecked");
       }
 
       // Fetch the auto reload interval
-      $.get('/api/plugins/developer/setAutoReloadInterval', function(data) {
+      $.get("/api/plugins/developer/setAutoReloadInterval", function (data) {
         if (data.error != undefined) {
           msgbox(data.error, false);
           return;
@@ -759,61 +829,61 @@ function uninstallPlugin(pluginId, pluginName, btn=undefined) {
       });
     });
   }
-  
-  function bindEventsToDeveloperSettings(){
+
+  function bindEventsToDeveloperSettings() {
     $("#enablePluginAutoReload").checkbox({
-      onChecked: function() {
+      onChecked: function () {
         $.cjax({
-          url: '/api/plugins/developer/enableAutoReload',
-          type: 'POST',
-          data: { "enabled": true },
-          success: function(data) {
+          url: "/api/plugins/developer/enableAutoReload",
+          type: "POST",
+          data: { enabled: true },
+          success: function (data) {
             if (data.error != undefined) {
               msgbox(data.error, false);
             } else {
               msgbox("Plugin Auto Reload enabled", true);
             }
-          }
+          },
         });
       },
-      onUnchecked: function() {
+      onUnchecked: function () {
         $.cjax({
-          url: '/api/plugins/developer/enableAutoReload',
-          type: 'POST',
-          data: { "enabled": false },
-          success: function(data) {
+          url: "/api/plugins/developer/enableAutoReload",
+          type: "POST",
+          data: { enabled: false },
+          success: function (data) {
             if (data.error != undefined) {
               msgbox(data.error, false);
             } else {
               msgbox("Plugin Auto Reload disabled", true);
             }
-          }
+          },
         });
-      }
+      },
     });
 
-    $("#autoreload-interval").on("change", function() {
+    $("#autoreload-interval").on("change", function () {
       const interval = $(this).val();
       if (interval < 1 || interval > 60) {
         msgbox("Interval must be between 1 and 60 seconds", false);
         return;
       }
       $.cjax({
-        url: '/api/plugins/developer/setAutoReloadInterval',
-        type: 'POST',
-        data: { "interval": interval },
-        success: function(data) {
+        url: "/api/plugins/developer/setAutoReloadInterval",
+        type: "POST",
+        data: { interval: interval },
+        success: function (data) {
           if (data.error != undefined) {
             msgbox(data.error, false);
           } else {
-            msgbox("Auto Reload Interval updated to " + interval + " seconds", true);
+            msgbox(
+              "Auto Reload Interval updated to " + interval + " seconds",
+              true,
+            );
           }
-        }
+        },
       });
     });
-
-    
-
   }
 
   initDeveloperSettings();
@@ -821,6 +891,3 @@ function uninstallPlugin(pluginId, pluginName, btn=undefined) {
   // other webmin components loaded dynamically via ajax.
   $("#pluginDeveloperSettings").accordion();
 </script>
-
-
-
