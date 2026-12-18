@@ -543,9 +543,10 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 				// e.g. PathPrefix=/proxy, backend returns Location: /bar, rewrite to /proxy/bar
 				locationRewrite = trimmedPrefix + originLocation
 			}
-		} else {
-			// Relative path. Do not modifiy location header
 		}
+		// } else {
+		// 	//Relative path. Do not modifiy location header
+		// }
 
 		// Custom redirection to this rproxy relative path
 		res.Header.Set("Location", locationRewrite)
