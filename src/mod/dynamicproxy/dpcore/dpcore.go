@@ -89,6 +89,7 @@ type ResponseRewriteRuleSet struct {
 	NoRemoveUserAgentHeader        bool   // Do not remove User-Agent header from server response (advanced usecase)
 	DisableChunkedTransferEncoding bool   // Disable chunked transfer encoding
 	ForceHTTP11                    bool   // Force use HTTP/1.1 for upstream connection
+	EnableNTLM                     bool   // Pin one upstream connection to each client connection, required by NTLM / Negotiate authentication
 	AllowConnect                   bool   // Allow HTTP CONNECT tunneling; when true the target is validated against ProxyDomain
 	AllowUpgrade                   bool   // Allow generic HTTP protocol upgrades (e.g. TS2021) to be forwarded to the upstream
 
@@ -426,7 +427,16 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 	needClone := false
 	var trc *http.Transport
 
-	if tr, ok := transport.(*http.Transport); ok {
+	var pinned http.RoundTripper
+	if rrr.EnableNTLM {
+		// The pinned transport already speaks HTTP/1.1 only and carries the SNI,
+		// and it must not be cloned per request: a clone has its own connections
+		pinned = p.pinnedTransport(req, outreq.Host)
+	}
+
+	if pinned != nil {
+		transport = pinned
+	} else if tr, ok := transport.(*http.Transport); ok {
 		// HTTP/2 has no upgrade mechanism, so an upgrade request must use HTTP/1.1 upstream
 		if rrr.ForceHTTP11 || reqUpType != "" {
 			trc = tr.Clone()

@@ -696,6 +696,19 @@
                   ></label
                 >
               </div>
+              <br />
+              <div class="ui checkbox" style="margin-top: 0.4em">
+                <input type="checkbox" class="EnableNTLM" />
+                <label
+                  >Enable NTLM / Negotiate Authentication<br />
+                  <small
+                    >Give every client connection its own upstream connection,
+                    as required by NTLM (e.g. Exchange, IIS with Windows
+                    Authentication). This host is served over HTTP/1.1
+                    only</small
+                  ></label
+                >
+              </div>
             </div>
           </div>
           <!-- WebSocket-->
@@ -1856,6 +1869,7 @@
       ".DisableChunkedTransferEncoding",
     )[0].checked;
     let forceHTTP11 = $(editor).find(".ForceHTTP11")[0].checked;
+    let enableNTLM = $(editor).find(".EnableNTLM")[0].checked;
     let disableWebSocket = !$(editor).find(".EnableWebSocket")[0].checked;
     let websocketTimeout =
       parseInt($(editor).find(".WebsocketTimeout").val()) || 0;
@@ -1928,6 +1942,7 @@
       rate: requireRateLimit,
       dChunkedEnc: disableChunkedTransferEncoding,
       forceHTTP11: forceHTTP11,
+      enableNTLM: enableNTLM,
       disableWebSocket: disableWebSocket,
       websocketTimeout: websocketTimeout,
       enableTimeoutRefreshOnActivity: enableTimeoutRefreshOnActivity,
@@ -2917,6 +2932,12 @@
     editor.find(".ForceHTTP11").off("change");
     editor.find(".ForceHTTP11").prop("checked", subd.ForceHTTP11);
     editor.find(".ForceHTTP11").on("change", function () {
+      saveProxyInlineEdit(uuid);
+    });
+
+    editor.find(".EnableNTLM").off("change");
+    editor.find(".EnableNTLM").prop("checked", subd.EnableNTLM);
+    editor.find(".EnableNTLM").on("change", function () {
       saveProxyInlineEdit(uuid);
     });
 

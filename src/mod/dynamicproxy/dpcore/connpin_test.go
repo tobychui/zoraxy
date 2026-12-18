@@ -1,0 +1,226 @@
+package dpcore_test
+
+import (
+	"context"
+	"crypto/tls"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"sync"
+	"testing"
+	"time"
+
+	"imuslab.com/zoraxy/mod/dynamicproxy/dpcore"
+)
+
+// connAuthBackend imitates an upstream with connection-oriented authentication
+// (like IIS with NTLM): a request carrying X-Login authenticates the whole
+// connection, and every later request on that connection is served as that
+// user. It answers with "<connection id>|<user>".
+type connAuthBackend struct {
+	*httptest.Server
+
+	mu     sync.Mutex
+	nextID int
+	ids    map[net.Conn]int
+	users  map[net.Conn]string
+	closed chan int // ids of closed connections
+}
+
+type backendConnKey struct{}
+
+func newConnAuthBackend(t *testing.T, useTLS bool) *connAuthBackend {
+	t.Helper()
+	b := &connAuthBackend{
+		ids:    map[net.Conn]int{},
+		users:  map[net.Conn]string{},
+		closed: make(chan int, 16),
+	}
+	b.Server = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c := r.Context().Value(backendConnKey{}).(net.Conn)
+		b.mu.Lock()
+		if login := r.Header.Get("X-Login"); login != "" {
+			b.users[c] = login
+		}
+		id, user := b.ids[c], b.users[c]
+		b.mu.Unlock()
+		_, _ = io.WriteString(w, string(rune('0'+id))+"|"+user)
+	}))
+	b.Config.ConnContext = func(ctx context.Context, c net.Conn) context.Context {
+		b.mu.Lock()
+		b.nextID++
+		b.ids[c] = b.nextID
+		b.mu.Unlock()
+		return context.WithValue(ctx, backendConnKey{}, c)
+	}
+	b.Config.ConnState = func(c net.Conn, state http.ConnState) {
+		if state == http.StateClosed {
+			b.mu.Lock()
+			id := b.ids[c]
+			b.mu.Unlock()
+			b.closed <- id
+		}
+	}
+	if useTLS {
+		b.StartTLS()
+	} else {
+		b.Start()
+	}
+	t.Cleanup(b.Close)
+	return b
+}
+
+// newPinningFrontend starts a proxy in front of target. With tracked set, its
+// server has the ConnPinTracker hooks installed like the Zoraxy listeners.
+func newPinningFrontend(t *testing.T, target string, enableNTLM, tracked bool) *httptest.Server {
+	t.Helper()
+	u, err := url.Parse(target)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	proxy := dpcore.NewDynamicProxyCore(u, "", &dpcore.DpcoreOptions{IgnoreTLSVerification: true})
+	front := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = proxy.ServeHTTP(w, r, &dpcore.ResponseRewriteRuleSet{
+			ProxyDomain:  u.Host,
+			OriginalHost: r.Host,
+			EnableNTLM:   enableNTLM,
+		})
+	}))
+	if tracked {
+		tracker := &dpcore.ConnPinTracker{}
+		front.Config.ConnContext = tracker.ConnContext
+		front.Config.ConnState = tracker.ConnState
+	}
+	front.Start()
+	t.Cleanup(front.Close)
+	return front
+}
+
+// newClient returns a HTTP client with its own single keep-alive connection.
+func newClient(t *testing.T) *http.Client {
+	t.Helper()
+	tr := &http.Transport{MaxConnsPerHost: 1}
+	t.Cleanup(tr.CloseIdleConnections)
+	return &http.Client{Transport: tr}
+}
+
+func get(t *testing.T, c *http.Client, url, login string) string {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatalf("new request: %v", err)
+	}
+	if login != "" {
+		req.Header.Set("X-Login", login)
+	}
+	res, err := c.Do(req)
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	body, _ := io.ReadAll(res.Body)
+	return string(body)
+}
+
+// A client connection must keep its upstream connection, otherwise a
+// multi-step handshake is spread over several upstream connections.
+func TestConnPinKeepsClientOnOneUpstreamConnection(t *testing.T) {
+	backend := newConnAuthBackend(t, false)
+	front := newPinningFrontend(t, backend.URL, true, true)
+	client := newClient(t)
+
+	first := get(t, client, front.URL, "alice")
+	for i := 0; i < 3; i++ {
+		if got := get(t, client, front.URL, ""); got != first {
+			t.Fatalf("request %d answered %q, want %q (same connection, still alice)", i, got, first)
+		}
+	}
+}
+
+// The upstream connection authenticated by one client must never serve
+// another client.
+func TestConnPinIsolatesClients(t *testing.T) {
+	backend := newConnAuthBackend(t, false)
+	front := newPinningFrontend(t, backend.URL, true, true)
+	alice, bob := newClient(t), newClient(t)
+
+	if got := get(t, alice, front.URL, "alice"); got != "1|alice" {
+		t.Fatalf("alice got %q, want %q", got, "1|alice")
+	}
+	if got := get(t, bob, front.URL, ""); got != "2|" {
+		t.Fatalf("bob got %q, want his own unauthenticated connection %q", got, "2|")
+	}
+	if got := get(t, alice, front.URL, ""); got != "1|alice" {
+		t.Fatalf("alice got %q, want %q", got, "1|alice")
+	}
+}
+
+// When the client connection closes, its upstream connection is closed too,
+// so that an authenticated upstream connection cannot outlive its client.
+func TestConnPinClosesUpstreamWithClient(t *testing.T) {
+	backend := newConnAuthBackend(t, false)
+	front := newPinningFrontend(t, backend.URL, true, true)
+	client := newClient(t)
+
+	get(t, client, front.URL, "alice")
+	client.Transport.(*http.Transport).CloseIdleConnections()
+
+	select {
+	case id := <-backend.closed:
+		if id != 1 {
+			t.Fatalf("closed upstream connection %d, want 1", id)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("upstream connection still open after the client connection closed")
+	}
+
+	// A new client connection starts unauthenticated on a new upstream connection
+	if got := get(t, client, front.URL, ""); got != "2|" {
+		t.Fatalf("new client connection got %q, want %q", got, "2|")
+	}
+}
+
+// A server without the tracker hooks (e.g. HTTP/3) cannot pin. Requests must
+// still be proxied, over the shared transport.
+func TestConnPinWithoutTrackerFallsBack(t *testing.T) {
+	backend := newConnAuthBackend(t, false)
+	front := newPinningFrontend(t, backend.URL, true, false)
+
+	if got := get(t, newClient(t), front.URL, "alice"); got != "1|alice" {
+		t.Fatalf("got %q, want %q", got, "1|alice")
+	}
+}
+
+// A pinned connection to an upstream addressed by IP still sends the request
+// host as SNI, like the shared transport does.
+func TestConnPinUsesRequestHostAsSNI(t *testing.T) {
+	backend := newConnAuthBackend(t, true)
+	var mu sync.Mutex
+	var gotSNI string
+	backend.TLS.GetConfigForClient = func(chi *tls.ClientHelloInfo) (*tls.Config, error) {
+		mu.Lock()
+		gotSNI = chi.ServerName
+		mu.Unlock()
+		return nil, nil
+	}
+	front := newPinningFrontend(t, backend.URL, true, true)
+
+	req, _ := http.NewRequest(http.MethodGet, front.URL, nil)
+	req.Host = "mail.example.com"
+	res, err := newClient(t).Do(req)
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", res.StatusCode)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if gotSNI != "mail.example.com" {
+		t.Fatalf("upstream SNI = %q, want %q", gotSNI, "mail.example.com")
+	}
+}

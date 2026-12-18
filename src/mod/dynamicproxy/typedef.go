@@ -136,6 +136,8 @@ type Router struct {
 	h3Server *http3.Server  // HTTP/3 (QUIC) server, nil when disabled
 	h3Conn   net.PacketConn // UDP connection serving the HTTP/3 listener; closed on shutdown
 
+	connPins dpcore.ConnPinTracker // Upstream connections pinned to client connections, see ProxyEndpoint.EnableNTLM
+
 	tlsListener      net.Listener // TLS listener, handle SNI routing
 	tlsBehaviorMutex sync.RWMutex // Mutex for tlsBehavior map
 	tlsRedirectStop  chan bool    // Stop channel for tls redirection server
@@ -345,6 +347,9 @@ type ProxyEndpoint struct {
 	// Chunked Transfer Encoding
 	DisableChunkedTransferEncoding bool // Disable chunked transfer encoding for this endpoint
 	ForceHTTP11                    bool // Force use HTTP/1.1 for upstream connection
+
+	// Connection-oriented authentication (NTLM / Negotiate)
+	EnableNTLM bool // Pin one upstream connection to each client connection and serve this endpoint over HTTP/1.1 only
 
 	// Access Control
 	AccessFilterUUID string // Access filter ID
