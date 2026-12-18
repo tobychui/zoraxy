@@ -88,6 +88,12 @@ jobs:
           go-version: "stable"
           cache-dependency-path: src/go.sum
 
+      - name: Install gofumpt
+        run: go install mvdan.cc/gofumpt@latest
+
+      - name: Formatting gate (gofumpt)
+        run: test -z "$(gofumpt -l .)" || { echo 'Unformatted files:'; gofumpt -l .; exit 1; }
+
       - name: Formatting gate (gofmt/goimports)
         run: test -z "$(gofmt -l .)" || { echo 'Unformatted files:'; gofmt -l .; exit 1; }
 
