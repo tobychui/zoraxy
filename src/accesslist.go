@@ -407,9 +407,10 @@ func handleListWhitelisted(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resulst := []*access.WhitelistEntry{}
-	if bltype == "country" {
+	switch bltype {
+	case "country":
 		resulst = rule.GetAllWhitelistedCountryCode()
-	} else if bltype == "ip" {
+	case "ip":
 		resulst = rule.GetAllWhitelistedIp()
 	}
 

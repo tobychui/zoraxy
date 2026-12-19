@@ -66,7 +66,7 @@ func minTlsVersionStringToUint16(version string) uint16 {
 func handleSetTlsMinVersion(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
-		var minTLSVersion string = "1.2" // Default to 1.2
+		minTLSVersion := "1.2" // Default to 1.2
 		if sysdb.KeyExists("settings", "minTLSVersion") {
 			sysdb.Read("settings", "minTLSVersion", &minTLSVersion)
 		}

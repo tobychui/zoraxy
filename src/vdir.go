@@ -48,7 +48,8 @@ func ReverseProxyListVdir(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var targetEndpoint *dynamicproxy.ProxyEndpoint
-	if eptype == "host" {
+	switch eptype {
+	case "host":
 		endpoint, err := utils.PostPara(r, "ep")
 		if err != nil {
 			utils.SendErrorResponse(w, "endpoint not defined")
@@ -60,9 +61,9 @@ func ReverseProxyListVdir(w http.ResponseWriter, r *http.Request) {
 			utils.SendErrorResponse(w, "target endpoint not found")
 			return
 		}
-	} else if eptype == "root" {
+	case "root":
 		targetEndpoint = dynamicProxyRouter.Root
-	} else {
+	default:
 		utils.SendErrorResponse(w, "invalid type given")
 		return
 	}
@@ -121,14 +122,15 @@ func ReverseProxyAddVdir(w http.ResponseWriter, r *http.Request) {
 
 	// Load the target proxy endpoint from runtime
 	var targetProxyEndpoint *dynamicproxy.ProxyEndpoint
-	if eptype == "root" {
+	switch eptype {
+	case "root":
 		// Check if root is running at reverse proxy mode
 		if dynamicProxyRouter.Root.DefaultSiteOption != dynamicproxy.DefaultSite_ReverseProxy {
 			utils.SendErrorResponse(w, "virtual directory can only be added to root router under proxy mode")
 			return
 		}
 		targetProxyEndpoint = dynamicProxyRouter.Root
-	} else if eptype == "host" {
+	case "host":
 		endpointID, err := utils.PostPara(r, "endpoint")
 		if err != nil {
 			utils.SendErrorResponse(w, "endpoint not defined")
@@ -142,7 +144,7 @@ func ReverseProxyAddVdir(w http.ResponseWriter, r *http.Request) {
 		}
 
 		targetProxyEndpoint = loadedEndpoint
-	} else {
+	default:
 		utils.SendErrorResponse(w, "invalid proxy type given")
 		return
 	}
@@ -186,9 +188,10 @@ func ReverseProxyDeleteVdir(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var targetEndpoint *dynamicproxy.ProxyEndpoint
-	if eptype == "root" {
+	switch eptype {
+	case "root":
 		targetEndpoint = dynamicProxyRouter.Root
-	} else if eptype == "host" {
+	case "host":
 		// Proxy rule
 		matchingPath, err := utils.PostPara(r, "path")
 		if err != nil {
@@ -203,7 +206,7 @@ func ReverseProxyDeleteVdir(w http.ResponseWriter, r *http.Request) {
 		}
 
 		targetEndpoint = ept
-	} else {
+	default:
 		utils.SendErrorResponse(w, "invalid endpoint type")
 		return
 	}
@@ -265,9 +268,10 @@ func ReverseProxyEditVdir(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var targetEndpoint *dynamicproxy.ProxyEndpoint
-	if eptype == "root" {
+	switch eptype {
+	case "root":
 		targetEndpoint = dynamicProxyRouter.Root
-	} else if eptype == "host" {
+	case "host":
 		// Proxy rule
 		matchingPath, err := utils.PostPara(r, "path")
 		if err != nil {
@@ -282,7 +286,7 @@ func ReverseProxyEditVdir(w http.ResponseWriter, r *http.Request) {
 		}
 
 		targetEndpoint = ept
-	} else {
+	default:
 		utils.SendErrorResponse(w, "invalid endpoint type given")
 		return
 	}

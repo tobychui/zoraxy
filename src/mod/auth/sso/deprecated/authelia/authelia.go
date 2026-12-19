@@ -39,7 +39,8 @@ func NewAutheliaRouter(options *AutheliaRouterOptions) *AutheliaRouter {
 
 // HandleSetAutheliaURLAndHTTPS is the internal handler for setting the Authelia URL and HTTPS
 func (ar *AutheliaRouter) HandleSetAutheliaURLAndHTTPS(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodGet {
+	switch r.Method {
+	case http.MethodGet:
 		// Return the current settings
 		js, _ := json.Marshal(map[string]interface{}{
 			"useHTTPS":    ar.options.UseHTTPS,
@@ -48,7 +49,7 @@ func (ar *AutheliaRouter) HandleSetAutheliaURLAndHTTPS(w http.ResponseWriter, r 
 
 		utils.SendJSONResponse(w, string(js))
 		return
-	} else if r.Method == http.MethodPost {
+	case http.MethodPost:
 		// Update the settings
 		autheliaURL, err := utils.PostPara(r, "autheliaURL")
 		if err != nil {
@@ -70,7 +71,7 @@ func (ar *AutheliaRouter) HandleSetAutheliaURLAndHTTPS(w http.ResponseWriter, r 
 		ar.options.Database.Write("authelia", "useHTTPS", useHTTPS)
 
 		utils.SendOK(w)
-	} else {
+	default:
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}

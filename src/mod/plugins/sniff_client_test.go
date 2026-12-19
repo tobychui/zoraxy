@@ -444,7 +444,7 @@ func TestSniffUsesAReplacedDefaultTransport(t *testing.T) {
 	t.Cleanup(func() { http.DefaultTransport = original })
 	replaced := &wrappedTransport{RoundTripper: original}
 	http.DefaultTransport = replaced
-	var got http.RoundTripper = sniffTransport()
+	got := sniffTransport()
 	if got != http.RoundTripper(replaced) {
 		t.Fatalf("sniff transport = %T, want the replaced http.DefaultTransport", got)
 	}
@@ -452,7 +452,7 @@ func TestSniffUsesAReplacedDefaultTransport(t *testing.T) {
 
 // The stock transport keeps its settings and gets the larger idle pool.
 func TestSniffTransportClonesTheStockTransport(t *testing.T) {
-	var rt http.RoundTripper = sniffTransport()
+	rt := sniffTransport()
 	got, ok := rt.(*http.Transport)
 	if !ok {
 		t.Fatalf("sniff transport = %T, want *http.Transport", rt)

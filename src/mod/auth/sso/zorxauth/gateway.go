@@ -409,13 +409,7 @@ func (gs *GatewayServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// User can access this host
-	rememberMe := false
-	if r.FormValue("remember_me") == "on" || strings.EqualFold(r.FormValue("remember_me"), "true") {
-		rememberMe = true
-	}
-	if r.FormValue("rememberMe") == "on" || strings.EqualFold(r.FormValue("rememberMe"), "true") {
-		rememberMe = true
-	}
+	rememberMe := r.FormValue("rememberMe") == "on" || strings.EqualFold(r.FormValue("rememberMe"), "true")
 
 	// If 2FA is enabled for this user, pause here and issue a short-lived pending
 	// TOTP session so the client can supply the authenticator code.
@@ -512,7 +506,7 @@ func (gs *GatewayServer) handleLogout(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// Replace template placeholder with actual username
-		pageContent := strings.Replace(string(logoutHTML), "{{username}}", username, -1)
+		pageContent := strings.ReplaceAll(string(logoutHTML), "{{username}}", username)
 
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusOK)

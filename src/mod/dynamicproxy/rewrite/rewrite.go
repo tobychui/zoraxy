@@ -39,10 +39,11 @@ func SplitUpDownStreamHeaders(rewriteOptions *HeaderRewriteOptions) ([][]string,
 		}
 
 		// Assign to slice
-		if customHeader.Direction == HeaderDirection_ZoraxyToUpstream {
+		switch customHeader.Direction {
+		case HeaderDirection_ZoraxyToUpstream:
 			upstreamHeaders[upstreamHeaderCounter] = thisHeaderSet
 			upstreamHeaderCounter++
-		} else if customHeader.Direction == HeaderDirection_ZoraxyToDownstream {
+		case HeaderDirection_ZoraxyToDownstream:
 			downstreamHeaders[downstreamHeaderCounter] = thisHeaderSet
 			downstreamHeaderCounter++
 		}

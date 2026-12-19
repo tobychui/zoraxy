@@ -14,11 +14,11 @@ func newDialer(config *configuration) *defaultDialer {
 	return &defaultDialer{timeout: config.DialTimeout, logger: config.Logger}
 }
 
-func (this *defaultDialer) Dial(address string) Socket {
-	if socket, err := net.DialTimeout("tcp", address, this.timeout); err == nil {
+func (d *defaultDialer) Dial(address string) Socket {
+	if socket, err := net.DialTimeout("tcp", address, d.timeout); err == nil {
 		return socket
 	} else {
-		this.logger.Printf("Unable to establish connection to [%s]: %s", address, err)
+		d.logger.Printf("Unable to establish connection to [%s]: %s", address, err)
 	}
 
 	return nil

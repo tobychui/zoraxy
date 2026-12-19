@@ -158,7 +158,8 @@ func (a *AutoRenewer) HandleSetAutoRenewDomains(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	if opr == "setSelected" {
+	switch opr {
+	case "setSelected":
 		files, err := utils.PostPara(r, "domains")
 		if err != nil {
 			utils.SendErrorResponse(w, "Domains is not defined")
@@ -178,11 +179,11 @@ func (a *AutoRenewer) HandleSetAutoRenewDomains(w http.ResponseWriter, r *http.R
 		a.RenewerConfig.FilesToRenew = matchingRuleFiles
 		a.saveRenewConfigToFile()
 		utils.SendOK(w)
-	} else if opr == "setAuto" {
+	case "setAuto":
 		a.RenewerConfig.RenewAll = true
 		a.saveRenewConfigToFile()
 		utils.SendOK(w)
-	} else {
+	default:
 		utils.SendErrorResponse(w, "invalid operation given")
 	}
 }
@@ -230,10 +231,11 @@ func (a *AutoRenewer) HandleRenewNow(w http.ResponseWriter, r *http.Request) {
 
 // HandleAutoRenewEnable get and set the auto renew enable state
 func (a *AutoRenewer) HandleAutoRenewEnable(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodGet {
+	switch r.Method {
+	case http.MethodGet:
 		js, _ := json.Marshal(a.RenewerConfig.Enabled)
 		utils.SendJSONResponse(w, string(js))
-	} else if r.Method == http.MethodPost {
+	case http.MethodPost:
 		val, err := utils.PostBool(r, "enable")
 		if err != nil {
 			utils.SendErrorResponse(w, "invalid or empty enable state")
@@ -254,17 +256,18 @@ func (a *AutoRenewer) HandleAutoRenewEnable(w http.ResponseWriter, r *http.Reque
 			a.Logf("ACME auto renew disabled", nil)
 			a.StopAutoRenewTicker()
 		}
-	} else {
+	default:
 		http.Error(w, "405 - Method not allowed", http.StatusMethodNotAllowed)
 	}
 }
 
 func (a *AutoRenewer) HandleACMEEmail(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodGet {
+	switch r.Method {
+	case http.MethodGet:
 		// Return the current email to user
 		js, _ := json.Marshal(a.RenewerConfig.Email)
 		utils.SendJSONResponse(w, string(js))
-	} else if r.Method == http.MethodPost {
+	case http.MethodPost:
 		email, err := utils.PostPara(r, "set")
 		if err != nil {
 			utils.SendErrorResponse(w, "invalid or empty email given")
@@ -283,7 +286,7 @@ func (a *AutoRenewer) HandleACMEEmail(w http.ResponseWriter, r *http.Request) {
 		a.saveRenewConfigToFile()
 
 		utils.SendOK(w)
-	} else {
+	default:
 		http.Error(w, "405 - Method not allowed", http.StatusMethodNotAllowed)
 	}
 }

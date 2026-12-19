@@ -355,7 +355,7 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 	if rrr.HostHeaderOverwrite != "" {
 		// Use user defined overwrite header value, see issue #255
 		outreq.Host = rrr.HostHeaderOverwrite
-	} else if !(rrr.UseTLS && isExternalDomainName(rrr.ProxyDomain)) {
+	} else if !rrr.UseTLS || !isExternalDomainName(rrr.ProxyDomain) {
 		// Always use the original host, see issue #164
 		outreq.Host = rrr.OriginalHost
 	}

@@ -134,7 +134,7 @@ func wmicGetinfo(wmicName string, itemName string) []string {
 		if strings.Contains(strConfig, "=") {
 			strSplitedConfig := strings.SplitN(strConfig, "=", 2)
 			if strSplitedConfig[0] == itemName {
-				strSplitedConfigReplaced := strings.Replace(strSplitedConfig[1], "\r", "", -1)
+				strSplitedConfigReplaced := strings.ReplaceAll(strSplitedConfig[1], "\r", "")
 				InfoStorage = append(InfoStorage, strSplitedConfigReplaced)
 			}
 		}

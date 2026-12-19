@@ -39,7 +39,8 @@ func NewAuthentikRouter(options *AuthentikRouterOptions) *AuthentikRouter {
 
 // HandleSetAuthentikURLAndHTTPS is the internal handler for setting the Authentik URL and HTTPS
 func (ar *AuthentikRouter) HandleSetAuthentikURLAndHTTPS(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodGet {
+	switch r.Method {
+	case http.MethodGet:
 		// Return the current settings
 		js, _ := json.Marshal(map[string]interface{}{
 			"useHTTPS":     ar.options.UseHTTPS,
@@ -48,7 +49,7 @@ func (ar *AuthentikRouter) HandleSetAuthentikURLAndHTTPS(w http.ResponseWriter, 
 
 		utils.SendJSONResponse(w, string(js))
 		return
-	} else if r.Method == http.MethodPost {
+	case http.MethodPost:
 		// Update the settings
 		AuthentikURL, err := utils.PostPara(r, "authentikURL")
 		if err != nil {
@@ -70,7 +71,7 @@ func (ar *AuthentikRouter) HandleSetAuthentikURLAndHTTPS(w http.ResponseWriter, 
 		ar.options.Database.Write("authentik", "useHTTPS", useHTTPS)
 
 		utils.SendOK(w)
-	} else {
+	default:
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}

@@ -22,19 +22,19 @@ func newProxy(client, server Socket) *defaultProxy {
 	}
 }
 
-func (this *defaultProxy) Proxy() {
-	go this.streamAndClose(this.client, this.server)
-	go this.streamAndClose(this.server, this.client)
-	this.closeSockets()
+func (p *defaultProxy) Proxy() {
+	go p.streamAndClose(p.client, p.server)
+	go p.streamAndClose(p.server, p.client)
+	p.closeSockets()
 }
 
-func (this *defaultProxy) streamAndClose(reader, writer Socket) {
+func (p *defaultProxy) streamAndClose(reader, writer Socket) {
 	_, _ = io.Copy(writer, reader)
 
 	tryCloseRead(reader)
 	tryCloseWrite(writer)
 
-	this.waiter.Done()
+	p.waiter.Done()
 }
 
 func tryCloseRead(socket Socket) {
@@ -49,8 +49,8 @@ func tryCloseWrite(socket Socket) {
 	}
 }
 
-func (this *defaultProxy) closeSockets() {
-	this.waiter.Wait()
-	_ = this.client.Close()
-	_ = this.server.Close()
+func (p *defaultProxy) closeSockets() {
+	p.waiter.Wait()
+	_ = p.client.Close()
+	_ = p.server.Close()
 }

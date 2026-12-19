@@ -33,7 +33,8 @@ func HandleGuidedStepCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if stepNo == 1 {
+	switch stepNo {
+	case 1:
 		isListening, err := isLocalhostListening()
 		if err != nil {
 			utils.SendErrorResponse(w, err.Error())
@@ -42,7 +43,7 @@ func HandleGuidedStepCheck(w http.ResponseWriter, r *http.Request) {
 
 		js, _ := json.Marshal(isListening)
 		utils.SendJSONResponse(w, string(js))
-	} else if stepNo == 2 {
+	case 2:
 		publicIp, err := getPublicIPAddress()
 		if err != nil {
 			utils.SendErrorResponse(w, err.Error())
@@ -55,7 +56,7 @@ func HandleGuidedStepCheck(w http.ResponseWriter, r *http.Request) {
 
 		js, _ := json.Marshal(httpServerReachable)
 		utils.SendJSONResponse(w, string(js))
-	} else if stepNo == 3 {
+	case 3:
 		domain, err := utils.GetPara(r, "domain")
 		if err != nil {
 			utils.SendErrorResponse(w, "domain cannot be empty")
@@ -75,7 +76,7 @@ func HandleGuidedStepCheck(w http.ResponseWriter, r *http.Request) {
 		httpServerReachable := isHTTPServerAvailable(domain)
 		js, _ := json.Marshal(httpServerReachable)
 		utils.SendJSONResponse(w, string(js))
-	} else if stepNo == 10 {
+	case 10:
 		// Resolve public Ip address for tour
 		publicIp, err := getPublicIPAddress()
 		if err != nil {
@@ -84,7 +85,7 @@ func HandleGuidedStepCheck(w http.ResponseWriter, r *http.Request) {
 		}
 		js, _ := json.Marshal(publicIp)
 		utils.SendJSONResponse(w, string(js))
-	} else {
+	default:
 		utils.SendErrorResponse(w, "invalid step number")
 	}
 }

@@ -1229,7 +1229,8 @@ on this endpoint by its username
 if request is POST, the handler will write the results to proxy config
 */
 func UpdateProxyBasicAuthCredentials(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodGet {
+	switch r.Method {
+	case http.MethodGet:
 		ep, err := utils.GetPara(r, "ep")
 		if err != nil {
 			utils.SendErrorResponse(w, "Invalid ep given")
@@ -1251,7 +1252,7 @@ func UpdateProxyBasicAuthCredentials(w http.ResponseWriter, r *http.Request) {
 		js, _ := json.Marshal(usernames)
 		utils.SendJSONResponse(w, string(js))
 
-	} else if r.Method == http.MethodPost {
+	case http.MethodPost:
 		// Write to target
 		ep, err := utils.PostPara(r, "ep")
 		if err != nil {
@@ -1321,7 +1322,7 @@ func UpdateProxyBasicAuthCredentials(w http.ResponseWriter, r *http.Request) {
 		// Replace runtime configuration
 		targetProxy.UpdateToRuntime()
 		utils.SendOK(w)
-	} else {
+	default:
 		http.Error(w, "invalid usage", http.StatusMethodNotAllowed)
 	}
 }
@@ -1844,7 +1845,8 @@ func ReverseProxyListDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if eptype == "host" {
+	switch eptype {
+	case "host":
 		epname, err := utils.PostPara(r, "epname")
 		if err != nil {
 			utils.SendErrorResponse(w, "epname not defined")
@@ -1859,10 +1861,10 @@ func ReverseProxyListDetail(w http.ResponseWriter, r *http.Request) {
 		targetEndpoint := dynamicproxy.CopyEndpoint(endpointRaw.(*dynamicproxy.ProxyEndpoint))
 		js, _ := json.Marshal(targetEndpoint)
 		utils.SendJSONResponse(w, string(js))
-	} else if eptype == "root" {
+	case "root":
 		js, _ := json.Marshal(dynamicProxyRouter.Root)
 		utils.SendJSONResponse(w, string(js))
-	} else {
+	default:
 		utils.SendErrorResponse(w, "Invalid type given")
 	}
 }
@@ -1891,7 +1893,8 @@ func ReverseProxyList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if eptype == "host" {
+	switch eptype {
+	case "host":
 		results := []*dynamicproxy.ProxyEndpoint{}
 		dynamicProxyRouter.ProxyEndpoints.Range(func(key, value interface{}) bool {
 			thisEndpoint := dynamicproxy.CopyEndpoint(value.(*dynamicproxy.ProxyEndpoint))
@@ -1914,10 +1917,10 @@ func ReverseProxyList(w http.ResponseWriter, r *http.Request) {
 
 		js, _ := json.Marshal(results)
 		utils.SendJSONResponse(w, string(js))
-	} else if eptype == "root" {
+	case "root":
 		js, _ := json.Marshal(dynamicProxyRouter.Root)
 		utils.SendJSONResponse(w, string(js))
-	} else {
+	default:
 		utils.SendErrorResponse(w, "Invalid type given")
 	}
 }
@@ -1972,7 +1975,8 @@ func HandleUpdatePort80Listener(w http.ResponseWriter, r *http.Request) {
 
 // Handle https redirect
 func HandleUpdateHttpsRedirect(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodGet {
+	switch r.Method {
+	case http.MethodGet:
 		currentRedirectToHttps := false
 		// Load the current status
 		err := sysdb.Read("settings", "redirect", &currentRedirectToHttps)
@@ -1982,7 +1986,7 @@ func HandleUpdateHttpsRedirect(w http.ResponseWriter, r *http.Request) {
 		}
 		js, _ := json.Marshal(currentRedirectToHttps)
 		utils.SendJSONResponse(w, string(js))
-	} else if r.Method == http.MethodPost {
+	case http.MethodPost:
 		useRedirect, err := utils.PostBool(r, "set")
 		if err != nil {
 			utils.SendErrorResponse(w, "status not set")
@@ -2004,7 +2008,7 @@ func HandleUpdateHttpsRedirect(w http.ResponseWriter, r *http.Request) {
 		}
 
 		utils.SendOK(w)
-	} else {
+	default:
 		http.Error(w, "405 - Method not allowed", http.StatusMethodNotAllowed)
 	}
 }
@@ -2305,20 +2309,18 @@ func HandleCustomHeaderAdd(w http.ResponseWriter, r *http.Request) {
 
 	// Create a Custom Header Definition type
 	var rewriteDirection rewrite.HeaderDirection
-	if direction == "toOrigin" {
+	switch direction {
+	case "toOrigin":
 		rewriteDirection = rewrite.HeaderDirection_ZoraxyToUpstream
-	} else if direction == "toClient" {
+	case "toClient":
 		rewriteDirection = rewrite.HeaderDirection_ZoraxyToDownstream
-	} else {
+	default:
 		// Unknown direction
 		utils.SendErrorResponse(w, "header rewrite direction not supported")
 		return
 	}
 
-	isRemove := false
-	if rewriteType == "remove" {
-		isRemove = true
-	}
+	isRemove := rewriteType == "remove"
 
 	headerRewriteDefinition := rewrite.UserDefinedHeader{
 		Key:       name,
@@ -2395,11 +2397,12 @@ func HandleHostOverwrite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if r.Method == http.MethodGet {
+	switch r.Method {
+	case http.MethodGet:
 		// Get the current host header
 		js, _ := json.Marshal(targetProxyEndpoint.HeaderRewriteRules.RequestHostOverwrite)
 		utils.SendJSONResponse(w, string(js))
-	} else if r.Method == http.MethodPost {
+	case http.MethodPost:
 		// Set the new host header
 		newHostname, _ := utils.PostPara(r, "hostname")
 
@@ -2443,7 +2446,7 @@ func HandleHostOverwrite(w http.ResponseWriter, r *http.Request) {
 		}
 
 		utils.SendOK(w)
-	} else {
+	default:
 		// Invalid method
 		http.Error(w, "405 - Method not allowed", http.StatusMethodNotAllowed)
 	}
@@ -2467,11 +2470,12 @@ func HandleHopByHop(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if r.Method == http.MethodGet {
+	switch r.Method {
+	case http.MethodGet:
 		// Get the current hop by hop header state
 		js, _ := json.Marshal(!targetProxyEndpoint.HeaderRewriteRules.DisableHopByHopHeaderRemoval)
 		utils.SendJSONResponse(w, string(js))
-	} else if r.Method == http.MethodPost {
+	case http.MethodPost:
 		// Set the hop by hop header state
 		enableHopByHopRemover, _ := utils.PostBool(r, "removeHopByHop")
 
@@ -2518,7 +2522,7 @@ func HandleHopByHop(w http.ResponseWriter, r *http.Request) {
 
 		utils.SendOK(w)
 
-	} else {
+	default:
 		http.Error(w, "405 - Method not allowed", http.StatusMethodNotAllowed)
 	}
 }
@@ -2541,11 +2545,12 @@ func HandleUserAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if r.Method == http.MethodGet {
+	switch r.Method {
+	case http.MethodGet:
 		// Get the current user agent header state
 		js, _ := json.Marshal(!targetProxyEndpoint.HeaderRewriteRules.DisableUserAgentHeaderRemoval)
 		utils.SendJSONResponse(w, string(js))
-	} else if r.Method == http.MethodPost {
+	case http.MethodPost:
 		// Set the user agent header state
 		enableUserAgentRemover, _ := utils.PostBool(r, "removeUserAgent")
 
@@ -2592,7 +2597,7 @@ func HandleUserAgent(w http.ResponseWriter, r *http.Request) {
 
 		utils.SendOK(w)
 
-	} else {
+	default:
 		http.Error(w, "405 - Method not allowed", http.StatusMethodNotAllowed)
 	}
 }
@@ -2614,13 +2619,14 @@ func HandleHSTSState(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if r.Method == http.MethodGet {
+	switch r.Method {
+	case http.MethodGet:
 		// Return current HSTS enable state
 		hstsAge := targetProxyEndpoint.HeaderRewriteRules.HSTSMaxAge
 		js, _ := json.Marshal(hstsAge)
 		utils.SendJSONResponse(w, string(js))
 		return
-	} else if r.Method == http.MethodPost {
+	case http.MethodPost:
 		newMaxAge, err := utils.PostInt(r, "maxage")
 		if err != nil {
 			utils.SendErrorResponse(w, "maxage not defeined")
@@ -2641,9 +2647,9 @@ func HandleHSTSState(w http.ResponseWriter, r *http.Request) {
 		}
 		utils.SendOK(w)
 		return
+	default:
+		http.Error(w, "405 - Method not allowed", http.StatusMethodNotAllowed)
 	}
-
-	http.Error(w, "405 - Method not allowed", http.StatusMethodNotAllowed)
 }
 
 // HandlePermissionPolicy handle read or write to permission policy
@@ -2663,7 +2669,8 @@ func HandlePermissionPolicy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if r.Method == http.MethodGet {
+	switch r.Method {
+	case http.MethodGet:
 		type CurrentPolicyState struct {
 			PPEnabled     bool
 			CurrentPolicy *permissionpolicy.PermissionsPolicy
@@ -2681,7 +2688,7 @@ func HandlePermissionPolicy(w http.ResponseWriter, r *http.Request) {
 		js, _ := json.Marshal(result)
 		utils.SendJSONResponse(w, string(js))
 		return
-	} else if r.Method == http.MethodPost {
+	case http.MethodPost:
 		// Update the enable state of permission policy
 		enableState, err := utils.PostBool(r, "enable")
 		if err != nil {
@@ -2694,7 +2701,7 @@ func HandlePermissionPolicy(w http.ResponseWriter, r *http.Request) {
 		targetProxyEndpoint.UpdateToRuntime()
 		utils.SendOK(w)
 		return
-	} else if r.Method == http.MethodPut {
+	case http.MethodPut:
 		// Store the new permission policy
 		newPermissionPolicyJSONString, err := utils.PostPara(r, "pp")
 		if err != nil {
@@ -2716,9 +2723,9 @@ func HandlePermissionPolicy(w http.ResponseWriter, r *http.Request) {
 		targetProxyEndpoint.UpdateToRuntime()
 		utils.SendOK(w)
 		return
+	default:
+		http.Error(w, "405 - Method not allowed", http.StatusMethodNotAllowed)
 	}
-
-	http.Error(w, "405 - Method not allowed", http.StatusMethodNotAllowed)
 }
 
 func HandleWsHeaderBehavior(w http.ResponseWriter, r *http.Request) {
@@ -2737,10 +2744,11 @@ func HandleWsHeaderBehavior(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if r.Method == http.MethodGet {
+	switch r.Method {
+	case http.MethodGet:
 		js, _ := json.Marshal(targetProxyEndpoint.EnableWebsocketCustomHeaders)
 		utils.SendJSONResponse(w, string(js))
-	} else if r.Method == http.MethodPost {
+	case http.MethodPost:
 		enableWsHeader, err := utils.PostBool(r, "enable")
 		if err != nil {
 			utils.SendErrorResponse(w, "invalid enable state given")
@@ -2752,7 +2760,7 @@ func HandleWsHeaderBehavior(w http.ResponseWriter, r *http.Request) {
 		targetProxyEndpoint.UpdateToRuntime()
 		utils.SendOK(w)
 
-	} else {
+	default:
 		http.Error(w, "405 - Method not allowed", http.StatusMethodNotAllowed)
 	}
 }
