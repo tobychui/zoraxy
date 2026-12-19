@@ -72,7 +72,7 @@ func TestLogPluginDenialStatisticsUseOneForwardType(t *testing.T) {
 	router := &Router{Option: &RouterOption{Logger: l, StatisticCollector: collector}}
 	types := func() map[string]int {
 		out := map[string]int{}
-		collector.DailySummary.ForwardTypes.Range(func(k, v any) bool {
+		collector.GetCurrentDailySummary().ForwardTypes.Range(func(k, v any) bool {
 			out[k.(string)] = v.(int)
 			return true
 		})
