@@ -16,7 +16,6 @@ import (
 	proxyproto "github.com/c0va23/go-proxyprotocol"
 	"github.com/quic-go/quic-go"
 	"github.com/quic-go/quic-go/http3"
-	"golang.org/x/net/http2"
 
 	"imuslab.com/zoraxy/mod/dynamicproxy/captcha"
 	"imuslab.com/zoraxy/mod/dynamicproxy/dpcore"
@@ -34,28 +33,32 @@ import (
 // ServeTLS silently enables HTTP/2 whenever TLSNextProto is nil, which leaves none
 // of the HTTP/2 parameters reachable. This makes them tunable, and lets HTTP/2 be
 // turned off entirely as a workaround for clients that stall on it. See issue #1231.
-func (router *Router) configureHTTP2(srv *http.Server) error {
+func (router *Router) configureHTTP2(srv *http.Server) {
+	if srv.Protocols == nil {
+		srv.Protocols = new(http.Protocols)
+	}
+
 	if router.Option.DisableHttp2 {
-		// A non-nil TLSNextProto stops ServeTLS from setting up HTTP/2
-		srv.TLSNextProto = make(map[string]func(*http.Server, *tls.Conn, http.Handler))
+		srv.Protocols.SetHTTP1(true)
+		srv.Protocols.SetHTTP2(false)
 		router.Option.Logger.PrintAndLog("dprouter", "HTTP/2 disabled on TLS listener, serving HTTP/1.1 only", nil)
-		return nil
+		return
 	}
 
-	h2s := &http2.Server{
-		MaxConcurrentStreams:         router.Option.H2MaxConcurrentStreams,
-		MaxUploadBufferPerConnection: router.Option.H2MaxUploadBufferPerConnection,
-		MaxUploadBufferPerStream:     router.Option.H2MaxUploadBufferPerStream,
+	srv.Protocols.SetHTTP1(true)
+	srv.Protocols.SetHTTP2(true)
+
+	if router.Option.H2MaxConcurrentStreams == 0 && router.Option.H2MaxReceiveBufferPerConnection == 0 && router.Option.H2MaxReceiveBufferPerStream == 0 {
+		// Nothing to override. If value under Server.HTTP2 is empty or zero
+		// The default value will use, so skipping this keeps the default build byte-for-byte as it was.
+		return
 	}
 
-	if h2s.MaxConcurrentStreams == 0 && h2s.MaxUploadBufferPerConnection == 0 && h2s.MaxUploadBufferPerStream == 0 {
-		// Nothing to override. Leave ServeTLS to install Go's bundled HTTP/2, which
-		// is a different implementation to x/net/http2 that ConfigureServer would set
-		// up, so skipping this keeps the default build byte-for-byte as it was.
-		return nil
+	srv.HTTP2 = &http.HTTP2Config{
+		MaxConcurrentStreams:          router.Option.H2MaxConcurrentStreams,
+		MaxReceiveBufferPerConnection: router.Option.H2MaxReceiveBufferPerConnection,
+		MaxReceiveBufferPerStream:     router.Option.H2MaxReceiveBufferPerStream,
 	}
-
-	return http2.ConfigureServer(srv, h2s)
 }
 
 // getAltSvcValue returns the Alt-Svc header value to advertise HTTP/3 support.
@@ -247,9 +250,7 @@ func (router *Router) StartProxyService() error {
 			IdleTimeout:       time.Duration(router.Option.IdleTimeout) * time.Second,
 		}
 
-		if err := router.configureHTTP2(router.server); err != nil {
-			return err
-		}
+		router.configureHTTP2(router.server)
 
 		router.Running = true
 		if router.Option.Port != 80 && router.Option.ListenOnPort80 && !netutils.CheckIfPortOccupied(80) {

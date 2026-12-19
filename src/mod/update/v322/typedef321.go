@@ -2,7 +2,6 @@ package v322
 
 import (
 	"net/http"
-	"sync"
 
 	"imuslab.com/zoraxy/mod/dynamicproxy/loadbalance"
 	"imuslab.com/zoraxy/mod/dynamicproxy/permissionpolicy"
@@ -11,10 +10,10 @@ import (
 
 type ProxyType int
 
-// Pull from ratelimit.go
-type RequestCountPerIpTable struct {
-	table sync.Map
-}
+// // Pull from ratelimit.go
+// type RequestCountPerIpTable struct {
+// 	table sync.Map
+// }
 
 // Pull from special.go
 type RoutingRule struct {

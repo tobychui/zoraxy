@@ -439,6 +439,13 @@ func (s *Server) connectSSH(password string) (*SSHClient, error) {
 		return nil, fmt.Errorf("failed to get stdout: %v", err)
 	}
 
+	stderr, err := session.StderrPipe()
+	if err != nil {
+		session.Close()
+		client.Close()
+		return nil, fmt.Errorf("failed to get stderr: %v", err)
+	}
+
 	if err := session.Shell(); err != nil {
 		session.Close()
 		client.Close()
@@ -452,6 +459,7 @@ func (s *Server) connectSSH(password string) (*SSHClient, error) {
 		session: session,
 		stdin:   stdin,
 		stdout:  stdout,
+		stderr:  stderr,
 	}, nil
 }
 

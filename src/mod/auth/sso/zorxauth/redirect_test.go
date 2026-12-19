@@ -280,7 +280,10 @@ func TestPasskeyRedirectValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	// COSE ES256 key: {1: 2, 3: -7, -1: 1, -2: x, -3: y}
-	point := elliptic.Marshal(elliptic.P256(), key.X, key.Y)
+	point, err := key.PublicKey.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
 	cose := append([]byte{0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20}, point[1:33]...)
 	cose = append(append(cose, 0x22, 0x58, 0x20), point[33:]...)
 	setAllowedHosts := func(hosts ...string) {
