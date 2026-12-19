@@ -215,7 +215,9 @@ func (a *AutoRenewer) HandleRenewNow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	message := "Domains renewed"
+	// ineffectual assignment
+	// message := "Domains renewed"
+	var message string
 	if len(renewedDomains) == 0 {
 		message = "All certificates are up-to-date!"
 	} else {

@@ -661,14 +661,15 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		var defaultSiteOption int = 1
+		// ineffectual assignment
+		// var defaultSiteOption int = 1
 		opt, err := strconv.Atoi(dsOptString)
 		if err != nil {
 			utils.SendErrorResponse(w, "invalid default site option")
 			return
 		}
 
-		defaultSiteOption = opt
+		defaultSiteOption := opt
 
 		dsVal, err := utils.PostPara(r, "defaultSiteVal")
 		if err != nil && (defaultSiteOption == 1 || defaultSiteOption == 2) {

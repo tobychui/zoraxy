@@ -70,7 +70,7 @@ func GetCPUUsage() float64 {
 		cmd := shellexec.Command(query_cpuproc_command)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
-			usage = 0
+			return 0
 		}
 		usageCounter := float64(0)
 		usageInfo := strings.Split(string(out), "\n")
