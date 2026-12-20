@@ -186,8 +186,9 @@ type BasicAuthExceptionRule struct {
 	RFC2396PathMatching bool
 }
 
-// ZorxAuthExceptionRule defines an exception rule for ZorxAuth SSO authentication.
-// Requests matching this rule bypass authentication entirely.
+// ZorxAuthExceptionRule defines an exception rule for ZorxAuth SSO, OAuth2 and Forward Auth.
+// Requests matching this rule bypass authentication entirely. Basic Auth keeps its own
+// BasicAuthExceptionRules. The type keeps its original name so existing configs still load.
 type ZorxAuthExceptionRule struct {
 	RuleType        AuthExceptionType // The type of the exception rule (path or CIDR)
 	PathPattern     string            // Path prefix or regex pattern to match, e.g. /api/v1/ or ^/api/.*$
@@ -254,8 +255,8 @@ type AuthenticationProvider struct {
 	ForwardAuthRequestHeaders         []string // List of headers to copy from the original request to the auth server. If empty all are copied.
 	ForwardAuthRequestExcludedCookies []string // List of cookies to exclude from the request after sending it to the forward auth server.
 
-	/* ZorxAuth SSO Settings */
-	ZorxAuthExceptionRules []*ZorxAuthExceptionRule // Rules to bypass ZorxAuth SSO authentication (path prefix/regex or IP/CIDR)
+	/* Exception rules for ZorxAuth SSO, OAuth2 and Forward Auth */
+	ZorxAuthExceptionRules []*ZorxAuthExceptionRule // Rules to bypass authentication (path prefix/regex or IP/CIDR)
 }
 
 /* CAPTCHA Provider Configuration */
