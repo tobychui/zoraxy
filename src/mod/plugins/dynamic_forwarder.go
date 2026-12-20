@@ -211,7 +211,7 @@ func stopReadingBody(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Connection", "close")
-	http.NewResponseController(w).SetReadDeadline(time.Unix(1, 0))
+	_ = http.NewResponseController(w).SetReadDeadline(time.Unix(1, 0))
 }
 
 // sniffBodyIdle and sniffBodyWait bound how long the prefix read waits for the

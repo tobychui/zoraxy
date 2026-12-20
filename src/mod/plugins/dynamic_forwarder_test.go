@@ -358,8 +358,8 @@ func TestHandleDynamicRoute_PausedUploadIsSniffedAsTruncated(t *testing.T) {
 
 	first, rest := strings.Repeat("a", 1024), strings.Repeat("b", 2048)
 	pr, pw := io.Pipe()
-	defer pw.Close()
-	go func() { pw.Write([]byte(first)) }() // then nothing until the test sends the rest
+	defer func() { _ = pw.Close() }()
+	go func() { _, _ = pw.Write([]byte(first)) }() // then nothing until the test sends the rest
 	req := httptest.NewRequest("POST", "http://example.com/stream", pr)
 	req.ContentLength = -1
 	done := make(chan bool, 1)
@@ -371,8 +371,8 @@ func TestHandleDynamicRoute_PausedUploadIsSniffedAsTruncated(t *testing.T) {
 	select {
 	case got = <-sniffed:
 	case <-time.After(3 * time.Second):
-		pw.Write([]byte(rest)) // let the old code finish, then fail
-		pw.Close()
+		_, _ = pw.Write([]byte(rest)) // let the old code finish, then fail
+		_ = pw.Close()
 		<-done
 		t.Fatal("3 s after the first 1 KiB the sniffer has not been called")
 	}
@@ -382,7 +382,7 @@ func TestHandleDynamicRoute_PausedUploadIsSniffedAsTruncated(t *testing.T) {
 	if <-done {
 		t.Fatal("skip must not be handled")
 	}
-	go func() { pw.Write([]byte(rest)); pw.Close() }()
+	go func() { _, _ = pw.Write([]byte(rest)); _ = pw.Close() }()
 	all, err := io.ReadAll(req.Body)
 	if err != nil || string(all) != first+rest {
 		t.Fatalf("upstream must read the whole body in order, got %d bytes err=%v", len(all), err)
@@ -404,10 +404,10 @@ func TestHandleDynamicRoute_SteadySlowUploadKeepsTheFullPrefix(t *testing.T) {
 	pr, pw := io.Pipe()
 	go func() {
 		for i := 0; i < 9; i++ { // 900 bytes, one piece every 50 ms
-			pw.Write([]byte(strings.Repeat(strconv.Itoa(i), 100)))
+			_, _ = pw.Write([]byte(strings.Repeat(strconv.Itoa(i), 100)))
 			time.Sleep(50 * time.Millisecond)
 		}
-		pw.Close()
+		_ = pw.Close()
 	}()
 	req := httptest.NewRequest("POST", "http://example.com/upload", pr)
 	req.ContentLength = -1
@@ -438,10 +438,10 @@ func TestHandleDynamicRoute_TrickleStopsAtTheOverallWait(t *testing.T) {
 		for {
 			select {
 			case <-stopTrickle:
-				pw.Close()
+				_ = pw.Close()
 				return
 			case <-time.After(50 * time.Millisecond):
-				pw.Write([]byte("0123456789"))
+				_, _ = pw.Write([]byte("0123456789"))
 			}
 		}
 	}()
@@ -453,7 +453,7 @@ func TestHandleDynamicRoute_TrickleStopsAtTheOverallWait(t *testing.T) {
 		// End the writer, the background read and the handler, as a server
 		// would when the request is over.
 		close(stopTrickle)
-		pr.Close()
+		_ = pr.Close()
 		cancel()
 		<-handled
 	}()
@@ -484,7 +484,7 @@ func TestHandleDynamicRoute_ClientErrorAfterThePauseReachesTheUpstream(t *testin
 	p.Spec.DynamicCaptureSniffBodyKB = 64
 
 	pr, pw := io.Pipe()
-	go func() { pw.Write([]byte("user=admin")) }()
+	go func() { _, _ = pw.Write([]byte("user=admin")) }()
 	req := httptest.NewRequest("POST", "http://example.com/stream", pr)
 	req.ContentLength = -1
 	done := make(chan struct{})
@@ -517,8 +517,12 @@ func frontConn(t *testing.T, h http.HandlerFunc, raw string) (net.Conn, func()) 
 		front.Close()
 		t.Fatal(err)
 	}
-	io.WriteString(conn, raw)
-	return conn, func() { conn.Close(); front.Close() }
+	if _, err := io.WriteString(conn, raw); err != nil {
+		_ = conn.Close()
+		front.Close()
+		t.Fatal(err)
+	}
+	return conn, func() { _ = conn.Close(); front.Close() }
 }
 
 // pausedClient hands every request to plugin p and sends pausedChunk.
@@ -536,14 +540,16 @@ func pausedClient(t *testing.T, p *Plugin) (net.Conn, func()) {
 // body can never be read as a next request.
 func expectDenyAtOnce(t *testing.T, conn net.Conn) {
 	t.Helper()
-	conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+	if err := conn.SetReadDeadline(time.Now().Add(3 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
 	br := bufio.NewReader(conn)
 	resp, err := http.ReadResponse(br, nil)
 	if err != nil {
 		t.Fatalf("no answer to the paused client within 3 s: %v", err)
 	}
-	io.Copy(io.Discard, resp.Body)
-	resp.Body.Close()
+	_, _ = io.Copy(io.Discard, resp.Body)
+	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusForbidden || !resp.Close {
 		t.Fatalf("want 403 with Connection: close, got %d close=%v", resp.StatusCode, resp.Close)
 	}
@@ -576,13 +582,17 @@ func TestHandleDynamicRoute_PausedUploadOverARealConnection(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("3 s after the first chunk the sniffer has not been called")
 	}
-	io.WriteString(conn, "c\r\n-second-part\r\n0\r\n\r\n")
-	conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	if _, err := io.WriteString(conn, "c\r\n-second-part\r\n0\r\n\r\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
 	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusOK || resp.Header.Get("X-Ingress-Body-Len") != "22" || *ingressHits != 1 {
 		t.Fatalf("want the complete 22-byte body at the ingress once, got %d len=%s hits=%d", resp.StatusCode, resp.Header.Get("X-Ingress-Body-Len"), *ingressHits)
 	}
