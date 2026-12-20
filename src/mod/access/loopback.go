@@ -66,7 +66,7 @@ func (c *Controller) UpdatePublicIP() error {
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	ip, err := io.ReadAll(resp.Body)
 	if err != nil {

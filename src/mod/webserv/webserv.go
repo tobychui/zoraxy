@@ -62,13 +62,19 @@ func NewWebServer(options *WebServerOptions) *WebServer {
 	}
 	if !utils.FileExists(options.WebRoot) {
 		// Web root folder not exists. Create one with default templates
-		os.MkdirAll(filepath.Join(options.WebRoot, "html"), 0o775)
-		os.MkdirAll(filepath.Join(options.WebRoot, "templates"), 0o775)
+		if err := os.MkdirAll(filepath.Join(options.WebRoot, "html"), 0o775); err != nil {
+			options.Logger.PrintAndLog("static-webserv", "Failed to create web root html folder", err)
+		}
+		if err := os.MkdirAll(filepath.Join(options.WebRoot, "templates"), 0o775); err != nil {
+			options.Logger.PrintAndLog("static-webserv", "Failed to create web root templates folder", err)
+		}
 		indexTemplate, err := templates.ReadFile("templates/index.html")
 		if err != nil {
 			options.Logger.PrintAndLog("static-webserv", "Failed to read static wev server template file: ", err)
 		} else {
-			os.WriteFile(filepath.Join(options.WebRoot, "html", "index.html"), indexTemplate, 0o775)
+			if err := os.WriteFile(filepath.Join(options.WebRoot, "html", "index.html"), indexTemplate, 0o775); err != nil {
+				options.Logger.PrintAndLog("static-webserv", "Failed to write static web server index file", err)
+			}
 		}
 
 	}
@@ -80,7 +86,9 @@ func NewWebServer(options *WebServerOptions) *WebServer {
 	}
 
 	// Create new table to store the config
-	options.Sysdb.NewTable("webserv")
+	if err := options.Sysdb.NewTable("webserv"); err != nil {
+		options.Logger.PrintAndLog("static-webserv", "Failed to create webserv database table", err)
+	}
 	return &WebServer{
 		mux:       http.NewServeMux(),
 		WebDAV:    newWebDAV,
@@ -94,22 +102,30 @@ func NewWebServer(options *WebServerOptions) *WebServer {
 func (ws *WebServer) RestorePreviousState() {
 	// Set the port
 	port := ws.option.Port
-	ws.option.Sysdb.Read("webserv", "port", &port)
+	if err := ws.option.Sysdb.Read("webserv", "port", &port); err != nil {
+		ws.option.Logger.PrintAndLog("static-webserv", "Failed to read web server port", err)
+	}
 	ws.option.Port = port
 
 	// Set the enable directory list
 	enableDirList := ws.option.EnableDirectoryListing
-	ws.option.Sysdb.Read("webserv", "dirlist", &enableDirList)
+	if err := ws.option.Sysdb.Read("webserv", "dirlist", &enableDirList); err != nil {
+		ws.option.Logger.PrintAndLog("static-webserv", "Failed to read directory listing setting", err)
+	}
 	ws.option.EnableDirectoryListing = enableDirList
 
 	// Set disable listen to all interface
 	disableListenToAll := ws.option.DisableListenToAllInterface
-	ws.option.Sysdb.Read("webserv", "disableListenToAllInterface", &disableListenToAll)
+	if err := ws.option.Sysdb.Read("webserv", "disableListenToAllInterface", &disableListenToAll); err != nil {
+		ws.option.Logger.PrintAndLog("static-webserv", "Failed to read disable listen to all interface setting", err)
+	}
 	ws.option.DisableListenToAllInterface = disableListenToAll
 
 	// Set WebDAV enable state
 	enableWebDAV := ws.option.EnableWebDAV
-	ws.option.Sysdb.Read("webserv", "enableWebDAV", &enableWebDAV)
+	if err := ws.option.Sysdb.Read("webserv", "enableWebDAV", &enableWebDAV); err != nil {
+		ws.option.Logger.PrintAndLog("static-webserv", "Failed to read WebDAV enable setting", err)
+	}
 	ws.option.EnableWebDAV = enableWebDAV
 
 	// Set WebDAV port
@@ -117,26 +133,38 @@ func (ws *WebServer) RestorePreviousState() {
 	if ws.option.WebDAVPort != "" {
 		webdavPort = ws.option.WebDAVPort
 	}
-	ws.option.Sysdb.Read("webserv", "webdavPort", &webdavPort)
+	if err := ws.option.Sysdb.Read("webserv", "webdavPort", &webdavPort); err != nil {
+		ws.option.Logger.PrintAndLog("static-webserv", "Failed to read WebDAV port", err)
+	}
 	ws.option.WebDAVPort = webdavPort
 
 	// Set UseCustomCredentials
 	useCustomCredentials := ws.option.UseCustomCredentials
-	ws.option.Sysdb.Read("webserv", "useCustomCredentials", &useCustomCredentials)
+	if err := ws.option.Sysdb.Read("webserv", "useCustomCredentials", &useCustomCredentials); err != nil {
+		ws.option.Logger.PrintAndLog("static-webserv", "Failed to read custom credentials setting", err)
+	}
 	ws.option.UseCustomCredentials = useCustomCredentials
 
 	// Check the running state
 	webservRunning := true
-	ws.option.Sysdb.Read("webserv", "enabled", &webservRunning)
+	if err := ws.option.Sysdb.Read("webserv", "enabled", &webservRunning); err != nil {
+		ws.option.Logger.PrintAndLog("static-webserv", "Failed to read enabled state", err)
+	}
 	if webservRunning {
-		ws.Start()
+		if err := ws.Start(); err != nil {
+			ws.option.Logger.PrintAndLog("static-webserv", "Failed to start web server", err)
+		}
 	} else {
-		ws.Stop()
+		if err := ws.Stop(); err != nil {
+			ws.option.Logger.PrintAndLog("static-webserv", "Failed to stop web server", err)
+		}
 	}
 
 	// Start WebDAV if enabled
 	if enableWebDAV && ws.WebDAV != nil {
-		ws.WebDAV.Start(webdavPort)
+		if err := ws.WebDAV.Start(webdavPort); err != nil {
+			ws.option.Logger.PrintAndLog("webdav", "Failed to start WebDAV server", err)
+		}
 	}
 }
 
@@ -161,7 +189,9 @@ func (ws *WebServer) ChangePort(port string) error {
 	}
 
 	ws.option.Logger.PrintAndLog("static-webserv", "Listening port updated to "+port, nil)
-	ws.option.Sysdb.Write("webserv", "port", port)
+	if err := ws.option.Sysdb.Write("webserv", "port", port); err != nil {
+		ws.option.Logger.PrintAndLog("static-webserv", "Failed to save web server port", err)
+	}
 
 	return nil
 }
@@ -212,7 +242,9 @@ func (ws *WebServer) Start() error {
 
 	ws.option.Logger.PrintAndLog("static-webserv", "Static Web Server started. Listeing on :"+ws.option.Port, nil)
 	ws.isRunning = true
-	ws.option.Sysdb.Write("webserv", "enabled", true)
+	if err := ws.option.Sysdb.Write("webserv", "enabled", true); err != nil {
+		ws.option.Logger.PrintAndLog("static-webserv", "Failed to save web server enabled state", err)
+	}
 	return nil
 }
 
@@ -230,7 +262,9 @@ func (ws *WebServer) Stop() error {
 	}
 	ws.option.Logger.PrintAndLog("static-webserv", "Static Web Server stopped", nil)
 	ws.isRunning = false
-	ws.option.Sysdb.Write("webserv", "enabled", false)
+	if err := ws.option.Sysdb.Write("webserv", "enabled", false); err != nil {
+		ws.option.Logger.PrintAndLog("static-webserv", "Failed to save web server enabled state", err)
+	}
 	return nil
 }
 
@@ -258,7 +292,9 @@ func (ws *WebServer) IsRunning() bool {
 // UpdateDirectoryListing enables or disables directory listing.
 func (ws *WebServer) UpdateDirectoryListing(enable bool) {
 	ws.option.EnableDirectoryListing = enable
-	ws.option.Sysdb.Write("webserv", "dirlist", enable)
+	if err := ws.option.Sysdb.Write("webserv", "dirlist", enable); err != nil {
+		ws.option.Logger.PrintAndLog("static-webserv", "Failed to save directory listing setting", err)
+	}
 }
 
 // StartWebDAV starts the WebDAV server
@@ -271,7 +307,9 @@ func (ws *WebServer) StartWebDAV() error {
 		return err
 	}
 	ws.option.EnableWebDAV = true
-	ws.option.Sysdb.Write("webserv", "enableWebDAV", true)
+	if err := ws.option.Sysdb.Write("webserv", "enableWebDAV", true); err != nil {
+		ws.option.Logger.PrintAndLog("webdav", "Failed to save WebDAV enable setting", err)
+	}
 	return nil
 }
 
@@ -285,7 +323,9 @@ func (ws *WebServer) StopWebDAV() error {
 		return err
 	}
 	ws.option.EnableWebDAV = false
-	ws.option.Sysdb.Write("webserv", "enableWebDAV", false)
+	if err := ws.option.Sysdb.Write("webserv", "enableWebDAV", false); err != nil {
+		ws.option.Logger.PrintAndLog("webdav", "Failed to save WebDAV enable setting", err)
+	}
 	return nil
 }
 
@@ -306,7 +346,9 @@ func (ws *WebServer) ChangeWebDAVPort(port string) error {
 	}
 
 	ws.option.WebDAVPort = port
-	ws.option.Sysdb.Write("webserv", "webdavPort", port)
+	if err := ws.option.Sysdb.Write("webserv", "webdavPort", port); err != nil {
+		ws.option.Logger.PrintAndLog("webdav", "Failed to save WebDAV port", err)
+	}
 	ws.option.Logger.PrintAndLog("webdav", "WebDAV port updated to "+port, nil)
 
 	return nil
@@ -314,7 +356,9 @@ func (ws *WebServer) ChangeWebDAVPort(port string) error {
 
 // Close stops the web server without returning an error.
 func (ws *WebServer) Close() {
-	ws.Stop()
+	if err := ws.Stop(); err != nil {
+		ws.option.Logger.PrintAndLog("static-webserv", "Failed to stop web server", err)
+	}
 	if ws.WebDAV != nil {
 		ws.WebDAV.Close()
 	}

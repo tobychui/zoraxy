@@ -17,7 +17,9 @@ func handleToggleTLSProxy(w http.ResponseWriter, r *http.Request) {
 		currentTlsSetting = dynamicProxyRouter.Option.UseTls
 	}
 	if sysdb.KeyExists("settings", "usetls") {
-		sysdb.Read("settings", "usetls", &currentTlsSetting)
+		if err := sysdb.Read("settings", "usetls", &currentTlsSetting); err != nil {
+			SystemWideLogger.PrintAndLog("TLS", "Failed to read TLS setting", err)
+		}
 	}
 
 	switch r.Method {
@@ -32,11 +34,15 @@ func handleToggleTLSProxy(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if newState {
-			sysdb.Write("settings", "usetls", true)
+			if err := sysdb.Write("settings", "usetls", true); err != nil {
+				SystemWideLogger.PrintAndLog("TLS", "Failed to write TLS setting", err)
+			}
 			SystemWideLogger.Println("Enabling TLS mode on reverse proxy")
 			dynamicProxyRouter.UpdateTLSSetting(true)
 		} else {
-			sysdb.Write("settings", "usetls", false)
+			if err := sysdb.Write("settings", "usetls", false); err != nil {
+				SystemWideLogger.PrintAndLog("TLS", "Failed to write TLS setting", err)
+			}
 			SystemWideLogger.Println("Disabling TLS mode on reverse proxy")
 			dynamicProxyRouter.UpdateTLSSetting(false)
 		}
@@ -68,7 +74,9 @@ func handleSetTlsMinVersion(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		minTLSVersion := "1.2" // Default to 1.2
 		if sysdb.KeyExists("settings", "minTLSVersion") {
-			sysdb.Read("settings", "minTLSVersion", &minTLSVersion)
+			if err := sysdb.Read("settings", "minTLSVersion", &minTLSVersion); err != nil {
+				SystemWideLogger.PrintAndLog("TLS", "Failed to read TLS setting", err)
+			}
 		}
 		js, _ := json.Marshal(minTLSVersion)
 		utils.SendJSONResponse(w, string(js))
@@ -96,16 +104,22 @@ func handleSetTlsMinVersion(w http.ResponseWriter, r *http.Request) {
 		// Remember the previous setting for rollback
 		oldVersion := "1.2"
 		if sysdb.KeyExists("settings", "minTLSVersion") {
-			sysdb.Read("settings", "minTLSVersion", &oldVersion)
+			if err := sysdb.Read("settings", "minTLSVersion", &oldVersion); err != nil {
+				SystemWideLogger.PrintAndLog("TLS", "Failed to read TLS setting", err)
+			}
 		}
 
-		sysdb.Write("settings", "minTLSVersion", newVersion)
+		if err := sysdb.Write("settings", "minTLSVersion", newVersion); err != nil {
+			SystemWideLogger.PrintAndLog("TLS", "Failed to write TLS setting", err)
+		}
 		// Update the setting
 		SystemWideLogger.PrintAndLog("TLS", "Updating minimum TLS version to v"+newVersion+" or above", nil)
 		if err := dynamicProxyRouter.SetTlsMinVersion(newVersionUint16); err != nil {
 			// Rollback: restore the previous minimum version in DB and runtime and try to
 			// revive the listener, as a failed restart may have left it stopped
-			sysdb.Write("settings", "minTLSVersion", oldVersion)
+			if err := sysdb.Write("settings", "minTLSVersion", oldVersion); err != nil {
+				SystemWideLogger.PrintAndLog("TLS", "Failed to write TLS setting", err)
+			}
 			if dynamicProxyRouter.Option != nil {
 				dynamicProxyRouter.Option.MinTLSVersion = minTlsVersionStringToUint16(oldVersion)
 			}
@@ -127,7 +141,9 @@ func handleSetTlsCipherProfile(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		tlsCipherProfile := dynamicproxy.TlsCipherProfileDefault // Default to default
 		if sysdb.KeyExists("settings", "tlsCipherProfile") {
-			sysdb.Read("settings", "tlsCipherProfile", &tlsCipherProfile)
+			if err := sysdb.Read("settings", "tlsCipherProfile", &tlsCipherProfile); err != nil {
+				SystemWideLogger.PrintAndLog("TLS", "Failed to read TLS setting", err)
+			}
 		}
 		js, _ := json.Marshal(tlsCipherProfile)
 		utils.SendJSONResponse(w, string(js))
@@ -157,13 +173,17 @@ func handleSetTlsCipherProfile(w http.ResponseWriter, r *http.Request) {
 			oldProfile = dynamicProxyRouter.Option.TlsCipherProfile
 		}
 
-		sysdb.Write("settings", "tlsCipherProfile", newProfile)
+		if err := sysdb.Write("settings", "tlsCipherProfile", newProfile); err != nil {
+			SystemWideLogger.PrintAndLog("TLS", "Failed to write TLS setting", err)
+		}
 		// Update the setting
 		SystemWideLogger.PrintAndLog("TLS", "Updating TLS cipher profile to "+string(newProfile), nil)
 		if err := dynamicProxyRouter.SetTlsCipherProfile(newProfile); err != nil {
 			// Rollback: restore the previous profile in DB and runtime and try to
 			// revive the listener, as a failed restart may have left it stopped
-			sysdb.Write("settings", "tlsCipherProfile", oldProfile)
+			if err := sysdb.Write("settings", "tlsCipherProfile", oldProfile); err != nil {
+				SystemWideLogger.PrintAndLog("TLS", "Failed to write TLS setting", err)
+			}
 			if dynamicProxyRouter.Option != nil {
 				dynamicProxyRouter.Option.TlsCipherProfile = oldProfile
 			}

@@ -105,7 +105,7 @@ func (d *Database) Read(tableName string, key string, assignee interface{}) erro
 	err := d.Db.(*bolt.DB).View(func(tx *bolt.Tx) error {
 		b := tx.Bucket([]byte(tableName))
 		v := b.Get([]byte(key))
-		json.Unmarshal(v, &assignee)
+		_ = json.Unmarshal(v, &assignee)
 		return nil
 	})
 	return err
@@ -140,7 +140,7 @@ func (d *Database) KeyExists(tableName string, key string) bool {
 
 func (d *Database) Delete(tableName string, key string) error {
 	err := d.Db.(*bolt.DB).Update(func(tx *bolt.Tx) error {
-		tx.Bucket([]byte(tableName)).Delete([]byte(key))
+		_ = tx.Bucket([]byte(tableName)).Delete([]byte(key))
 		return nil
 	})
 
@@ -162,5 +162,5 @@ func (d *Database) ListTable(tableName string) ([][][]byte, error) {
 }
 
 func (d *Database) Close() {
-	d.Db.(*bolt.DB).Close()
+	_ = d.Db.(*bolt.DB).Close()
 }

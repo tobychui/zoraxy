@@ -205,7 +205,7 @@ func (v *Viewer) HandleLogErrorSummary(w http.ResponseWriter, r *http.Request) {
 
 func (v *Viewer) ListLogFiles(showFullpath bool) map[string][]*LogFile {
 	result := map[string][]*LogFile{}
-	filepath.WalkDir(v.option.RootFolder, func(path string, di fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(v.option.RootFolder, func(path string, di fs.DirEntry, err error) error {
 		if filepath.Ext(path) == ".log" || strings.HasSuffix(path, ".log.gz") {
 			catergory := filepath.Base(filepath.Dir(path))
 			logList, ok := result[catergory]
@@ -248,7 +248,7 @@ func (v *Viewer) readLogFileContent(filepath string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	// Check if file is compressed
 	if strings.HasSuffix(filepath, ".gz") {
@@ -259,7 +259,7 @@ func (v *Viewer) readLogFileContent(filepath string) ([]byte, error) {
 			if err != nil {
 				return nil, err
 			}
-			defer zipReader.Close()
+			defer func() { _ = zipReader.Close() }()
 			if len(zipReader.File) == 0 {
 				return nil, errors.New("zip file is empty")
 			}
@@ -268,11 +268,11 @@ func (v *Viewer) readLogFileContent(filepath string) ([]byte, error) {
 			if err != nil {
 				return nil, err
 			}
-			defer rc.Close()
+			defer func() { _ = rc.Close() }()
 			return io.ReadAll(rc)
 
 		}
-		defer gzipReader.Close()
+		defer func() { _ = gzipReader.Close() }()
 
 		return io.ReadAll(gzipReader)
 	}

@@ -83,7 +83,9 @@ var dashboardBandwidth = &dashboardBandwidthTracker{
 // Initiate the bandwidth tracker and start its background sampler.
 // Call once on startup, after the system database is ready.
 func initDashboardBandwidthTracker() {
-	sysdb.NewTable(DASHBOARD_DB_TABLE)
+	if err := sysdb.NewTable(DASHBOARD_DB_TABLE); err != nil {
+		SystemWideLogger.PrintAndLog("statistic", "Failed to create dashboard database table", err)
+	}
 
 	today := time.Now().Format(DASHBOARD_DAY_LAYOUT)
 

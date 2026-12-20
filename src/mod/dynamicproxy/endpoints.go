@@ -62,7 +62,7 @@ func (ep *ProxyEndpoint) RemoveUserDefinedHeader(key string) error {
 // Add a user defined header to the list, duplicates will be automatically removed
 func (ep *ProxyEndpoint) AddUserDefinedHeader(newHeaderRule *rewrite.UserDefinedHeader) error {
 	if ep.UserDefinedHeaderExists(newHeaderRule.Key) {
-		ep.RemoveUserDefinedHeader(newHeaderRule.Key)
+		_ = ep.RemoveUserDefinedHeader(newHeaderRule.Key)
 	}
 
 	if ep.HeaderRewriteRules == nil {
@@ -197,8 +197,8 @@ func (ep *ProxyEndpoint) AddVirtualDirectoryRule(vdir *VirtualDirectoryEndpoint)
 	case ProxyTypeRoot:
 		parentRouter.Root = readyRoutingRule
 	case ProxyTypeHost:
-		ep.Remove()
-		parentRouter.AddProxyRouteToRuntime(readyRoutingRule)
+		_ = ep.Remove()
+		_ = parentRouter.AddProxyRouteToRuntime(readyRoutingRule)
 	default:
 		return nil, errors.New("unsupported proxy type")
 	}
@@ -330,7 +330,7 @@ func (ep *ProxyEndpoint) ContainsWildcardName(skipAliasCheck bool) bool {
 func (ep *ProxyEndpoint) Clone() *ProxyEndpoint {
 	clonedProxyEndpoint := ProxyEndpoint{}
 	js, _ := json.Marshal(ep)
-	json.Unmarshal(js, &clonedProxyEndpoint)
+	_ = json.Unmarshal(js, &clonedProxyEndpoint)
 	return &clonedProxyEndpoint
 }
 

@@ -166,7 +166,9 @@ func handleMTLSSetHostConfig(w http.ResponseWriter, r *http.Request) {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
-	dynamicProxyRouter.AddProxyRouteToRuntime(readyRoutingRule)
+	if err := dynamicProxyRouter.AddProxyRouteToRuntime(readyRoutingRule); err != nil {
+		SystemWideLogger.PrintAndLog("mtls", "Failed to add route to runtime", err)
+	}
 
 	if err := SaveReverseProxyConfig(ept); err != nil {
 		utils.SendErrorResponse(w, "Failed to save mTLS config: "+err.Error())

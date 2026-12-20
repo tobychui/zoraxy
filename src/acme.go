@@ -194,14 +194,20 @@ func acmeRegisterSpecialRoutingRule() {
 				fmt.Printf("client: error making http request: %s\n", err)
 				return
 			}
-			defer res.Body.Close()
+			defer func() {
+				if err := res.Body.Close(); err != nil {
+					SystemWideLogger.PrintAndLog("ACME", "Failed to close response body", err)
+				}
+			}()
 
 			resBody, err := io.ReadAll(res.Body)
 			if err != nil {
 				fmt.Printf("error reading: %s\n", err)
 				return
 			}
-			w.Write(resBody)
+			if _, err := w.Write(resBody); err != nil {
+				SystemWideLogger.PrintAndLog("ACME", "Failed to write ACME response", err)
+			}
 		},
 		Enabled:                true,
 		UseSystemAccessControl: false,
@@ -223,7 +229,9 @@ func AcmeCheckAndHandleRenewCertificate(w http.ResponseWriter, r *http.Request) 
 	acmeHandler.HandleRenewCertificate(w, r)
 
 	// Update the TLS cert store buffer
-	tlsCertManager.UpdateLoadedCertList()
+	if err := tlsCertManager.UpdateLoadedCertList(); err != nil {
+		SystemWideLogger.PrintAndLog("ACME", "Failed to update loaded certificate list", err)
+	}
 }
 
 // HandleACMEPreferredCA return the user preferred / default CA for new subdomain auto creation
@@ -240,9 +248,15 @@ func HandleACMEPreferredCA(w http.ResponseWriter, r *http.Request) {
 		prefCA := "Let's Encrypt"
 		prefCAURL := ""
 		skipTLS := false
-		sysdb.Read("acmepref", "prefca", &prefCA)
-		sysdb.Read("acmepref", "prefcaurl", &prefCAURL)
-		sysdb.Read("acmepref", "skipTLS", &skipTLS)
+		if err := sysdb.Read("acmepref", "prefca", &prefCA); err != nil {
+			SystemWideLogger.PrintAndLog("ACME", "Failed to read ACME preference", err)
+		}
+		if err := sysdb.Read("acmepref", "prefcaurl", &prefCAURL); err != nil {
+			SystemWideLogger.PrintAndLog("ACME", "Failed to read ACME preference", err)
+		}
+		if err := sysdb.Read("acmepref", "skipTLS", &skipTLS); err != nil {
+			SystemWideLogger.PrintAndLog("ACME", "Failed to read ACME preference", err)
+		}
 		js, _ := json.Marshal(PreferredCA{
 			Name:    prefCA,
 			URL:     prefCAURL,
@@ -268,13 +282,19 @@ func HandleACMEPreferredCA(w http.ResponseWriter, r *http.Request) {
 				utils.SendErrorResponse(w, "Invalid custom CA URL provided")
 				return
 			}
-			sysdb.Write("acmepref", "prefcaurl", customCAURL)
+			if err := sysdb.Write("acmepref", "prefcaurl", customCAURL); err != nil {
+				SystemWideLogger.PrintAndLog("ACME", "Failed to write ACME preference", err)
+			}
 			SystemWideLogger.Println("Updating prefered ACME CA URL to " + customCAURL)
-			sysdb.Write("acmepref", "skipTLS", skipTLS)
+			if err := sysdb.Write("acmepref", "skipTLS", skipTLS); err != nil {
+				SystemWideLogger.PrintAndLog("ACME", "Failed to write ACME preference", err)
+			}
 			SystemWideLogger.Println("Updating prefered skipTLS to " + fmt.Sprintf("%t", skipTLS))
 		}
 		// Set the new config
-		sysdb.Write("acmepref", "prefca", ca)
+		if err := sysdb.Write("acmepref", "prefca", ca); err != nil {
+			SystemWideLogger.PrintAndLog("ACME", "Failed to write ACME preference", err)
+		}
 		SystemWideLogger.Println("Updating prefered ACME CA to " + ca)
 		utils.SendOK(w)
 	}

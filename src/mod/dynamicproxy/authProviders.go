@@ -171,7 +171,7 @@ func handleBasicAuth(w http.ResponseWriter, r *http.Request, pe *ProxyEndpoint) 
 	if !ok {
 		w.Header().Set("WWW-Authenticate", `Basic realm="Restricted"`)
 		w.WriteHeader(401)
-		w.Write([]byte("401 - Unauthorized"))
+		_, _ = w.Write([]byte("401 - Unauthorized"))
 		return errors.New("unauthorized")
 	}
 
@@ -191,7 +191,7 @@ func handleBasicAuth(w http.ResponseWriter, r *http.Request, pe *ProxyEndpoint) 
 	if !matchingFound {
 		w.Header().Set("WWW-Authenticate", `Basic realm="Restricted"`)
 		w.WriteHeader(401)
-		w.Write([]byte("401 - Unauthorized"))
+		_, _ = w.Write([]byte("401 - Unauthorized"))
 		return errors.New("unauthorized")
 	}
 

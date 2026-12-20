@@ -53,7 +53,11 @@ func TestDomainIsSelfSigned(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ln.Close()
+	defer func() {
+		if err := ln.Close(); err != nil {
+			t.Errorf("failed to close listener: %v", err)
+		}
+	}()
 	go func() {
 		for {
 			c, err := ln.Accept()
@@ -62,7 +66,7 @@ func TestDomainIsSelfSigned(t *testing.T) {
 			}
 			go func(c net.Conn) {
 				_ = c.(*tls.Conn).Handshake()
-				c.Close()
+				_ = c.Close()
 			}(c)
 		}
 	}()

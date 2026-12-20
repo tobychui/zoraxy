@@ -24,7 +24,7 @@ func TestH2CRoundTripper_RoundTrip(t *testing.T) {
 			t.Errorf("Expected HTTP/2.0, got %s", r.Proto)
 		}
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("Hello, h2c!"))
+		_, _ = w.Write([]byte("Hello, h2c!"))
 	})
 
 	server := newH2CServer(mux)
@@ -44,7 +44,7 @@ func TestH2CRoundTripper_RoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RoundTrip failed: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		t.Errorf("Expected status 200, got %d", resp.StatusCode)

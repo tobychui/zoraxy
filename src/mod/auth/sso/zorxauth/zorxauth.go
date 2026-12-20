@@ -40,20 +40,25 @@ import (
 // NewAuthRouter creates a new AuthRouter instance
 func NewAuthRouter(db *database.Database, log *logger.Logger) *AuthRouter {
 	// Create a new table for zorxauth settings if it doesn't exist
-	db.NewTable(DB_NAME)
-	db.NewTable(DB_USERS_TABLE)
-	db.NewTable(DB_BROWSER_SESSIONS_TABLE)
-	db.NewTable(DB_GATEWAY_SESSIONS_TABLE)
+	for _, table := range []string{DB_NAME, DB_USERS_TABLE, DB_BROWSER_SESSIONS_TABLE, DB_GATEWAY_SESSIONS_TABLE} {
+		if err := db.NewTable(table); err != nil && log != nil {
+			log.PrintAndLog("zorxauth", "Failed to create "+table+" table", err)
+		}
+	}
 
 	if !db.KeyExists(DB_NAME, "options") {
 		// Write default options to database
 		defaultOptions := getDefaultOptions()
-		db.Write(DB_NAME, "options", defaultOptions)
+		if err := db.Write(DB_NAME, "options", defaultOptions); err != nil && log != nil {
+			log.PrintAndLog("zorxauth", "Failed to write default options to database", err)
+		}
 	}
 
 	// Load options from database
 	options := AuthRouterOptions{}
-	db.Read(DB_NAME, "options", &options)
+	if err := db.Read(DB_NAME, "options", &options); err != nil && log != nil {
+		log.PrintAndLog("zorxauth", "Failed to read options from database", err)
+	}
 
 	authRouter := &AuthRouter{
 		Logger:             log,
@@ -185,7 +190,9 @@ func (ar *AuthRouter) loadBrowserSessions() {
 		// Skip expired sessions
 		if now.After(session.Expiry) {
 			expiredCount++
-			ar.Database.Delete(DB_BROWSER_SESSIONS_TABLE, key)
+			if err := ar.Database.Delete(DB_BROWSER_SESSIONS_TABLE, key); err != nil && ar.Logger != nil {
+				ar.Logger.PrintAndLog("zorxauth", "Failed to delete expired browser session "+key, err)
+			}
 			continue
 		}
 
@@ -193,7 +200,9 @@ func (ar *AuthRouter) loadBrowserSessions() {
 		// or host, drop them. The gateway session signs the user back in.
 		if session.UserID == "" || session.Host == "" {
 			legacyCount++
-			ar.Database.Delete(DB_BROWSER_SESSIONS_TABLE, key)
+			if err := ar.Database.Delete(DB_BROWSER_SESSIONS_TABLE, key); err != nil && ar.Logger != nil {
+				ar.Logger.PrintAndLog("zorxauth", "Failed to delete legacy browser session "+key, err)
+			}
 			continue
 		}
 
@@ -249,14 +258,18 @@ func (ar *AuthRouter) loadGatewaySessions() {
 		// Skip expired sessions
 		if now.After(session.Expiry) {
 			expiredCount++
-			ar.Database.Delete(DB_GATEWAY_SESSIONS_TABLE, key)
+			if err := ar.Database.Delete(DB_GATEWAY_SESSIONS_TABLE, key); err != nil && ar.Logger != nil {
+				ar.Logger.PrintAndLog("zorxauth", "Failed to delete expired gateway session "+key, err)
+			}
 			continue
 		}
 
 		// Sessions from before user ID binding cannot be tied to a user record, drop them
 		if session.UserID == "" {
 			legacyCount++
-			ar.Database.Delete(DB_GATEWAY_SESSIONS_TABLE, key)
+			if err := ar.Database.Delete(DB_GATEWAY_SESSIONS_TABLE, key); err != nil && ar.Logger != nil {
+				ar.Logger.PrintAndLog("zorxauth", "Failed to delete legacy gateway session "+key, err)
+			}
 			continue
 		}
 
@@ -294,7 +307,9 @@ func (ar *AuthRouter) Close() {
 
 	// Stop the gateway server if running
 	if ar.gatewayServer != nil {
-		ar.gatewayServer.Stop()
+		if err := ar.gatewayServer.Stop(); err != nil && ar.Logger != nil {
+			ar.Logger.PrintAndLog("zorxauth", "Failed to stop gateway server", err)
+		}
 	}
 
 	// Sessions are already written through as they change (see sessions.go).

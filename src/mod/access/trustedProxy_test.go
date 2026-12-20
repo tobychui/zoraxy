@@ -263,7 +263,7 @@ func TestLoadTrustedProxies_DefaultsWhenNoFile(t *testing.T) {
 
 func TestLoadTrustedProxies_InvalidJSON(t *testing.T) {
 	c, _ := newTestController(t)
-	os.WriteFile(c.Options.TrustedProxiesFile, []byte("not valid json"), 0o644)
+	_ = os.WriteFile(c.Options.TrustedProxiesFile, []byte("not valid json"), 0o644)
 
 	if err := c.LoadTrustedProxies(); err == nil {
 		t.Error("expected error when loading invalid JSON")

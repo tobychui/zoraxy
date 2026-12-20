@@ -201,28 +201,28 @@ func TestEventEmissionToSpecificListener(t *testing.T) {
 		id:             listener1ID,
 		receivedEvents: make(chan events.Event, 10),
 	}
-	em.RegisterSubscriberToEvent(listener1, events.EventAccessRuleCreated) // We need to register to some event to be a valid subscriber
+	_ = em.RegisterSubscriberToEvent(listener1, events.EventAccessRuleCreated) // We need to register to some event to be a valid subscriber
 
 	listener2ID := ListenerID("pluginB")
 	listener2 := &TestListener{
 		id:             listener2ID,
 		receivedEvents: make(chan events.Event, 10),
 	}
-	em.RegisterSubscriberToEvent(listener2, events.EventAccessRuleCreated) // We need to register to some event to be a valid subscriber
+	_ = em.RegisterSubscriberToEvent(listener2, events.EventAccessRuleCreated) // We need to register to some event to be a valid subscriber
 
 	moderatorID := ListenerID("moderator")
 	moderator := &TestListener{
 		id:             moderatorID,
 		receivedEvents: make(chan events.Event, 10),
 	}
-	em.RegisterSubscriberToEvent(moderator, events.EventCustom)
+	_ = em.RegisterSubscriberToEvent(moderator, events.EventCustom)
 
 	otherListenerID := ListenerID("pluginD")
 	otherListener := &TestListener{
 		id:             otherListenerID,
 		receivedEvents: make(chan events.Event, 10),
 	}
-	em.RegisterSubscriberToEvent(otherListener, events.EventAccessRuleCreated) // We need to register to some event to be a valid subscriber
+	_ = em.RegisterSubscriberToEvent(otherListener, events.EventAccessRuleCreated) // We need to register to some event to be a valid subscriber
 
 	// Send a custom event from listener1 to listener2
 	customEvent := &events.CustomEvent{

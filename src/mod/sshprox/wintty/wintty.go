@@ -199,7 +199,9 @@ func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write(content)
+	if _, err := w.Write(content); err != nil {
+		logf("Failed to write index page: %v", err)
+	}
 }
 
 // handleAssets serves static assets (CSS, JS) from the embedded filesystem
@@ -223,7 +225,9 @@ func (s *Server) handleAssets(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", contentType)
-	w.Write(content)
+	if _, err := w.Write(content); err != nil {
+		logf("Failed to write asset %s: %v", r.URL.Path, err)
+	}
 }
 
 // handleConfig returns the server configuration
@@ -235,7 +239,9 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		"username":   s.config.Username,
 	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(config)
+	if err := json.NewEncoder(w).Encode(config); err != nil {
+		logf("Failed to encode config: %v", err)
+	}
 }
 
 // handleWebSocket handles WebSocket connections for the terminal
@@ -248,7 +254,11 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 		debugLog("handleWebSocket: upgrade failed: %v", err)
 		return
 	}
-	defer conn.Close()
+	defer func() {
+		if err := conn.Close(); err != nil {
+			debugLog("handleWebSocket: failed to close connection: %v", err)
+		}
+	}()
 
 	// Request password from client via WebSocket channel
 	debugLog("handleWebSocket: sending auth_required to client")
@@ -260,14 +270,18 @@ func (s *Server) handleWebSocket(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Wait for password from client with a timeout
-	conn.SetReadDeadline(time.Now().Add(30 * time.Second))
+	if err := conn.SetReadDeadline(time.Now().Add(30 * time.Second)); err != nil {
+		debugLog("handleWebSocket: failed to set read deadline: %v", err)
+	}
 	_, message, err := conn.ReadMessage()
 	if err != nil {
 		debugLog("handleWebSocket: failed to read auth message: %v", err)
 		s.sendError(conn, "Authentication timeout or read error")
 		return
 	}
-	conn.SetReadDeadline(time.Time{}) // Clear deadline
+	if err := conn.SetReadDeadline(time.Time{}); err != nil { // Clear deadline
+		debugLog("handleWebSocket: failed to clear read deadline: %v", err)
+	}
 
 	var authMsg struct {
 		Type     string `json:"type"`
@@ -408,7 +422,9 @@ func (s *Server) connectSSH(password string) (*SSHClient, error) {
 
 	session, err := client.NewSession()
 	if err != nil {
-		client.Close()
+		if closeErr := client.Close(); closeErr != nil {
+			debugLog("connectSSH: failed to close client: %v", closeErr)
+		}
 		return nil, fmt.Errorf("failed to create session: %v", err)
 	}
 
@@ -420,35 +436,55 @@ func (s *Server) connectSSH(password string) (*SSHClient, error) {
 	}
 
 	if err := session.RequestPty("xterm-256color", 24, 80, modes); err != nil {
-		session.Close()
-		client.Close()
+		if closeErr := session.Close(); closeErr != nil {
+			debugLog("connectSSH: failed to close session: %v", closeErr)
+		}
+		if closeErr := client.Close(); closeErr != nil {
+			debugLog("connectSSH: failed to close client: %v", closeErr)
+		}
 		return nil, fmt.Errorf("failed to request pty: %v", err)
 	}
 
 	stdin, err := session.StdinPipe()
 	if err != nil {
-		session.Close()
-		client.Close()
+		if closeErr := session.Close(); closeErr != nil {
+			debugLog("connectSSH: failed to close session: %v", closeErr)
+		}
+		if closeErr := client.Close(); closeErr != nil {
+			debugLog("connectSSH: failed to close client: %v", closeErr)
+		}
 		return nil, fmt.Errorf("failed to get stdin: %v", err)
 	}
 
 	stdout, err := session.StdoutPipe()
 	if err != nil {
-		session.Close()
-		client.Close()
+		if closeErr := session.Close(); closeErr != nil {
+			debugLog("connectSSH: failed to close session: %v", closeErr)
+		}
+		if closeErr := client.Close(); closeErr != nil {
+			debugLog("connectSSH: failed to close client: %v", closeErr)
+		}
 		return nil, fmt.Errorf("failed to get stdout: %v", err)
 	}
 
 	stderr, err := session.StderrPipe()
 	if err != nil {
-		session.Close()
-		client.Close()
+		if closeErr := session.Close(); closeErr != nil {
+			debugLog("connectSSH: failed to close session: %v", closeErr)
+		}
+		if closeErr := client.Close(); closeErr != nil {
+			debugLog("connectSSH: failed to close client: %v", closeErr)
+		}
 		return nil, fmt.Errorf("failed to get stderr: %v", err)
 	}
 
 	if err := session.Shell(); err != nil {
-		session.Close()
-		client.Close()
+		if closeErr := session.Close(); closeErr != nil {
+			debugLog("connectSSH: failed to close session: %v", closeErr)
+		}
+		if closeErr := client.Close(); closeErr != nil {
+			debugLog("connectSSH: failed to close client: %v", closeErr)
+		}
 		debugLog("connectSSH: failed to start shell: %v", err)
 		return nil, fmt.Errorf("failed to start shell: %v", err)
 	}
@@ -467,16 +503,22 @@ func (s *Server) connectSSH(password string) (*SSHClient, error) {
 func (s *Server) sendError(conn *websocket.Conn, message string) {
 	errMsg := map[string]string{"error": message}
 	data, _ := json.Marshal(errMsg)
-	conn.WriteMessage(websocket.TextMessage, data)
+	if err := conn.WriteMessage(websocket.TextMessage, data); err != nil {
+		logf("Failed to send error message: %v", err)
+	}
 }
 
 // Close closes the SSH client connection
 func (c *SSHClient) Close() {
 	if c.session != nil {
-		c.session.Close()
+		if err := c.session.Close(); err != nil {
+			logf("Failed to close SSH session: %v", err)
+		}
 	}
 	if c.conn != nil {
-		c.conn.Close()
+		if err := c.conn.Close(); err != nil {
+			logf("Failed to close SSH connection: %v", err)
+		}
 	}
 }
 

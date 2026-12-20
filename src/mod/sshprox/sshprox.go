@@ -92,7 +92,9 @@ func (m *Manager) HandleHttpByInstanceId(instanceId string, w http.ResponseWrite
 		return
 	}
 
-	targetInstance.conn.ProxyHTTP(w, r)
+	if err := targetInstance.conn.ProxyHTTP(w, r); err != nil {
+		log.Printf("[sshprox] Failed to proxy HTTP request for instance %s: %v", instanceId, err)
+	}
 }
 
 func (m *Manager) GetInstanceById(instanceId string) (*Instance, error) {
@@ -141,12 +143,16 @@ func (m *Manager) newGottyProxy(binaryRoot string) (*Instance, error) {
 	execPath := filepath.Join(binaryRoot, binary)
 
 	// Create the storage folder structure
-	os.MkdirAll(filepath.Dir(execPath), 0o775)
+	if err := os.MkdirAll(filepath.Dir(execPath), 0o775); err != nil {
+		log.Println("[sshprox] Failed to create gotty folder: " + err.Error())
+	}
 
 	// Create config file if not exists
 	if !utils.FileExists(filepath.Join(filepath.Dir(execPath), ".gotty")) {
 		configFile, _ := gotty.ReadFile("gotty/.gotty")
-		os.WriteFile(filepath.Join(filepath.Dir(execPath), ".gotty"), configFile, 0o775)
+		if err := os.WriteFile(filepath.Join(filepath.Dir(execPath), ".gotty"), configFile, 0o775); err != nil {
+			log.Println("[sshprox] Failed to write gotty config: " + err.Error())
+		}
 	}
 
 	// Create web.ssh binary if not exists
@@ -236,7 +242,9 @@ func (i *Instance) createWinTTYConnection(listenPort int, username string, remot
 	// Create a new proxy agent for this root
 	path, err := url.Parse("http://127.0.0.1:" + strconv.Itoa(listenPort))
 	if err != nil {
-		server.Stop()
+		if stopErr := server.Stop(); stopErr != nil {
+			log.Printf("[sshprox] Failed to stop wintty server: %v", stopErr)
+		}
 		return err
 	}
 
@@ -268,7 +276,9 @@ func (i *Instance) createGottyConnection(listenPort int, username string, remote
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	go func() {
-		cmd.Run()
+		if err := cmd.Run(); err != nil {
+			log.Printf("[sshprox] SSH command for instance %s exited with error: %v", i.UUID, err)
+		}
 		i.Destroy()
 	}()
 	i.tty = cmd
@@ -292,7 +302,9 @@ func (i *Instance) Destroy() {
 	// Stop wintty server if running (Windows)
 	if i.winttyServer != nil {
 		log.Printf("[sshprox] Destroy: stopping wintty server for uuid=%s", i.UUID)
-		i.winttyServer.Stop()
+		if err := i.winttyServer.Stop(); err != nil {
+			log.Printf("[sshprox] Destroy: failed to stop wintty server for uuid=%s: %v", i.UUID, err)
+		}
 		i.winttyServer = nil
 	}
 

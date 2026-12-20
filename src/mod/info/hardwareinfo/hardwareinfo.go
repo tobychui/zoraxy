@@ -101,7 +101,7 @@ func (s *Server) GetArOZInfo(w http.ResponseWriter, r *http.Request) {
 	loadImage, _ := utils.GetBool(r, "icon")
 	if !loadImage {
 		t := ArOZInfo{}
-		json.Unmarshal(jsonData, &t)
+		_ = json.Unmarshal(jsonData, &t)
 		t.VendorIcon = ""
 		jsonData, _ = json.Marshal(t)
 	}
@@ -114,7 +114,7 @@ func wmicGetinfo(wmicName string, itemName string) []string {
 	var InfoStorage []string
 
 	cmd := exec.Command("chcp", "65001")
-	cmd.CombinedOutput() // execute the command to change code page to UTF-8
+	_, _ = cmd.CombinedOutput() // execute the command to change code page to UTF-8
 
 	cmd = exec.Command("wmic", wmicName, "list", "full", "/format:list")
 	if wmicName == "os" {

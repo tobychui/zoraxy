@@ -178,7 +178,9 @@ func NewStreamProxy(options *Options) (*Manager, error) {
 		if rule.Running {
 			// This was previously running. Start it again
 			thisManager.logf("Resuming stream proxy rule "+rule.Name, nil)
-			rule.Start()
+			if err := rule.Start(); err != nil {
+				thisManager.logf("Failed to resume stream proxy rule "+rule.Name, err)
+			}
 		}
 	}
 

@@ -92,7 +92,9 @@ func (c *ProxyRelayInstance) Restart() {
 		c.Stop()
 	}
 	time.Sleep(3000 * time.Millisecond)
-	c.Start()
+	if err := c.Start(); err != nil {
+		c.parent.logf("Failed to restart stream proxy "+c.Name, err)
+	}
 }
 
 // Stop a running proxy if running

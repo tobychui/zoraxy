@@ -115,7 +115,11 @@ func TestHTTP1p1KeepAlive(t *testing.T) {
 	if err != nil {
 		t.Skipf("Skipping test (requires running service on localhost:80): %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			t.Errorf("failed to close response body: %v", err)
+		}
+	}()
 
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("Expected status OK, got: %v", resp.Status)
@@ -134,7 +138,11 @@ func TestHTTP1p1KeepAlive(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to send second request: %v", err)
 	}
-	defer resp2.Body.Close()
+	defer func() {
+		if err := resp2.Body.Close(); err != nil {
+			t.Errorf("failed to close response body: %v", err)
+		}
+	}()
 
 	if resp2.StatusCode != http.StatusOK {
 		t.Fatalf("Expected status OK for second request, got: %v", resp2.Status)

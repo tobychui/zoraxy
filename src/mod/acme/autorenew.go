@@ -61,7 +61,9 @@ func NewAutoRenewer(config string, certFolder string, renewCheckInterval int64, 
 	// Load the config file. If not found, create one
 	if !utils.FileExists(config) {
 		// Create one
-		os.MkdirAll(filepath.Dir(config), 0o775)
+		if err := os.MkdirAll(filepath.Dir(config), 0o775); err != nil {
+			logger.PrintAndLog("ACME", "Failed to create auto renew config directory", err)
+		}
 		newConfig := AutoRenewConfig{
 			RenewAll:     true,
 			FilesToRenew: []string{},
@@ -129,7 +131,9 @@ func (a *AutoRenewer) StartAutoRenewTicker() {
 				return
 			case <-ticker.C:
 				a.Logf("Check and renew certificates in progress", nil)
-				a.CheckAndRenewCertificates()
+				if _, err := a.CheckAndRenewCertificates(); err != nil {
+					a.Logf("Failed to check and renew certificates", err)
+				}
 			}
 		}
 	}(a)
@@ -177,11 +181,15 @@ func (a *AutoRenewer) HandleSetAutoRenewDomains(w http.ResponseWriter, r *http.R
 		// Update the configs
 		a.RenewerConfig.RenewAll = false
 		a.RenewerConfig.FilesToRenew = matchingRuleFiles
-		a.saveRenewConfigToFile()
+		if err := a.saveRenewConfigToFile(); err != nil {
+			a.Logf("Failed to save auto renew config", err)
+		}
 		utils.SendOK(w)
 	case "setAuto":
 		a.RenewerConfig.RenewAll = true
-		a.saveRenewConfigToFile()
+		if err := a.saveRenewConfigToFile(); err != nil {
+			a.Logf("Failed to save auto renew config", err)
+		}
 		utils.SendOK(w)
 	default:
 		utils.SendErrorResponse(w, "invalid operation given")
@@ -247,12 +255,16 @@ func (a *AutoRenewer) HandleAutoRenewEnable(w http.ResponseWriter, r *http.Reque
 				return
 			}
 			a.RenewerConfig.Enabled = true
-			a.saveRenewConfigToFile()
+			if err := a.saveRenewConfigToFile(); err != nil {
+				a.Logf("Failed to save auto renew config", err)
+			}
 			a.Logf("ACME auto renew enabled", nil)
 			a.StartAutoRenewTicker()
 		} else {
 			a.RenewerConfig.Enabled = false
-			a.saveRenewConfigToFile()
+			if err := a.saveRenewConfigToFile(); err != nil {
+				a.Logf("Failed to save auto renew config", err)
+			}
 			a.Logf("ACME auto renew disabled", nil)
 			a.StopAutoRenewTicker()
 		}
@@ -283,7 +295,9 @@ func (a *AutoRenewer) HandleACMEEmail(w http.ResponseWriter, r *http.Request) {
 
 		// Set the new config
 		a.RenewerConfig.Email = email
-		a.saveRenewConfigToFile()
+		if err := a.saveRenewConfigToFile(); err != nil {
+			a.Logf("Failed to save auto renew config", err)
+		}
 
 		utils.SendOK(w)
 	default:
@@ -478,11 +492,17 @@ func (a *AutoRenewer) HanldeSetEAB(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !a.AcmeHandler.Database.TableExists("acme") {
-		a.AcmeHandler.Database.NewTable("acme")
+		if err := a.AcmeHandler.Database.NewTable("acme"); err != nil {
+			a.Logf("Failed to create acme table", err)
+		}
 	}
 
-	a.AcmeHandler.Database.Write("acme", acmeDirectoryURL+"_kid", kid)
-	a.AcmeHandler.Database.Write("acme", acmeDirectoryURL+"_hmacEncoded", hmacEncoded)
+	if err := a.AcmeHandler.Database.Write("acme", acmeDirectoryURL+"_kid", kid); err != nil {
+		a.Logf("Failed to save EAB kid", err)
+	}
+	if err := a.AcmeHandler.Database.Write("acme", acmeDirectoryURL+"_hmacEncoded", hmacEncoded); err != nil {
+		a.Logf("Failed to save EAB HMAC", err)
+	}
 
 	utils.SendOK(w)
 }
@@ -513,12 +533,20 @@ func (a *AutoRenewer) HandleSetDNS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !a.AcmeHandler.Database.TableExists("acme") {
-		a.AcmeHandler.Database.NewTable("acme")
+		if err := a.AcmeHandler.Database.NewTable("acme"); err != nil {
+			a.Logf("Failed to create acme table", err)
+		}
 	}
 
-	a.AcmeHandler.Database.Write("acme", filename+"_dns_provider", dnsProvider)
-	a.AcmeHandler.Database.Write("acme", filename+"_dns_credentials", dnsCredentials)
-	a.AcmeHandler.Database.Write("acme", filename+"_dns_servers", dnsServers)
+	if err := a.AcmeHandler.Database.Write("acme", filename+"_dns_provider", dnsProvider); err != nil {
+		a.Logf("Failed to save DNS provider", err)
+	}
+	if err := a.AcmeHandler.Database.Write("acme", filename+"_dns_credentials", dnsCredentials); err != nil {
+		a.Logf("Failed to save DNS credentials", err)
+	}
+	if err := a.AcmeHandler.Database.Write("acme", filename+"_dns_servers", dnsServers); err != nil {
+		a.Logf("Failed to save DNS servers", err)
+	}
 
 	utils.SendOK(w)
 }

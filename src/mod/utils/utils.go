@@ -82,23 +82,23 @@ func ProtectFromHopByHop(h http.Header, names []string) {
 
 // Response related
 func SendTextResponse(w http.ResponseWriter, msg string) {
-	w.Write([]byte(msg))
+	_, _ = w.Write([]byte(msg))
 }
 
 // Send JSON response, with an extra json header
 func SendJSONResponse(w http.ResponseWriter, json string) {
 	w.Header().Set("Content-Type", "application/json")
-	w.Write([]byte(json))
+	_, _ = w.Write([]byte(json))
 }
 
 func SendErrorResponse(w http.ResponseWriter, errMsg string) {
 	w.Header().Set("Content-Type", "application/json")
-	w.Write([]byte("{\"error\":\"" + errMsg + "\"}"))
+	_, _ = w.Write([]byte("{\"error\":\"" + errMsg + "\"}"))
 }
 
 func SendOK(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
-	w.Write([]byte("\"OK\""))
+	_, _ = w.Write([]byte("\"OK\""))
 }
 
 // Get GET parameter

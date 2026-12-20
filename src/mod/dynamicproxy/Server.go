@@ -288,7 +288,9 @@ func (h *ProxyHandler) handleRootRouting(w http.ResponseWriter, r *http.Request)
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		conn.Close()
+		if err := conn.Close(); err != nil {
+			h.Parent.Option.Logger.PrintAndLog("dprouter", "Unable to close connection", err)
+		}
 	case DefaultSite_TeaPot:
 		// I'm a teapot
 		h.Parent.logRequest(r, false, 418, "root-teapot", domainOnly, "", h.Parent.Root)

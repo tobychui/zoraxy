@@ -314,7 +314,7 @@ func redeem(ar *AuthRouter, host, code, redirect string) *httptest.ResponseRecor
 	r := httptest.NewRequest(http.MethodGet, "https://"+host+ar.Options.SSOSessionSetURL+
 		"?session_id="+code+"&redirect="+url.QueryEscape(redirect), nil)
 	w := httptest.NewRecorder()
-	ar.HandleAuthRouting(w, r)
+	_ = ar.HandleAuthRouting(w, r)
 	return w
 }
 
@@ -402,7 +402,7 @@ func TestPersistedBrowserSessionsWithoutHostAreDiscarded(t *testing.T) {
 	ar := newTestAuthRouter(t)
 	user := mustCreateUser(t, ar, "erin")
 	key := DB_BROWSER_SESSION_KEY_PREFIX + "unbound"
-	ar.Database.Write(DB_BROWSER_SESSIONS_TABLE, key, &BrowserSession{Username: "erin", UserID: user.ID, Expiry: time.Now().Add(time.Hour)})
+	_ = ar.Database.Write(DB_BROWSER_SESSIONS_TABLE, key, &BrowserSession{Username: "erin", UserID: user.ID, Expiry: time.Now().Add(time.Hour)})
 
 	ar.loadBrowserSessions()
 

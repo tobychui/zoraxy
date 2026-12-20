@@ -266,7 +266,7 @@ func (m *Manager) HandleRebuildPlugin(w http.ResponseWriter, r *http.Request) {
 		}
 		js, _ := json.Marshal(response)
 		w.Header().Set("Content-Type", "application/json")
-		w.Write(js)
+		_, _ = w.Write(js)
 		return
 	}
 

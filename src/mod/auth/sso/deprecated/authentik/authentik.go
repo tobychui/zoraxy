@@ -26,11 +26,17 @@ type AuthentikRouter struct {
 
 // NewAuthentikRouter creates a new AuthentikRouter object
 func NewAuthentikRouter(options *AuthentikRouterOptions) *AuthentikRouter {
-	options.Database.NewTable("authentik")
+	if err := options.Database.NewTable("authentik"); err != nil {
+		options.Logger.PrintAndLog("Authentik", "Failed to create authentik table", err)
+	}
 
 	// Read settings from database, if exists
-	options.Database.Read("authentik", "authentikURL", &options.AuthentikURL)
-	options.Database.Read("authentik", "useHTTPS", &options.UseHTTPS)
+	if err := options.Database.Read("authentik", "authentikURL", &options.AuthentikURL); err != nil {
+		options.Logger.PrintAndLog("Authentik", "Failed to read authentikURL from database", err)
+	}
+	if err := options.Database.Read("authentik", "useHTTPS", &options.UseHTTPS); err != nil {
+		options.Logger.PrintAndLog("Authentik", "Failed to read useHTTPS from database", err)
+	}
 
 	return &AuthentikRouter{
 		options: options,
@@ -67,8 +73,12 @@ func (ar *AuthentikRouter) HandleSetAuthentikURLAndHTTPS(w http.ResponseWriter, 
 		ar.options.UseHTTPS = useHTTPS
 
 		// Write changes to database
-		ar.options.Database.Write("authentik", "authentikURL", AuthentikURL)
-		ar.options.Database.Write("authentik", "useHTTPS", useHTTPS)
+		if err := ar.options.Database.Write("authentik", "authentikURL", AuthentikURL); err != nil {
+			ar.options.Logger.PrintAndLog("Authentik", "Failed to write authentikURL to database", err)
+		}
+		if err := ar.options.Database.Write("authentik", "useHTTPS", useHTTPS); err != nil {
+			ar.options.Logger.PrintAndLog("Authentik", "Failed to write useHTTPS to database", err)
+		}
 
 		utils.SendOK(w)
 	default:
@@ -87,7 +97,9 @@ func (ar *AuthentikRouter) HandleAuthentikAuth(w http.ResponseWriter, r *http.Re
 	if ar.options.AuthentikURL == "" {
 		ar.options.Logger.PrintAndLog("Authentik", "Authentik URL not set", nil)
 		w.WriteHeader(500)
-		w.Write([]byte("500 - Internal Server Error"))
+		if _, err := w.Write([]byte("500 - Internal Server Error")); err != nil {
+			ar.options.Logger.PrintAndLog("Authentik", "Failed to write response", err)
+		}
 		return errors.New("authentik URL not set")
 	}
 	protocol := "http"
@@ -122,7 +134,11 @@ func (ar *AuthentikRouter) HandleAuthentikAuth(w http.ResponseWriter, r *http.Re
 			w.WriteHeader(http.StatusInternalServerError)
 			return errors.New("internal server error")
 		} else {
-			defer resp.Body.Close()
+			defer func() {
+				if err := resp.Body.Close(); err != nil {
+					ar.options.Logger.PrintAndLog("Authentik", "Failed to close response body", err)
+				}
+			}()
 			for k := range resp.Header {
 				w.Header().Set(k, resp.Header.Get(k))
 			}

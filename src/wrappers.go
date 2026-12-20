@@ -279,7 +279,9 @@ func HandleStaticWebServerPortChange(w http.ResponseWriter, r *http.Request) {
 		// Replace the root
 		dynamicProxyRouter.Root = activatedNewRoot
 
-		SaveReverseProxyConfig(newDraftingRoot)
+		if err := SaveReverseProxyConfig(newDraftingRoot); err != nil {
+			SystemWideLogger.PrintAndLog("Config", "Fail to save root configuration", err)
+		}
 	}
 
 	err = staticWebServer.ChangePort(strconv.Itoa(newPort))
@@ -356,7 +358,9 @@ func HandleWakeOnLan(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// Store this into the database
-		sysdb.Write("wolmac", set, servername)
+		if err := sysdb.Write("wolmac", set, servername); err != nil {
+			SystemWideLogger.PrintAndLog("WoL", "Failed to save WoL MAC address", err)
+		}
 
 		utils.SendOK(w)
 	} else if wake != "" {
@@ -380,7 +384,9 @@ func HandleWakeOnLan(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		sysdb.Delete("wolmac", del)
+		if err := sysdb.Delete("wolmac", del); err != nil {
+			SystemWideLogger.PrintAndLog("WoL", "Failed to delete WoL MAC address", err)
+		}
 		utils.SendOK(w)
 	} else {
 		// List all the saved WoL MAC Address
@@ -399,7 +405,9 @@ func HandleWakeOnLan(w http.ResponseWriter, r *http.Request) {
 		for _, keypairs := range entries {
 			macAddr := string(keypairs[0])
 			serverName := ""
-			json.Unmarshal(keypairs[1], &serverName)
+			if err := json.Unmarshal(keypairs[1], &serverName); err != nil {
+				SystemWideLogger.PrintAndLog("WoL", "Failed to decode WoL server name", err)
+			}
 
 			results = append(results, &MacAddrRecord{
 				ServerName: serverName,

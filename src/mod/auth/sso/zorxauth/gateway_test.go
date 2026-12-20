@@ -21,7 +21,7 @@ func newTestGateway(t *testing.T) (*AuthRouter, *GatewayServer) {
 		t.Fatalf("unable to create test database: %v", err)
 	}
 	t.Cleanup(func() { db.Close() })
-	db.NewTable(DB_USERS_TABLE)
+	_ = db.NewTable(DB_USERS_TABLE)
 
 	options := getDefaultOptions()
 	options.EnableAuthGateway = true

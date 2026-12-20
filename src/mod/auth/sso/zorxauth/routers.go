@@ -116,7 +116,7 @@ func (ar *AuthRouter) handleSessionSetCallback(w http.ResponseWriter, r *http.Re
 	if sessionID == "" {
 		w.Header().Set("Content-Type", "text/html")
 		w.WriteHeader(http.StatusBadRequest)
-		w.Write(invalidHTML)
+		_, _ = w.Write(invalidHTML)
 		return errors.New("missing session_id in callback")
 	}
 
@@ -128,7 +128,7 @@ func (ar *AuthRouter) handleSessionSetCallback(w http.ResponseWriter, r *http.Re
 	if !exists {
 		w.Header().Set("Content-Type", "text/html")
 		w.WriteHeader(http.StatusUnauthorized)
-		w.Write(invalidHTML)
+		_, _ = w.Write(invalidHTML)
 		return errors.New("validation session not found or expired")
 	}
 
@@ -136,7 +136,7 @@ func (ar *AuthRouter) handleSessionSetCallback(w http.ResponseWriter, r *http.Re
 	if !ok || handoff == nil {
 		w.Header().Set("Content-Type", "text/html")
 		w.WriteHeader(http.StatusUnauthorized)
-		w.Write(invalidHTML)
+		_, _ = w.Write(invalidHTML)
 		return errors.New("validation session is invalid")
 	}
 
@@ -144,7 +144,7 @@ func (ar *AuthRouter) handleSessionSetCallback(w http.ResponseWriter, r *http.Re
 	if handoff.Host == "" || handoff.Host != normalizeHostname(r.Host) {
 		w.Header().Set("Content-Type", "text/html")
 		w.WriteHeader(http.StatusUnauthorized)
-		w.Write(invalidHTML)
+		_, _ = w.Write(invalidHTML)
 		return errors.New("validation session was issued for another host")
 	}
 
@@ -152,7 +152,7 @@ func (ar *AuthRouter) handleSessionSetCallback(w http.ResponseWriter, r *http.Re
 	if err != nil {
 		w.Header().Set("Content-Type", "text/html")
 		w.WriteHeader(http.StatusUnauthorized)
-		w.Write(invalidHTML)
+		_, _ = w.Write(invalidHTML)
 		return errors.New("validation session is invalid: " + err.Error())
 	}
 
@@ -259,7 +259,7 @@ func (ar *AuthRouter) HandleAuthRouting(w http.ResponseWriter, r *http.Request) 
 		if err != nil {
 			w.Header().Set("Content-Type", "text/html")
 			w.WriteHeader(http.StatusInternalServerError)
-			w.Write(invalidHTML)
+			_, _ = w.Write(invalidHTML)
 			return err
 		}
 
@@ -268,7 +268,7 @@ func (ar *AuthRouter) HandleAuthRouting(w http.ResponseWriter, r *http.Request) 
 		if isAjaxRequest(r) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusUnauthorized)
-			json.NewEncoder(w).Encode(map[string]interface{}{
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
 				"error":       "Session expired",
 				"redirectUrl": redirectURL,
 				"requireAuth": true,
@@ -296,7 +296,7 @@ func (ar *AuthRouter) HandleAuthRouting(w http.ResponseWriter, r *http.Request) 
 		if buildErr != nil {
 			w.Header().Set("Content-Type", "text/html")
 			w.WriteHeader(http.StatusInternalServerError)
-			w.Write(invalidHTML)
+			_, _ = w.Write(invalidHTML)
 			return buildErr
 		}
 
@@ -304,7 +304,7 @@ func (ar *AuthRouter) HandleAuthRouting(w http.ResponseWriter, r *http.Request) 
 		if isAjaxRequest(r) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusUnauthorized)
-			json.NewEncoder(w).Encode(map[string]interface{}{
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
 				"error":       "Session expired",
 				"redirectUrl": redirectURL,
 				"requireAuth": true,

@@ -73,7 +73,7 @@ func (m *Manager) UpdatePluginHashList(noReload bool) error {
 			m.Options.Logger.PrintAndLog("plugin-manager", "Failed to open plugin entry point: "+pluginEntryPoint, err)
 			return err
 		}
-		defer file.Close()
+		defer func() { _ = file.Close() }()
 
 		// Calculate the hash of the file
 		hasher := sha256.New()
@@ -203,10 +203,10 @@ func (m *Manager) HandleSetHotReloadInterval(w http.ResponseWriter, r *http.Requ
 
 	// Restart the hot reload ticker
 	if m.pluginReloadTicker != nil {
-		m.StopHotReloadTicker()
+		_ = m.StopHotReloadTicker()
 		time.Sleep(1 * time.Second)
 		// Start the hot reload ticker again
-		m.StartHotReloadTicker()
+		_ = m.StartHotReloadTicker()
 	}
 	m.Options.Logger.PrintAndLog("plugin-manager", "Hot reload interval set to "+strconv.Itoa(interval)+" sec", nil)
 	utils.SendOK(w)

@@ -167,7 +167,9 @@ func ReverseProxyAddVdir(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Save it to file
-	SaveReverseProxyConfig(activatedProxyEndpoint)
+	if err := SaveReverseProxyConfig(activatedProxyEndpoint); err != nil {
+		SystemWideLogger.PrintAndLog("Config", "Fail to write vdir rules update to config file", err)
+	}
 
 	// Update uptime monitor
 	UpdateUptimeMonitorTargets()
@@ -308,7 +310,9 @@ func ReverseProxyEditVdir(w http.ResponseWriter, r *http.Request) {
 		BlockStatusCode:     blockStatusCode,
 	}
 
-	targetEndpoint.RemoveVirtualDirectoryRuleByMatchingPath(vdir)
+	if err := targetEndpoint.RemoveVirtualDirectoryRuleByMatchingPath(vdir); err != nil {
+		SystemWideLogger.PrintAndLog("Config", "Failed to remove virtual directory rule", err)
+	}
 	activatedProxyEndpoint, err := targetEndpoint.AddVirtualDirectoryRule(&newVdirRule)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
@@ -316,7 +320,9 @@ func ReverseProxyEditVdir(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Save changes to file
-	SaveReverseProxyConfig(activatedProxyEndpoint)
+	if err := SaveReverseProxyConfig(activatedProxyEndpoint); err != nil {
+		SystemWideLogger.PrintAndLog("Config", "Fail to write vdir rules update to config file", err)
+	}
 
 	UpdateUptimeMonitorTargets()
 
@@ -397,7 +403,9 @@ func ReverseProxyBulkApplyVdirByForwardAuth(w http.ResponseWriter, r *http.Reque
 				failed = append(failed, ep.RootOrMatchingDomain)
 				continue
 			}
-			SaveReverseProxyConfig(activatedProxyEndpoint)
+			if err := SaveReverseProxyConfig(activatedProxyEndpoint); err != nil {
+				SystemWideLogger.PrintAndLog("Config", "Fail to write vdir rules update to config file", err)
+			}
 			created = append(created, ep.RootOrMatchingDomain)
 		case dynamicproxy.BulkVdirRemove:
 			// Re-fetch right before deletion: if the vdir was edited concurrently and
@@ -411,7 +419,9 @@ func ReverseProxyBulkApplyVdirByForwardAuth(w http.ResponseWriter, r *http.Reque
 				failed = append(failed, ep.RootOrMatchingDomain)
 				continue
 			}
-			SaveReverseProxyConfig(ep)
+			if err := SaveReverseProxyConfig(ep); err != nil {
+				SystemWideLogger.PrintAndLog("Config", "Fail to write vdir rules update to config file", err)
+			}
 			removed = append(removed, ep.RootOrMatchingDomain)
 		case dynamicproxy.BulkVdirSkip:
 			skipped = append(skipped, ep.RootOrMatchingDomain)

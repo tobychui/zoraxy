@@ -64,7 +64,7 @@ func (u *Upstream) IsReady() bool {
 func (u *Upstream) Clone() *Upstream {
 	newUpstream := Upstream{}
 	js, _ := json.Marshal(u)
-	json.Unmarshal(js, &newUpstream)
+	_ = json.Unmarshal(js, &newUpstream)
 	return &newUpstream
 }
 

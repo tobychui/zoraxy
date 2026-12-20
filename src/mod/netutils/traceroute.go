@@ -126,7 +126,7 @@ func traceroute(dst string, maxHops int) ([]string, error) {
 	if err != nil {
 		return results, fmt.Errorf("failed to create ICMP listener: %v", err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	id := os.Getpid() & 0xffff
 	seq := 0
 loop_ttl:

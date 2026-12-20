@@ -59,18 +59,25 @@ type OAuth2Router struct {
 
 // NewOAuth2Router creates a new OAuth2Router object
 func NewOAuth2Router(options *OAuth2RouterOptions) *OAuth2Router {
-	options.Database.NewTable("oauth2")
+	if err := options.Database.NewTable("oauth2"); err != nil {
+		options.Logger.PrintAndLog("OAuth2Router", "Failed to create oauth2 table", err)
+	}
 
 	// Read settings from database, if exists
-	options.Database.Read("oauth2", "oauth2WellKnownUrl", &options.OAuth2WellKnownUrl)
-	options.Database.Read("oauth2", "oauth2ServerUrl", &options.OAuth2ServerURL)
-	options.Database.Read("oauth2", "oauth2TokenUrl", &options.OAuth2TokenURL)
-	options.Database.Read("oauth2", "oauth2ClientId", &options.OAuth2ClientId)
-	options.Database.Read("oauth2", "oauth2ClientSecret", &options.OAuth2ClientSecret)
-	options.Database.Read("oauth2", "oauth2UserInfoUrl", &options.OAuth2UserInfoUrl)
-	options.Database.Read("oauth2", "oauth2CodeChallengeMethod", &options.OAuth2CodeChallengeMethod)
-	options.Database.Read("oauth2", "oauth2Scopes", &options.OAuth2Scopes)
-	options.Database.Read("oauth2", "oauth2ConfigurationCacheTime", &options.OAuth2ConfigurationCacheTime)
+	readSetting := func(key string, value interface{}) {
+		if err := options.Database.Read("oauth2", key, value); err != nil {
+			options.Logger.PrintAndLog("OAuth2Router", "Failed to read "+key+" from database", err)
+		}
+	}
+	readSetting("oauth2WellKnownUrl", &options.OAuth2WellKnownUrl)
+	readSetting("oauth2ServerUrl", &options.OAuth2ServerURL)
+	readSetting("oauth2TokenUrl", &options.OAuth2TokenURL)
+	readSetting("oauth2ClientId", &options.OAuth2ClientId)
+	readSetting("oauth2ClientSecret", &options.OAuth2ClientSecret)
+	readSetting("oauth2UserInfoUrl", &options.OAuth2UserInfoUrl)
+	readSetting("oauth2CodeChallengeMethod", &options.OAuth2CodeChallengeMethod)
+	readSetting("oauth2Scopes", &options.OAuth2Scopes)
+	readSetting("oauth2ConfigurationCacheTime", &options.OAuth2ConfigurationCacheTime)
 
 	ar := &OAuth2Router{
 		options: options,
@@ -191,15 +198,20 @@ func (ar *OAuth2Router) handleSetOAuthSettingsPOST(w http.ResponseWriter, r *htt
 	ar.options.OAuth2ConfigurationCacheTime = oauth2ConfigurationCacheTime
 
 	// Write changes to database
-	ar.options.Database.Write("oauth2", "oauth2WellKnownUrl", oauth2WellKnownUrl)
-	ar.options.Database.Write("oauth2", "oauth2ServerUrl", oauth2ServerUrl)
-	ar.options.Database.Write("oauth2", "oauth2TokenUrl", oauth2TokenURL)
-	ar.options.Database.Write("oauth2", "oauth2UserInfoUrl", oauth2UserInfoUrl)
-	ar.options.Database.Write("oauth2", "oauth2ClientId", oauth2ClientId)
-	ar.options.Database.Write("oauth2", "oauth2ClientSecret", oauth2ClientSecret)
-	ar.options.Database.Write("oauth2", "oauth2Scopes", oauth2Scopes)
-	ar.options.Database.Write("oauth2", "oauth2CodeChallengeMethod", oauth2CodeChallengeMethod)
-	ar.options.Database.Write("oauth2", "oauth2ConfigurationCacheTime", oauth2ConfigurationCacheTime)
+	writeSetting := func(key string, value interface{}) {
+		if err := ar.options.Database.Write("oauth2", key, value); err != nil {
+			ar.options.Logger.PrintAndLog("OAuth2Router", "Failed to write "+key+" to database", err)
+		}
+	}
+	writeSetting("oauth2WellKnownUrl", oauth2WellKnownUrl)
+	writeSetting("oauth2ServerUrl", oauth2ServerUrl)
+	writeSetting("oauth2TokenUrl", oauth2TokenURL)
+	writeSetting("oauth2UserInfoUrl", oauth2UserInfoUrl)
+	writeSetting("oauth2ClientId", oauth2ClientId)
+	writeSetting("oauth2ClientSecret", oauth2ClientSecret)
+	writeSetting("oauth2Scopes", oauth2Scopes)
+	writeSetting("oauth2CodeChallengeMethod", oauth2CodeChallengeMethod)
+	writeSetting("oauth2ConfigurationCacheTime", oauth2ConfigurationCacheTime)
 
 	// Flush caches
 	ar.options.OAuth2ConfigCache.DeleteAll()
@@ -217,15 +229,20 @@ func (ar *OAuth2Router) handleSetOAuthSettingsDELETE(w http.ResponseWriter, r *h
 	ar.options.OAuth2Scopes = ""
 	ar.options.OAuth2CodeChallengeMethod = ""
 
-	ar.options.Database.Delete("oauth2", "oauth2WellKnownUrl")
-	ar.options.Database.Delete("oauth2", "oauth2ServerUrl")
-	ar.options.Database.Delete("oauth2", "oauth2TokenUrl")
-	ar.options.Database.Delete("oauth2", "oauth2UserInfoUrl")
-	ar.options.Database.Delete("oauth2", "oauth2ClientId")
-	ar.options.Database.Delete("oauth2", "oauth2ClientSecret")
-	ar.options.Database.Delete("oauth2", "oauth2Scopes")
-	ar.options.Database.Delete("oauth2", "oauth2CodeChallengeMethod")
-	ar.options.Database.Delete("oauth2", "oauth2ConfigurationCacheTime")
+	deleteSetting := func(key string) {
+		if err := ar.options.Database.Delete("oauth2", key); err != nil {
+			ar.options.Logger.PrintAndLog("OAuth2Router", "Failed to delete "+key+" from database", err)
+		}
+	}
+	deleteSetting("oauth2WellKnownUrl")
+	deleteSetting("oauth2ServerUrl")
+	deleteSetting("oauth2TokenUrl")
+	deleteSetting("oauth2UserInfoUrl")
+	deleteSetting("oauth2ClientId")
+	deleteSetting("oauth2ClientSecret")
+	deleteSetting("oauth2Scopes")
+	deleteSetting("oauth2CodeChallengeMethod")
+	deleteSetting("oauth2ConfigurationCacheTime")
 
 	utils.SendOK(w)
 }
@@ -239,7 +256,11 @@ func (ar *OAuth2Router) fetchOAuth2Configuration(config *oauth2.Config) (*oauth2
 	if resp, err := client.Do(req); err != nil {
 		return nil, err
 	} else {
-		defer resp.Body.Close()
+		defer func() {
+			if err := resp.Body.Close(); err != nil {
+				ar.options.Logger.PrintAndLog("OAuth2Router", "Failed to close response body", err)
+			}
+		}()
 		oidcDiscoveryDocument := OIDCDiscoveryDocument{}
 		if err := json.NewDecoder(resp.Body).Decode(&oidcDiscoveryDocument); err != nil {
 			ar.options.Logger.PrintAndLog("OAuth2Router", fmt.Sprintf("Failed to decode ([%d] %s)", resp.StatusCode, resp.Status), err)
@@ -402,7 +423,11 @@ func (ar *OAuth2Router) HandleOAuth2Auth(w http.ResponseWriter, r *http.Request)
 				ar.options.Logger.PrintAndLog("OAuth2", "Failed to get user info", err)
 				unauthorized = true
 			} else {
-				defer resp.Body.Close()
+				defer func() {
+					if err := resp.Body.Close(); err != nil {
+						ar.options.Logger.PrintAndLog("OAuth2", "Failed to close user info response body", err)
+					}
+				}()
 				if resp.StatusCode != http.StatusOK {
 					ar.options.Logger.PrintAndLog("OAuth2", "Failed to get user info", fmt.Errorf("userinfo endpoint returned status %d", resp.StatusCode))
 					unauthorized = true

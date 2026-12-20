@@ -300,7 +300,7 @@ func writeBrandingAsset(w http.ResponseWriter, content []byte, contentType strin
 	// external fetch blocked, so it can never reach the SSO session origin.
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox")
 	w.WriteHeader(http.StatusOK)
-	w.Write(content)
+	_, _ = w.Write(content)
 }
 
 // RenderAuthPage fills the branding placeholders of the login page template
@@ -461,7 +461,7 @@ func (ar *AuthRouter) HandleCustomizationUpload(w http.ResponseWriter, r *http.R
 		utils.SendErrorResponse(w, "Upload too large or malformed. Maximum resource size is 8 MB.")
 		return
 	}
-	defer r.MultipartForm.RemoveAll()
+	defer func() { _ = r.MultipartForm.RemoveAll() }()
 
 	assetKey := r.FormValue("asset")
 	spec, ok := assetSpecs[assetKey]
@@ -475,7 +475,7 @@ func (ar *AuthRouter) HandleCustomizationUpload(w http.ResponseWriter, r *http.R
 		utils.SendErrorResponse(w, "No file uploaded")
 		return
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	// Only the extension is taken from the uploaded name, and only if it is one
 	// of the accepted formats. The stored file name is built from the asset key
@@ -526,7 +526,7 @@ func (ar *AuthRouter) HandleCustomizationUpload(w http.ResponseWriter, r *http.R
 
 	// Remove the previous upload if it used a different extension
 	if previous := ar.branding.brandingAssetFile(assetKey); previous != "" && previous != filename {
-		os.Remove(filepath.Join(folder, filepath.Base(previous)))
+		_ = os.Remove(filepath.Join(folder, filepath.Base(previous)))
 	}
 
 	ar.branding.setBrandingAssetFile(assetKey, filename)
@@ -576,7 +576,7 @@ func (ar *AuthRouter) HandleCustomizationReset(w http.ResponseWriter, r *http.Re
 
 	for _, key := range targets {
 		if filename := ar.branding.brandingAssetFile(key); filename != "" {
-			os.Remove(filepath.Join(folder, filepath.Base(filename)))
+			_ = os.Remove(filepath.Join(folder, filepath.Base(filename)))
 			ar.branding.setBrandingAssetFile(key, "")
 		}
 	}

@@ -30,7 +30,7 @@ func DomainReachableWithError(domain string) error {
 		return err
 	}
 
-	conn.Close()
+	_ = conn.Close()
 	return nil
 }
 
@@ -52,7 +52,7 @@ func DomainIsSelfSigned(target string) bool {
 	if err != nil {
 		return false
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
 	certs := conn.ConnectionState().PeerCertificates
 	if len(certs) == 0 {

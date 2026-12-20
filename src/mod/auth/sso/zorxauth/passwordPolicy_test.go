@@ -22,7 +22,9 @@ func newPolicyTestGateway(t *testing.T) (*AuthRouter, *GatewayServer) {
 	t.Helper()
 	ar, gs := newTestGateway(t)
 	ar.Options.UseExpotentialBackoff = false
-	ar.Database.NewTable(DB_NAME)
+	if err := ar.Database.NewTable(DB_NAME); err != nil {
+		t.Fatalf("failed to create settings table: %v", err)
+	}
 	return ar, gs
 }
 
@@ -143,7 +145,10 @@ func TestPasskeyLoginWorksWithPasskeyOnlyPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	point := elliptic.Marshal(elliptic.P256(), key.X, key.Y)
+	point, err := key.PublicKey.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
 	cose := append([]byte{0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20}, point[1:33]...)
 	cose = append(append(cose, 0x22, 0x58, 0x20), point[33:]...)
 	updateAlice(t, ar, func(u *User) {

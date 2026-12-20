@@ -169,6 +169,8 @@ func (ar *AuthRouter) clearSessionTable(table string) {
 		return
 	}
 	for _, entry := range entries {
-		ar.Database.Delete(table, string(entry[0]))
+		if err := ar.Database.Delete(table, string(entry[0])); err != nil && ar.Logger != nil {
+			ar.Logger.PrintAndLog("zorxauth", "Failed to delete session row "+string(entry[0]), err)
+		}
 	}
 }

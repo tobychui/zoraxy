@@ -110,7 +110,9 @@ func ReverseProxyInit() {
 	autoStartReverseProxy := *defaultEnableInboundTraffic
 	if sysdb.KeyExists("settings", "inbound") {
 		// Read settings from database
-		sysdb.Read("settings", "inbound", &inboundPort)
+		if err := sysdb.Read("settings", "inbound", &inboundPort); err != nil {
+			SystemWideLogger.PrintAndLog("proxy-config", "Failed to read reverse proxy setting", err)
+		}
 		if netutils.CheckIfPortOccupied(inboundPort) {
 			autoStartReverseProxy = false
 			SystemWideLogger.Println("Inbound port ", inboundPort, " is occupied. Change the listening port in the webmin panel and press \"Start Service\" to start reverse proxy service")
@@ -127,7 +129,9 @@ func ReverseProxyInit() {
 	}
 
 	useTls := true
-	sysdb.Read("settings", "usetls", &useTls)
+	if err := sysdb.Read("settings", "usetls", &useTls); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to read reverse proxy setting", err)
+	}
 	if useTls {
 		SystemWideLogger.Println("TLS mode enabled. Serving proxy request with TLS")
 	} else {
@@ -135,15 +139,21 @@ func ReverseProxyInit() {
 	}
 
 	minTLSVersion := "1.2" // default
-	sysdb.Read("settings", "minTLSVersion", &minTLSVersion)
+	if err := sysdb.Read("settings", "minTLSVersion", &minTLSVersion); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to read reverse proxy setting", err)
+	}
 	SystemWideLogger.Println("Minimum TLS version set to v" + minTLSVersion)
 
 	tlsCipherProfile := dynamicproxy.TlsCipherProfileDefault // default
-	sysdb.Read("settings", "tlsCipherProfile", &tlsCipherProfile)
+	if err := sysdb.Read("settings", "tlsCipherProfile", &tlsCipherProfile); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to read reverse proxy setting", err)
+	}
 	SystemWideLogger.Println("TLS cipher profile set to " + tlsCipherProfile)
 
 	developmentMode := false
-	sysdb.Read("settings", "devMode", &developmentMode)
+	if err := sysdb.Read("settings", "devMode", &developmentMode); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to read reverse proxy setting", err)
+	}
 	if developmentMode {
 		SystemWideLogger.Println("Development mode enabled. Using no-store Cache Control policy")
 	} else {
@@ -151,7 +161,9 @@ func ReverseProxyInit() {
 	}
 
 	useProxyProtocol := false
-	sysdb.Read("settings", "useProxyProtocol", &useProxyProtocol)
+	if err := sysdb.Read("settings", "useProxyProtocol", &useProxyProtocol); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to read reverse proxy setting", err)
+	}
 	if useProxyProtocol {
 		SystemWideLogger.Println("PROXY protocol support enabled (experimental)")
 	} else {
@@ -161,18 +173,28 @@ func ReverseProxyInit() {
 	readHeaderTimeout := *proxyReadHeaderTimeout
 	writeTimeout := *proxyWriteTimeout
 	idleTimeout := *proxyIdleTimeout
-	sysdb.Read("settings", "readHeaderTimeout", &readHeaderTimeout)
-	sysdb.Read("settings", "writeTimeout", &writeTimeout)
-	sysdb.Read("settings", "idleTimeout", &idleTimeout)
+	if err := sysdb.Read("settings", "readHeaderTimeout", &readHeaderTimeout); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to read reverse proxy setting", err)
+	}
+	if err := sysdb.Read("settings", "writeTimeout", &writeTimeout); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to read reverse proxy setting", err)
+	}
+	if err := sysdb.Read("settings", "idleTimeout", &idleTimeout); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to read reverse proxy setting", err)
+	}
 	SystemWideLogger.Println("Proxy timeout settings loaded. Read header: " + strconv.Itoa(readHeaderTimeout) + "s, Write: " + strconv.Itoa(writeTimeout) + "s, Idle: " + strconv.Itoa(idleTimeout) + "s")
 
 	// The tuning knobs stay flag only, they exist for diagnosing HTTP/2 issues.
 	// The off switch is persisted as it doubles as a user facing workaround.
 	disableHttp2 := *proxyDisableHttp2
-	sysdb.Read("settings", "disableHttp2", &disableHttp2)
+	if err := sysdb.Read("settings", "disableHttp2", &disableHttp2); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to read reverse proxy setting", err)
+	}
 
 	enableQuic := false
-	sysdb.Read("settings", "enableQuic", &enableQuic)
+	if err := sysdb.Read("settings", "enableQuic", &enableQuic); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to read reverse proxy setting", err)
+	}
 	if enableQuic {
 		SystemWideLogger.Println("HTTP/3 (QUIC) listener enabled (experimental)")
 	} else {
@@ -181,8 +203,12 @@ func ReverseProxyInit() {
 
 	listenOnPort80 := true
 	forceHttpsRedirect := true
-	sysdb.Read("settings", "listenP80", &listenOnPort80)
-	sysdb.Read("settings", "redirect", &forceHttpsRedirect)
+	if err := sysdb.Read("settings", "listenP80", &listenOnPort80); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to read reverse proxy setting", err)
+	}
+	if err := sysdb.Read("settings", "redirect", &forceHttpsRedirect); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to read reverse proxy setting", err)
+	}
 
 	listenOnPort80 = listenOnPort80 && !netutils.CheckIfPortOccupied(80)
 
@@ -275,7 +301,9 @@ func ReverseProxyInit() {
 			SystemWideLogger.PrintAndLog("proxy-config", "Failed to generate default root routing", err)
 			return
 		}
-		dynamicProxyRouter.SetProxyRouteAsRoot(defaultRootRouter)
+		if err := dynamicProxyRouter.SetProxyRouteAsRoot(defaultRootRouter); err != nil {
+			SystemWideLogger.PrintAndLog("proxy-config", "Failed to set default root route", err)
+		}
 	}
 
 	// Start Service
@@ -283,7 +311,9 @@ func ReverseProxyInit() {
 	// reverse proxy server in front of this service
 	if autoStartReverseProxy {
 		time.Sleep(300 * time.Millisecond)
-		dynamicProxyRouter.StartProxyService()
+		if err := dynamicProxyRouter.StartProxyService(); err != nil {
+			SystemWideLogger.PrintAndLog("proxy-config", "Failed to start proxy service", err)
+		}
 		SystemWideLogger.Println("Dynamic Reverse Proxy service started")
 	}
 
@@ -651,7 +681,9 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		dynamicProxyRouter.AddProxyRouteToRuntime(preparedEndpoint)
+		if err := dynamicProxyRouter.AddProxyRouteToRuntime(preparedEndpoint); err != nil {
+			SystemWideLogger.PrintAndLog("proxy-config", "Failed to add proxy route to runtime", err)
+		}
 		proxyEndpointCreated = &thisProxyEndpoint
 	case "root":
 		// Get the default site options and target
@@ -931,12 +963,18 @@ func ReverseProxyHandleEditEndpoint(w http.ResponseWriter, r *http.Request) {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
-	targetProxyEntry.Remove()
+	if err := targetProxyEntry.Remove(); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to remove target proxy endpoint", err)
+	}
 	loadBalancer.ResetSessions()
-	dynamicProxyRouter.AddProxyRouteToRuntime(readyRoutingRule)
+	if err := dynamicProxyRouter.AddProxyRouteToRuntime(readyRoutingRule); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to add proxy route to runtime", err)
+	}
 
 	// Save it to file
-	SaveReverseProxyConfig(newProxyEndpoint)
+	if err := SaveReverseProxyConfig(newProxyEndpoint); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to save proxy configuration", err)
+	}
 
 	// Update uptime monitor targets
 	UpdateUptimeMonitorTargets()
@@ -980,11 +1018,17 @@ func ReverseProxyHandleSetTags(w http.ResponseWriter, r *http.Request) {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
-	targetProxyEntry.Remove()
+	if err := targetProxyEntry.Remove(); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to remove target proxy endpoint", err)
+	}
 	loadBalancer.ResetSessions()
-	dynamicProxyRouter.AddProxyRouteToRuntime(readyRoutingRule)
+	if err := dynamicProxyRouter.AddProxyRouteToRuntime(readyRoutingRule); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to add proxy route to runtime", err)
+	}
 
-	SaveReverseProxyConfig(newProxyEndpoint)
+	if err := SaveReverseProxyConfig(newProxyEndpoint); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to save proxy configuration", err)
+	}
 
 	utils.SendOK(w)
 }
@@ -1032,8 +1076,12 @@ func ReverseProxyHandleAlias(w http.ResponseWriter, r *http.Request) {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
-	targetProxyEntry.Remove()
-	dynamicProxyRouter.AddProxyRouteToRuntime(readyRoutingRule)
+	if err := targetProxyEntry.Remove(); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to remove target proxy endpoint", err)
+	}
+	if err := dynamicProxyRouter.AddProxyRouteToRuntime(readyRoutingRule); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to add proxy route to runtime", err)
+	}
 
 	// Save it to file
 	err = SaveReverseProxyConfig(newProxyEndpoint)
@@ -1104,7 +1152,9 @@ func ReverseProxyHandleSetTlsConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	dynamicProxyRouter.AddProxyRouteToRuntime(readyRoutingRule)
+	if err := dynamicProxyRouter.AddProxyRouteToRuntime(readyRoutingRule); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to add proxy route to runtime", err)
+	}
 
 	// Save it to file
 	err = SaveReverseProxyConfig(ept)
@@ -1182,10 +1232,14 @@ func ReverseProxyHandleSetHostname(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Add the new endpoint to runtime
-	dynamicProxyRouter.AddProxyRouteToRuntime(readyRoutingRule)
+	if err := dynamicProxyRouter.AddProxyRouteToRuntime(readyRoutingRule); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to add proxy route to runtime", err)
+	}
 
 	// Save it to file
-	SaveReverseProxyConfig(newEndpoint)
+	if err := SaveReverseProxyConfig(newEndpoint); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to save proxy configuration", err)
+	}
 
 	// Update uptime monitor targets
 	UpdateUptimeMonitorTargets()
@@ -1317,7 +1371,9 @@ func UpdateProxyBasicAuthCredentials(w http.ResponseWriter, r *http.Request) {
 		targetProxy.AuthenticationProvider.BasicAuthCredentials = mergedCredentials
 
 		// Save it to file
-		SaveReverseProxyConfig(targetProxy)
+		if err := SaveReverseProxyConfig(targetProxy); err != nil {
+			SystemWideLogger.PrintAndLog("proxy-config", "Failed to save proxy configuration", err)
+		}
 
 		// Replace runtime configuration
 		targetProxy.UpdateToRuntime()
@@ -1490,7 +1546,9 @@ func AddProxyBasicAuthExceptionPaths(w http.ResponseWriter, r *http.Request) {
 
 	// Save configs to runtime and file
 	targetProxy.UpdateToRuntime()
-	SaveReverseProxyConfig(targetProxy)
+	if err := SaveReverseProxyConfig(targetProxy); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to save proxy configuration", err)
+	}
 
 	utils.SendOK(w)
 }
@@ -1576,7 +1634,9 @@ func RemoveProxyBasicAuthExceptionPaths(w http.ResponseWriter, r *http.Request) 
 
 	// Save configs to runtime and file
 	targetProxy.UpdateToRuntime()
-	SaveReverseProxyConfig(targetProxy)
+	if err := SaveReverseProxyConfig(targetProxy); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to save proxy configuration", err)
+	}
 
 	utils.SendOK(w)
 }
@@ -1723,7 +1783,9 @@ func AddProxyZorxAuthExceptionRule(w http.ResponseWriter, r *http.Request) {
 	}
 
 	targetProxy.UpdateToRuntime()
-	SaveReverseProxyConfig(targetProxy)
+	if err := SaveReverseProxyConfig(targetProxy); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to save proxy configuration", err)
+	}
 	utils.SendOK(w)
 }
 
@@ -1789,7 +1851,9 @@ func RemoveProxyZorxAuthExceptionRule(w http.ResponseWriter, r *http.Request) {
 
 	targetProxy.AuthenticationProvider.ZorxAuthExceptionRules = newRules
 	targetProxy.UpdateToRuntime()
-	SaveReverseProxyConfig(targetProxy)
+	if err := SaveReverseProxyConfig(targetProxy); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to save proxy configuration", err)
+	}
 	utils.SendOK(w)
 }
 
@@ -1959,11 +2023,15 @@ func HandleUpdatePort80Listener(w http.ResponseWriter, r *http.Request) {
 				utils.SendErrorResponse(w, "Port 80 is already used by other services")
 				return
 			}
-			sysdb.Write("settings", "listenP80", true)
+			if err := sysdb.Write("settings", "listenP80", true); err != nil {
+				SystemWideLogger.PrintAndLog("proxy-config", "Failed to write reverse proxy setting", err)
+			}
 			SystemWideLogger.Println("Enabling port 80 listener")
 			dynamicProxyRouter.UpdatePort80ListenerState(true)
 		} else {
-			sysdb.Write("settings", "listenP80", false)
+			if err := sysdb.Write("settings", "listenP80", false); err != nil {
+				SystemWideLogger.PrintAndLog("proxy-config", "Failed to write reverse proxy setting", err)
+			}
 			SystemWideLogger.Println("Disabling port 80 listener")
 			dynamicProxyRouter.UpdatePort80ListenerState(false)
 		}
@@ -1998,11 +2066,15 @@ func HandleUpdateHttpsRedirect(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if useRedirect {
-			sysdb.Write("settings", "redirect", true)
+			if err := sysdb.Write("settings", "redirect", true); err != nil {
+				SystemWideLogger.PrintAndLog("proxy-config", "Failed to write reverse proxy setting", err)
+			}
 			SystemWideLogger.Println("Updating force HTTPS redirection to true")
 			dynamicProxyRouter.UpdateHttpToHttpsRedirectSetting(true)
 		} else {
-			sysdb.Write("settings", "redirect", false)
+			if err := sysdb.Write("settings", "redirect", false); err != nil {
+				SystemWideLogger.PrintAndLog("proxy-config", "Failed to write reverse proxy setting", err)
+			}
 			SystemWideLogger.Println("Updating force HTTPS redirection to false")
 			dynamicProxyRouter.UpdateHttpToHttpsRedirectSetting(false)
 		}
@@ -2032,7 +2104,9 @@ func HandleDevelopmentModeChange(w http.ResponseWriter, r *http.Request) {
 		dynamicProxyRouter.Option.NoCache = enableDevelopmentMode
 
 		// Write changes to database
-		sysdb.Write("settings", "devMode", enableDevelopmentMode)
+		if err := sysdb.Write("settings", "devMode", enableDevelopmentMode); err != nil {
+			SystemWideLogger.PrintAndLog("proxy-config", "Failed to write reverse proxy setting", err)
+		}
 
 		utils.SendOK(w)
 	}
@@ -2051,12 +2125,16 @@ func HandleProxyProtocolChange(w http.ResponseWriter, r *http.Request) {
 		dynamicProxyRouter.Option.UseProxyProtocol = enableProxyProtocol
 
 		// Write changes to database
-		sysdb.Write("settings", "useProxyProtocol", enableProxyProtocol)
+		if err := sysdb.Write("settings", "useProxyProtocol", enableProxyProtocol); err != nil {
+			SystemWideLogger.PrintAndLog("proxy-config", "Failed to write reverse proxy setting", err)
+		}
 
 		// PROXY protocol and HTTP/3 (QUIC) are mutually exclusive, turn off QUIC
 		if enableProxyProtocol && dynamicProxyRouter.Option.EnableH3 {
 			dynamicProxyRouter.Option.EnableH3 = false
-			sysdb.Write("settings", "enableQuic", false)
+			if err := sysdb.Write("settings", "enableQuic", false); err != nil {
+				SystemWideLogger.PrintAndLog("proxy-config", "Failed to write reverse proxy setting", err)
+			}
 			SystemWideLogger.Println("PROXY protocol enabled, disabling HTTP/3 (QUIC) as they are incompatible")
 		}
 
@@ -2099,12 +2177,16 @@ func HandleQuicToggle(w http.ResponseWriter, r *http.Request) {
 	dynamicProxyRouter.Option.EnableH3 = enableQuic
 
 	// Write changes to database
-	sysdb.Write("settings", "enableQuic", enableQuic)
+	if err := sysdb.Write("settings", "enableQuic", enableQuic); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to write reverse proxy setting", err)
+	}
 
 	// PROXY protocol and HTTP/3 (QUIC) are mutually exclusive, turn off PROXY protocol
 	if enableQuic && dynamicProxyRouter.Option.UseProxyProtocol {
 		dynamicProxyRouter.Option.UseProxyProtocol = false
-		sysdb.Write("settings", "useProxyProtocol", false)
+		if err := sysdb.Write("settings", "useProxyProtocol", false); err != nil {
+			SystemWideLogger.PrintAndLog("proxy-config", "Failed to write reverse proxy setting", err)
+		}
 		SystemWideLogger.Println("HTTP/3 (QUIC) enabled, disabling PROXY protocol as they are incompatible")
 	}
 
@@ -2174,9 +2256,15 @@ func HandleGlobalProxyTimeoutSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	sysdb.Write("settings", "readHeaderTimeout", readHeaderTimeout)
-	sysdb.Write("settings", "writeTimeout", writeTimeout)
-	sysdb.Write("settings", "idleTimeout", idleTimeout)
+	if err := sysdb.Write("settings", "readHeaderTimeout", readHeaderTimeout); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to write reverse proxy setting", err)
+	}
+	if err := sysdb.Write("settings", "writeTimeout", writeTimeout); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to write reverse proxy setting", err)
+	}
+	if err := sysdb.Write("settings", "idleTimeout", idleTimeout); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to write reverse proxy setting", err)
+	}
 
 	utils.SendOK(w)
 }
@@ -2220,13 +2308,17 @@ func HandleIncomingPortSet(w http.ResponseWriter, r *http.Request) {
 	if dynamicProxyRouter.Running {
 		dynamicProxyRouter.Option.Port = newIncomingPortInt
 		time.Sleep(300 * time.Millisecond) // Fixed start fail issue
-		dynamicProxyRouter.Restart()
+		if err := dynamicProxyRouter.Restart(); err != nil {
+			SystemWideLogger.PrintAndLog("proxy-config", "Failed to restart proxy service", err)
+		}
 	} else {
 		// Only change setting but not starting the proxy service
 		dynamicProxyRouter.Option.Port = newIncomingPortInt
 	}
 
-	sysdb.Write("settings", "inbound", newIncomingPortInt)
+	if err := sysdb.Write("settings", "inbound", newIncomingPortInt); err != nil {
+		SystemWideLogger.PrintAndLog("proxy-config", "Failed to write reverse proxy setting", err)
+	}
 
 	utils.SendOK(w)
 }
@@ -2697,7 +2789,9 @@ func HandlePermissionPolicy(w http.ResponseWriter, r *http.Request) {
 		}
 
 		targetProxyEndpoint.HeaderRewriteRules.EnablePermissionPolicyHeader = enableState
-		SaveReverseProxyConfig(targetProxyEndpoint)
+		if err := SaveReverseProxyConfig(targetProxyEndpoint); err != nil {
+			SystemWideLogger.PrintAndLog("proxy-config", "Failed to save proxy configuration", err)
+		}
 		targetProxyEndpoint.UpdateToRuntime()
 		utils.SendOK(w)
 		return
@@ -2719,7 +2813,9 @@ func HandlePermissionPolicy(w http.ResponseWriter, r *http.Request) {
 
 		// Save it to file
 		targetProxyEndpoint.HeaderRewriteRules.PermissionPolicy = newPermissionPolicy
-		SaveReverseProxyConfig(targetProxyEndpoint)
+		if err := SaveReverseProxyConfig(targetProxyEndpoint); err != nil {
+			SystemWideLogger.PrintAndLog("proxy-config", "Failed to save proxy configuration", err)
+		}
 		targetProxyEndpoint.UpdateToRuntime()
 		utils.SendOK(w)
 		return
@@ -2756,7 +2852,9 @@ func HandleWsHeaderBehavior(w http.ResponseWriter, r *http.Request) {
 		}
 
 		targetProxyEndpoint.EnableWebsocketCustomHeaders = enableWsHeader
-		SaveReverseProxyConfig(targetProxyEndpoint)
+		if err := SaveReverseProxyConfig(targetProxyEndpoint); err != nil {
+			SystemWideLogger.PrintAndLog("proxy-config", "Failed to save proxy configuration", err)
+		}
 		targetProxyEndpoint.UpdateToRuntime()
 		utils.SendOK(w)
 

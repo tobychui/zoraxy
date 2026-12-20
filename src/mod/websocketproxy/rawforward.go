@@ -123,12 +123,18 @@ func (w *WebsocketProxy) serveRawForward(rw http.ResponseWriter, req *http.Reque
 	// For a 101 response the transport hands us the raw backend connection
 	backendConn, ok := res.Body.(io.ReadWriteCloser)
 	if !ok || !strings.EqualFold(res.Header.Get("Upgrade"), "websocket") {
-		res.Body.Close()
+		if err := res.Body.Close(); err != nil {
+			w.Println("Couldn't close backend response body", err)
+		}
 		w.Println("Invalid handshake response from "+backendURL.String(), errors.New("backend did not switch to websocket"))
 		http.Error(rw, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
 		return
 	}
-	defer backendConn.Close()
+	defer func() {
+		if err := backendConn.Close(); err != nil {
+			w.Println("Couldn't close backend connection", err)
+		}
+	}()
 
 	// Hijacking also clears the deadlines set by the HTTP server
 	clientConn, clientBuf, err := http.NewResponseController(rw).Hijack()
@@ -137,12 +143,22 @@ func (w *WebsocketProxy) serveRawForward(rw http.ResponseWriter, req *http.Reque
 		http.Error(rw, "internal server error (code: 3)", http.StatusInternalServerError)
 		return
 	}
-	defer clientConn.Close()
+	defer func() {
+		if err := clientConn.Close(); err != nil {
+			w.Println("Couldn't close client connection", err)
+		}
+	}()
 
 	// Relay the backend handshake response, it holds the Sec-WebSocket-Accept the client expects
-	clientBuf.WriteString("HTTP/1.1 101 Switching Protocols\r\n")
-	res.Header.Write(clientBuf)
-	clientBuf.WriteString("\r\n")
+	if _, err := clientBuf.WriteString("HTTP/1.1 101 Switching Protocols\r\n"); err != nil {
+		w.Println("Couldn't write handshake response to client", err)
+	}
+	if err := res.Header.Write(clientBuf); err != nil {
+		w.Println("Couldn't write handshake response headers to client", err)
+	}
+	if _, err := clientBuf.WriteString("\r\n"); err != nil {
+		w.Println("Couldn't write handshake response to client", err)
+	}
 	if err := clientBuf.Flush(); err != nil {
 		w.Println("Couldn't write handshake response to client", err)
 		return
@@ -204,8 +220,12 @@ func (w *WebsocketProxy) tunnel(clientConn net.Conn, fromClient io.Reader, backe
 	timeout := w.connectionTimeout()
 	if w.hasConnectionTimeout() {
 		timer = time.AfterFunc(timeout, func() {
-			clientConn.Close()
-			backendConn.Close()
+			if err := clientConn.Close(); err != nil {
+				w.Println("Couldn't close client connection", err)
+			}
+			if err := backendConn.Close(); err != nil {
+				w.Println("Couldn't close backend connection", err)
+			}
 		})
 		defer timer.Stop()
 	}

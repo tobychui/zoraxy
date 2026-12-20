@@ -28,10 +28,18 @@ func newForwardAuthTestRouter(t *testing.T) *forward.AuthRouter {
 		t.Fatal(err)
 	}
 	t.Cleanup(db.Close)
-	db.NewTable(forward.DatabaseTable)
-	db.Write(forward.DatabaseTable, forward.DatabaseKeyAddress, authServer.URL)
-	db.Write(forward.DatabaseTable, forward.DatabaseKeyResponseHeaders, "Remote-User,Remote-Groups")
-	db.Write(forward.DatabaseTable, forward.DatabaseKeyIgnoredPaths, "/open")
+	if err := db.NewTable(forward.DatabaseTable); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Write(forward.DatabaseTable, forward.DatabaseKeyAddress, authServer.URL); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Write(forward.DatabaseTable, forward.DatabaseKeyResponseHeaders, "Remote-User,Remote-Groups"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Write(forward.DatabaseTable, forward.DatabaseKeyIgnoredPaths, "/open"); err != nil {
+		t.Fatal(err)
+	}
 
 	log, err := logger.NewFmtLogger()
 	if err != nil {

@@ -20,112 +20,112 @@ import (
 // Register the APIs for HTTP proxy management functions
 func RegisterHTTPProxyRestAPI(authMiddleware *auth.PluginAuthMiddleware) {
 	/* Reverse Proxy Settings & Status */
-	authMiddleware.HandleFunc("/api/proxy/status", ReverseProxyStatus)
-	authMiddleware.HandleFunc("/api/proxy/list", ReverseProxyList)
-	authMiddleware.HandleFunc("/api/proxy/listTags", ReverseProxyListTags)
-	authMiddleware.HandleFunc("/api/proxy/detail", ReverseProxyListDetail)
+	registerPluginAPIRoute(authMiddleware, "/api/proxy/status", ReverseProxyStatus)
+	registerPluginAPIRoute(authMiddleware, "/api/proxy/list", ReverseProxyList)
+	registerPluginAPIRoute(authMiddleware, "/api/proxy/listTags", ReverseProxyListTags)
+	registerPluginAPIRoute(authMiddleware, "/api/proxy/detail", ReverseProxyListDetail)
 	/* Reverse proxy upstream (load balance) */
-	authMiddleware.HandleFunc("/api/proxy/upstream/list", ReverseProxyUpstreamList)
-	authMiddleware.HandleFunc("/api/proxy/upstream/add", ReverseProxyUpstreamAdd)
-	authMiddleware.HandleFunc("/api/proxy/upstream/setPriority", ReverseProxyUpstreamSetPriority)
-	authMiddleware.HandleFunc("/api/proxy/upstream/update", ReverseProxyUpstreamUpdate)
-	authMiddleware.HandleFunc("/api/proxy/upstream/remove", ReverseProxyUpstreamDelete)
+	registerPluginAPIRoute(authMiddleware, "/api/proxy/upstream/list", ReverseProxyUpstreamList)
+	registerPluginAPIRoute(authMiddleware, "/api/proxy/upstream/add", ReverseProxyUpstreamAdd)
+	registerPluginAPIRoute(authMiddleware, "/api/proxy/upstream/setPriority", ReverseProxyUpstreamSetPriority)
+	registerPluginAPIRoute(authMiddleware, "/api/proxy/upstream/update", ReverseProxyUpstreamUpdate)
+	registerPluginAPIRoute(authMiddleware, "/api/proxy/upstream/remove", ReverseProxyUpstreamDelete)
 	/* Reverse proxy virtual directory */
-	authMiddleware.HandleFunc("/api/proxy/vdir/list", ReverseProxyListVdir)
+	registerPluginAPIRoute(authMiddleware, "/api/proxy/vdir/list", ReverseProxyListVdir)
 	/* Reverse proxy user-defined header */
-	authMiddleware.HandleFunc("/api/proxy/header/list", HandleCustomHeaderList)
+	registerPluginAPIRoute(authMiddleware, "/api/proxy/header/list", HandleCustomHeaderList)
 	/* Reverse proxy auth related */
-	authMiddleware.HandleFunc("/api/proxy/auth/exceptions/list", ListProxyBasicAuthExceptionPaths)
+	registerPluginAPIRoute(authMiddleware, "/api/proxy/auth/exceptions/list", ListProxyBasicAuthExceptionPaths)
 	/* ZorxAuth SSO per-endpoint exception rules */
-	authMiddleware.HandleFunc("/api/proxy/auth/zorxauth/exceptions/list", ListProxyZorxAuthExceptionRules)
+	registerPluginAPIRoute(authMiddleware, "/api/proxy/auth/zorxauth/exceptions/list", ListProxyZorxAuthExceptionRules)
 }
 
 // Register the APIs for redirection rules management functions
 func RegisterRedirectionRestAPI(authRouter *auth.PluginAuthMiddleware) {
-	authRouter.HandleFunc("/api/redirect/list", handleListRedirectionRules)
+	registerPluginAPIRoute(authRouter, "/api/redirect/list", handleListRedirectionRules)
 }
 
 // Register the APIs for access rules management functions
 func RegisterAccessRuleRestAPI(authRouter *auth.PluginAuthMiddleware) {
 	/* Access Rules Settings & Status */
-	authRouter.HandleFunc("/api/access/list", handleListAccessRules)
+	registerPluginAPIRoute(authRouter, "/api/access/list", handleListAccessRules)
 	// authRouter.HandleFunc("/api/access/attach", handleAttachRuleToHost)
 	// authRouter.HandleFunc("/api/access/create", handleCreateAccessRule)
 	// authRouter.HandleFunc("/api/access/remove", handleRemoveAccessRule)
 	// authRouter.HandleFunc("/api/access/update", handleUpadateAccessRule)
 	/* Blacklist */
-	authRouter.HandleFunc("/api/blacklist/list", handleListBlacklisted)
-	authRouter.HandleFunc("/api/blacklist/country/add", handleCountryBlacklistAdd)
-	authRouter.HandleFunc("/api/blacklist/country/remove", handleCountryBlacklistRemove)
-	authRouter.HandleFunc("/api/blacklist/ip/add", handleIpBlacklistAdd)
-	authRouter.HandleFunc("/api/blacklist/ip/remove", handleIpBlacklistRemove)
-	authRouter.HandleFunc("/api/blacklist/enable", handleBlacklistEnable)
+	registerPluginAPIRoute(authRouter, "/api/blacklist/list", handleListBlacklisted)
+	registerPluginAPIRoute(authRouter, "/api/blacklist/country/add", handleCountryBlacklistAdd)
+	registerPluginAPIRoute(authRouter, "/api/blacklist/country/remove", handleCountryBlacklistRemove)
+	registerPluginAPIRoute(authRouter, "/api/blacklist/ip/add", handleIpBlacklistAdd)
+	registerPluginAPIRoute(authRouter, "/api/blacklist/ip/remove", handleIpBlacklistRemove)
+	registerPluginAPIRoute(authRouter, "/api/blacklist/enable", handleBlacklistEnable)
 	/* Whitelist */
-	authRouter.HandleFunc("/api/whitelist/list", handleListWhitelisted)
-	authRouter.HandleFunc("/api/whitelist/country/add", handleCountryWhitelistAdd)
-	authRouter.HandleFunc("/api/whitelist/country/remove", handleCountryWhitelistRemove)
-	authRouter.HandleFunc("/api/whitelist/ip/add", handleIpWhitelistAdd)
-	authRouter.HandleFunc("/api/whitelist/ip/remove", handleIpWhitelistRemove)
-	authRouter.HandleFunc("/api/whitelist/enable", handleWhitelistEnable)
-	authRouter.HandleFunc("/api/whitelist/allowLocal", handleWhitelistAllowLoopback)
+	registerPluginAPIRoute(authRouter, "/api/whitelist/list", handleListWhitelisted)
+	registerPluginAPIRoute(authRouter, "/api/whitelist/country/add", handleCountryWhitelistAdd)
+	registerPluginAPIRoute(authRouter, "/api/whitelist/country/remove", handleCountryWhitelistRemove)
+	registerPluginAPIRoute(authRouter, "/api/whitelist/ip/add", handleIpWhitelistAdd)
+	registerPluginAPIRoute(authRouter, "/api/whitelist/ip/remove", handleIpWhitelistRemove)
+	registerPluginAPIRoute(authRouter, "/api/whitelist/enable", handleWhitelistEnable)
+	registerPluginAPIRoute(authRouter, "/api/whitelist/allowLocal", handleWhitelistAllowLoopback)
 	/* Quick Ban List */
-	authRouter.HandleFunc("/api/quickban/list", handleListQuickBan)
+	registerPluginAPIRoute(authRouter, "/api/quickban/list", handleListQuickBan)
 }
 
 // Register the APIs for path blocking rules management functions, WIP
 func RegisterPathRuleRestAPI(authRouter *auth.PluginAuthMiddleware) {
-	authRouter.HandleFunc("/api/pathrule/list", pathRuleHandler.HandleListBlockingPath)
+	registerPluginAPIRoute(authRouter, "/api/pathrule/list", pathRuleHandler.HandleListBlockingPath)
 }
 
 // Register the APIs statistic anlysis and uptime monitoring functions
 func RegisterStatisticalRestAPI(authRouter *auth.PluginAuthMiddleware) {
 	/* Traffic Summary */
-	authRouter.HandleFunc("/api/stats/summary", statisticCollector.HandleTodayStatLoad)
-	authRouter.HandleFunc("/api/stats/countries", HandleCountryDistrSummary)
-	authRouter.HandleFunc("/api/stats/netstat", netstatBuffers.HandleGetNetworkInterfaceStats)
-	authRouter.HandleFunc("/api/stats/netstatgraph", netstatBuffers.HandleGetBufferedNetworkInterfaceStats)
-	authRouter.HandleFunc("/api/stats/listnic", netstat.HandleListNetworkInterfaces)
+	registerPluginAPIRoute(authRouter, "/api/stats/summary", statisticCollector.HandleTodayStatLoad)
+	registerPluginAPIRoute(authRouter, "/api/stats/countries", HandleCountryDistrSummary)
+	registerPluginAPIRoute(authRouter, "/api/stats/netstat", netstatBuffers.HandleGetNetworkInterfaceStats)
+	registerPluginAPIRoute(authRouter, "/api/stats/netstatgraph", netstatBuffers.HandleGetBufferedNetworkInterfaceStats)
+	registerPluginAPIRoute(authRouter, "/api/stats/listnic", netstat.HandleListNetworkInterfaces)
 	/* Zoraxy Analytic */
-	authRouter.HandleFunc("/api/analytic/list", AnalyticLoader.HandleSummaryList)
-	authRouter.HandleFunc("/api/analytic/load", AnalyticLoader.HandleLoadTargetDaySummary)
-	authRouter.HandleFunc("/api/analytic/loadRange", AnalyticLoader.HandleLoadTargetRangeSummary)
-	authRouter.HandleFunc("/api/analytic/exportRange", AnalyticLoader.HandleRangeExport)
-	authRouter.HandleFunc("/api/analytic/resetRange", AnalyticLoader.HandleRangeReset)
-	authRouter.HandleFunc("/api/analytic/resetAll", AnalyticLoader.HandleResetAllStats)
+	registerPluginAPIRoute(authRouter, "/api/analytic/list", AnalyticLoader.HandleSummaryList)
+	registerPluginAPIRoute(authRouter, "/api/analytic/load", AnalyticLoader.HandleLoadTargetDaySummary)
+	registerPluginAPIRoute(authRouter, "/api/analytic/loadRange", AnalyticLoader.HandleLoadTargetRangeSummary)
+	registerPluginAPIRoute(authRouter, "/api/analytic/exportRange", AnalyticLoader.HandleRangeExport)
+	registerPluginAPIRoute(authRouter, "/api/analytic/resetRange", AnalyticLoader.HandleRangeReset)
+	registerPluginAPIRoute(authRouter, "/api/analytic/resetAll", AnalyticLoader.HandleResetAllStats)
 	/* UpTime Monitor */
-	authRouter.HandleFunc("/api/utm/list", HandleUptimeMonitorListing)
+	registerPluginAPIRoute(authRouter, "/api/utm/list", HandleUptimeMonitorListing)
 }
 
 // Register the APIs for Stream (TCP / UDP) Proxy management functions
 func RegisterStreamProxyRestAPI(authRouter *auth.PluginAuthMiddleware) {
-	authRouter.HandleFunc("/api/streamprox/config/list", streamProxyManager.HandleListConfigs)
-	authRouter.HandleFunc("/api/streamprox/config/status", streamProxyManager.HandleGetProxyStatus)
+	registerPluginAPIRoute(authRouter, "/api/streamprox/config/list", streamProxyManager.HandleListConfigs)
+	registerPluginAPIRoute(authRouter, "/api/streamprox/config/status", streamProxyManager.HandleGetProxyStatus)
 }
 
 // Register the APIs for mDNS service management functions
 func RegisterMDNSRestAPI(authRouter *auth.PluginAuthMiddleware) {
-	authRouter.HandleFunc("/api/mdns/list", HandleMdnsListing)
+	registerPluginAPIRoute(authRouter, "/api/mdns/list", HandleMdnsListing)
 }
 
 // Register the APIs for Static Web Server management functions
 func RegisterStaticWebServerRestAPI(authRouter *auth.PluginAuthMiddleware) {
 	/* Static Web Server Controls */
-	authRouter.HandleFunc("/api/webserv/status", staticWebServer.HandleGetStatus)
+	registerPluginAPIRoute(authRouter, "/api/webserv/status", staticWebServer.HandleGetStatus)
 
 	// File manager list api removed due to WebDAV implementation
 }
 
 func RegisterPluginRestAPI(authRouter *auth.PluginAuthMiddleware) {
-	authRouter.HandleFunc("/api/plugins/list", pluginManager.HandleListPlugins)
-	authRouter.HandleFunc("/api/plugins/info", pluginManager.HandlePluginInfo)
+	registerPluginAPIRoute(authRouter, "/api/plugins/list", pluginManager.HandleListPlugins)
+	registerPluginAPIRoute(authRouter, "/api/plugins/info", pluginManager.HandlePluginInfo)
 
-	authRouter.HandleFunc("/api/plugins/groups/list", pluginManager.HandleListPluginGroups)
+	registerPluginAPIRoute(authRouter, "/api/plugins/groups/list", pluginManager.HandleListPluginGroups)
 
-	authRouter.HandleFunc("/api/plugins/store/list", pluginManager.HandleListDownloadablePlugins)
+	registerPluginAPIRoute(authRouter, "/api/plugins/store/list", pluginManager.HandleListDownloadablePlugins)
 
 	// recall that these plugin APIs are under the /plugin path, so
 	// the full path to this endpoint is /plugin/event/emit
-	authRouter.HandleFunc("/event/emit", pluginManager.HandleEmitCustomEvent)
+	registerPluginAPIRoute(authRouter, "/event/emit", pluginManager.HandleEmitCustomEvent)
 }
 
 /* Register all the APIs */
@@ -150,4 +150,11 @@ func initRestAPI(targetMux *http.ServeMux) {
 	RegisterMDNSRestAPI(authMiddleware)
 	RegisterStaticWebServerRestAPI(authMiddleware)
 	RegisterPluginRestAPI(authMiddleware)
+}
+
+// registerPluginAPIRoute registers a plugin API route and logs any registration error
+func registerPluginAPIRoute(authRouter *auth.PluginAuthMiddleware, endpoint string, handler http.HandlerFunc) {
+	if err := authRouter.HandleFunc(endpoint, handler); err != nil {
+		SystemWideLogger.PrintAndLog("plugin-api", "Failed to register plugin API endpoint "+endpoint, err)
+	}
 }

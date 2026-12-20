@@ -120,11 +120,17 @@ func startupSequence() {
 	}
 	sysdb = db
 	// Create tables for the database
-	sysdb.NewTable("settings")
+	if err := sysdb.NewTable("settings"); err != nil {
+		SystemWideLogger.PrintAndLog("database", "Failed to create database table", err)
+	}
 
 	// Create tmp folder and conf folder
-	os.MkdirAll(TMP_FOLDER, 0o775)
-	os.MkdirAll(CONF_HTTP_PROXY, 0o775)
+	if err := os.MkdirAll(TMP_FOLDER, 0o775); err != nil {
+		SystemWideLogger.PrintAndLog("startup", "Failed to create runtime folder", err)
+	}
+	if err := os.MkdirAll(CONF_HTTP_PROXY, 0o775); err != nil {
+		SystemWideLogger.PrintAndLog("startup", "Failed to create runtime folder", err)
+	}
 
 	// Create an auth agent
 	sessionKey, err := auth.GetSessionKey(sysdb, SystemWideLogger)
@@ -152,11 +158,17 @@ func startupSequence() {
 	}
 
 	// Create a redirection rule table
-	db.NewTable("redirect")
+	if err := db.NewTable("redirect"); err != nil {
+		SystemWideLogger.PrintAndLog("database", "Failed to create database table", err)
+	}
 	redirectAllowRegexp := false
-	db.Read("redirect", "regex", &redirectAllowRegexp)
+	if err := db.Read("redirect", "regex", &redirectAllowRegexp); err != nil {
+		SystemWideLogger.PrintAndLog("database", "Failed to read database setting", err)
+	}
 	redirectCaseSensitive := false
-	db.Read("redirect", "case_sensitive", &redirectCaseSensitive)
+	if err := db.Read("redirect", "case_sensitive", &redirectCaseSensitive); err != nil {
+		SystemWideLogger.PrintAndLog("database", "Failed to read database setting", err)
+	}
 	redirectTable, err = redirection.NewRuleTable(CONF_REDIRECTION, redirectAllowRegexp, redirectCaseSensitive, SystemWideLogger)
 	if err != nil {
 		panic(err)
@@ -339,21 +351,31 @@ func startupSequence() {
 	}
 
 	// Create WoL MAC storage table
-	sysdb.NewTable("wolmac")
+	if err := sysdb.NewTable("wolmac"); err != nil {
+		SystemWideLogger.PrintAndLog("database", "Failed to create database table", err)
+	}
 
 	// Create an analytic loader
 	AnalyticLoader = analytic.NewDataLoader(sysdb, statisticCollector)
 
 	// Create basic forward proxy
-	sysdb.NewTable("fwdproxy")
+	if err := sysdb.NewTable("fwdproxy"); err != nil {
+		SystemWideLogger.PrintAndLog("database", "Failed to create database table", err)
+	}
 	fwdProxyEnabled := false
 	fwdProxyPort := 5587
-	sysdb.Read("fwdproxy", "port", &fwdProxyPort)
-	sysdb.Read("fwdproxy", "enabled", &fwdProxyEnabled)
+	if err := sysdb.Read("fwdproxy", "port", &fwdProxyPort); err != nil {
+		SystemWideLogger.PrintAndLog("database", "Failed to read database setting", err)
+	}
+	if err := sysdb.Read("fwdproxy", "enabled", &fwdProxyEnabled); err != nil {
+		SystemWideLogger.PrintAndLog("database", "Failed to read database setting", err)
+	}
 	forwardProxy = forwardproxy.NewForwardProxy(sysdb, fwdProxyPort, SystemWideLogger)
 	if fwdProxyEnabled {
 		SystemWideLogger.PrintAndLog("Forward Proxy", "HTTP Forward Proxy Listening on :"+strconv.Itoa(forwardProxy.Port), nil)
-		forwardProxy.Start()
+		if err := forwardProxy.Start(); err != nil {
+			SystemWideLogger.PrintAndLog("Forward Proxy", "Failed to start HTTP Forward Proxy", err)
+		}
 	}
 
 	/*
@@ -362,7 +384,9 @@ func startupSequence() {
 		Obtaining certificates from ACME Server
 	*/
 	//Create a table just to store acme related preferences
-	sysdb.NewTable("acmepref")
+	if err := sysdb.NewTable("acmepref"); err != nil {
+		SystemWideLogger.PrintAndLog("database", "Failed to create database table", err)
+	}
 	acmeHandler = initACME()
 	acmeAutoRenewer, err = acme.NewAutoRenewer(
 		ACME_AUTORENEW_CONFIG_PATH,
@@ -467,7 +491,11 @@ func finalSequence() {
 	tlsCertManager.SetHostSpecificTlsBehavior(dynamicProxyRouter.ResolveHostSpecificTlsBehaviorForHostname)
 
 	if acmeAutoRenewer.RenewerConfig.Enabled {
-		go acmeAutoRenewer.CheckAndRenewCertificates()
+		go func() {
+			if _, err := acmeAutoRenewer.CheckAndRenewCertificates(); err != nil {
+				SystemWideLogger.PrintAndLog("ACME", "Failed to check and renew certificates", err)
+			}
+		}()
 	}
 }
 
@@ -532,7 +560,9 @@ func ShutdownSeq() {
 
 	// Remove the tmp folder
 	SystemWideLogger.Println("Cleaning up tmp files")
-	os.RemoveAll(TMP_FOLDER)
+	if err := os.RemoveAll(TMP_FOLDER); err != nil {
+		SystemWideLogger.PrintAndLog("startup", "Failed to clean up tmp folder", err)
+	}
 
 	// Close database
 	SystemWideLogger.Println("Stopping system database")

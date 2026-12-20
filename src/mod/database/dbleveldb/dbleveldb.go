@@ -150,6 +150,6 @@ func (d *DB) Close() {
 	// Write the remaining data in batch back into disk
 	d.writeFlushStop <- true
 	d.writeFlushTicker.Stop()
-	d.db.Write(&d.batch, nil)
-	d.db.Close()
+	_ = d.db.Write(&d.batch, nil)
+	_ = d.db.Close()
 }

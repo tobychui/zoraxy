@@ -30,7 +30,7 @@ func (s *AccessRule) AddCountryCodeToWhitelist(countryCode string, comment strin
 	newWhitelistCC := deepCopy(*s.WhiteListCountryCode)
 	newWhitelistCC[countryCode] = comment
 	s.WhiteListCountryCode = &newWhitelistCC
-	s.SaveChanges()
+	_ = s.SaveChanges()
 }
 
 func (s *AccessRule) RemoveCountryCodeFromWhitelist(countryCode string) {
@@ -38,7 +38,7 @@ func (s *AccessRule) RemoveCountryCodeFromWhitelist(countryCode string) {
 	newWhitelistCC := deepCopy(*s.WhiteListCountryCode)
 	delete(newWhitelistCC, countryCode)
 	s.WhiteListCountryCode = &newWhitelistCC
-	s.SaveChanges()
+	_ = s.SaveChanges()
 }
 
 func (s *AccessRule) IsCountryCodeWhitelisted(countryCode string) bool {
@@ -66,14 +66,14 @@ func (s *AccessRule) AddIPToWhiteList(ipAddr string, comment string) {
 	newWhitelistIP := deepCopy(*s.WhiteListIP)
 	newWhitelistIP[ipAddr] = comment
 	s.WhiteListIP = &newWhitelistIP
-	s.SaveChanges()
+	_ = s.SaveChanges()
 }
 
 func (s *AccessRule) RemoveIPFromWhiteList(ipAddr string) {
 	newWhitelistIP := deepCopy(*s.WhiteListIP)
 	delete(newWhitelistIP, ipAddr)
 	s.WhiteListIP = &newWhitelistIP
-	s.SaveChanges()
+	_ = s.SaveChanges()
 }
 
 func (s *AccessRule) IsIPWhitelisted(ipAddr string) bool {

@@ -230,7 +230,7 @@ func (m *Manager) WriteTemplate(name string, content []byte, createOnly bool) er
 		err = os.Rename(tmpName, templatePath)
 	}
 	if err != nil {
-		os.Remove(tmpName)
+		_ = os.Remove(tmpName)
 		return err
 	}
 

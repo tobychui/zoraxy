@@ -160,7 +160,9 @@ func (ar *AuthRouter) handleSettingsDELETE(w http.ResponseWriter, r *http.Reques
 	ar.Options.GroupNameHeader = defaultOpts.GroupNameHeader
 
 	// Delete from database
-	ar.Database.Delete(DB_NAME, "options")
+	if err := ar.Database.Delete(DB_NAME, "options"); err != nil && ar.Logger != nil {
+		ar.Logger.PrintAndLog("zorxauth", "Failed to reset settings in database", err)
+	}
 
 	if ar.Logger != nil {
 		ar.Logger.PrintAndLog("zorxauth", "ZorxAuth settings reset to defaults", nil)

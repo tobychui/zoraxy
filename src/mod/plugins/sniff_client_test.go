@@ -48,20 +48,20 @@ func startCountingSniffer(t testing.TB, sniff, ingress http.HandlerFunc) (*Plugi
 			s.conns.Add(1)
 		}
 	}}
-	go srv.Serve(ln)
+	go func() { _ = srv.Serve(ln) }()
 	p := &Plugin{Enabled: true, AssignedPort: ln.Addr().(*net.TCPAddr).Port, Spec: &zoraxy_plugin.IntroSpect{
 		ID: "org.example.sniffer", DynamicCaptureSniff: "/sniff", DynamicCaptureIngress: "/ingress",
 	}}
 	if err := p.StartDynamicForwardRouter(); err != nil {
 		t.Fatal(err)
 	}
-	return p, s, func() { srv.Close() }
+	return p, s, func() { _ = srv.Close() }
 }
 
 // skip answers 501 with a short body, the way a sniffer passes a request on.
 func skip(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
-	w.Write([]byte("skip"))
+	_, _ = w.Write([]byte("skip"))
 }
 
 // hang does not answer until the call is given up.
@@ -220,7 +220,7 @@ func TestSniffConnectionIsFreeDuringALongIngress(t *testing.T) {
 	p, s, stop := startCountingSniffer(t, func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(sniffedURI(t, r), "/take") {
 			w.WriteHeader(http.StatusOK)
-			w.Write([]byte("taken, with a short answer body"))
+			_, _ = w.Write([]byte("taken, with a short answer body"))
 			return
 		}
 		skip(w, r)
@@ -228,7 +228,7 @@ func TestSniffConnectionIsFreeDuringALongIngress(t *testing.T) {
 		inIngress <- struct{}{}
 		<-release
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("ingress done"))
+		_, _ = w.Write([]byte("ingress done"))
 	})
 	defer stop()
 	rec := httptest.NewRecorder()
@@ -275,7 +275,7 @@ func TestSniffDoesNotWaitForAnOpenAnswerBody(t *testing.T) {
 		<-r.Context().Done()
 	}, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("ingress done"))
+		_, _ = w.Write([]byte("ingress done"))
 	})
 	defer stop()
 	rec := httptest.NewRecorder()
@@ -325,7 +325,7 @@ func TestSniffKeepsTheAnswerWhenItsBodyDoesNotArrive(t *testing.T) {
 		return func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Length", "100")
 			w.WriteHeader(status)
-			w.Write([]byte("only a part"))
+			_, _ = w.Write([]byte("only a part"))
 			w.(http.Flusher).Flush()
 			select {
 			case <-r.Context().Done():
@@ -340,9 +340,9 @@ func TestSniffKeepsTheAnswerWhenItsBodyDoesNotArrive(t *testing.T) {
 				t.Error(err)
 				return
 			}
-			defer conn.Close()
-			fmt.Fprintf(buf, "HTTP/1.1 %d Answer\r\nContent-Length: 100\r\n\r\nonly a part", status)
-			buf.Flush()
+			defer func() { _ = conn.Close() }()
+			_, _ = fmt.Fprintf(buf, "HTTP/1.1 %d Answer\r\nContent-Length: 100\r\n\r\nonly a part", status)
+			_ = buf.Flush()
 		}
 	}
 	deny := int(zoraxy_plugin.ControlStatusCode_DENY)
@@ -419,7 +419,7 @@ func TestSniffStopsWhenAnHTTP1ClientCloses(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.waitStarted(t)
-	conn.Close()
+	_ = conn.Close()
 	select {
 	case r := <-done:
 		if !r.handled {

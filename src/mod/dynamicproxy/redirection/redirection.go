@@ -45,7 +45,7 @@ func NewRuleTable(configPath string, allowRegex bool, caseSensitive bool, logger
 	}
 	// Load all the rules from the config path
 	if !utils.FileExists(configPath) {
-		os.MkdirAll(configPath, 0o775)
+		_ = os.MkdirAll(configPath, 0o775)
 	}
 
 	// Load all the *.json from the configPath
@@ -129,7 +129,7 @@ func (t *RuleTable) EditRedirectRule(oldRedirectURL string, newRedirectURL strin
 	}
 
 	// Remove the old rule
-	t.DeleteRedirectRule(oldRedirectURL)
+	_ = t.DeleteRedirectRule(oldRedirectURL)
 
 	// Save changes to file
 	err := newRule.SaveChangeToFile()

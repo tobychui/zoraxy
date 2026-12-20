@@ -14,7 +14,7 @@ func TCPPing(ipOrDomain string) (time.Duration, error) {
 	if err != nil {
 		return 0, fmt.Errorf("failed to establish TCP connection: %v", err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
 	elapsed := time.Since(start)
 	pingTime := elapsed.Round(time.Millisecond)
@@ -30,7 +30,7 @@ func UDPPing(ipOrDomain string) (time.Duration, error) {
 	if err != nil {
 		return 0, fmt.Errorf("failed to establish UDP connection: %v", err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
 	elapsed := time.Since(start)
 	pingTime := elapsed.Round(time.Millisecond)
@@ -53,7 +53,7 @@ func PingIP(ipOrDomain string) (string, time.Duration, int, error) {
 	if err != nil {
 		return ip, 0, 0, fmt.Errorf("failed to establish ICMP connection: %v", err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
 	icmpMsg := []byte{8, 0, 0, 0, 0, 1, 0, 0}
 	_, err = conn.Write(icmpMsg)

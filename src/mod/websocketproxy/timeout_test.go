@@ -21,7 +21,11 @@ func newTimeoutTest(t *testing.T, options Options, handler func(*websocket.Conn)
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() {
+			if err := conn.Close(); err != nil {
+				t.Errorf("close backend connection: %v", err)
+			}
+		}()
 		handler(conn)
 	}))
 	t.Cleanup(backend.Close)
@@ -31,8 +35,14 @@ func newTimeoutTest(t *testing.T, options Options, handler func(*websocket.Conn)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { conn.Close() })
-	conn.SetReadDeadline(time.Now().Add(10 * time.Second))
+	t.Cleanup(func() {
+		if err := conn.Close(); err != nil {
+			t.Errorf("close connection: %v", err)
+		}
+	})
+	if err := conn.SetReadDeadline(time.Now().Add(10 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
 	return conn
 }
 
@@ -138,13 +148,19 @@ func TestIdleTimeoutOneWayTraffic(t *testing.T) {
 			}
 		}
 		closeNormally := func(conn *websocket.Conn) {
-			conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, "done"), time.Now().Add(time.Second))
+			if err := conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, "done"), time.Now().Add(time.Second)); err != nil {
+				t.Errorf("write close control: %v", err)
+			}
 		}
 
 		t.Run(name+"/backend to client", func(t *testing.T) {
 			closed := make(chan error, 1)
 			conn := newTimeoutTest(t, options, func(backend *websocket.Conn) {
-				go sendAll(backend)
+				go func() {
+					if err := sendAll(backend); err != nil {
+						t.Errorf("send messages: %v", err)
+					}
+				}()
 				_, _, err := backend.ReadMessage()
 				closed <- err
 			})
@@ -168,7 +184,7 @@ func TestIdleTimeoutOneWayTraffic(t *testing.T) {
 					received <- struct{}{}
 				}
 				closeNormally(backend)
-				backend.ReadMessage()
+				_, _, _ = backend.ReadMessage()
 			})
 			if err := sendAll(conn); err != nil {
 				t.Fatal(err)

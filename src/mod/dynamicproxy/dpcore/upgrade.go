@@ -60,29 +60,29 @@ func restoreUpgradeHeaders(header http.Header, upgradeType string) {
 func (p *ReverseProxy) handleUpgradeResponse(rw http.ResponseWriter, reqUpType string, res *http.Response) (int, error) {
 	resUpType := upgradeType(res.Header)
 	if !isPrintableASCII(resUpType) {
-		res.Body.Close()
+		_ = res.Body.Close()
 		return http.StatusBadGateway, errors.New("upstream switched to an invalid protocol")
 	}
 
 	if !strings.EqualFold(reqUpType, resUpType) {
-		res.Body.Close()
+		_ = res.Body.Close()
 		return http.StatusBadGateway, errors.New("upstream switched to protocol " + resUpType + " when " + reqUpType + " was requested")
 	}
 
 	// For a 101 response the transport hands us the raw upstream connection
 	backendConn, ok := res.Body.(io.ReadWriteCloser)
 	if !ok {
-		res.Body.Close()
+		_ = res.Body.Close()
 		return http.StatusBadGateway, errors.New("upstream returned 101 with a non-writable body")
 	}
-	defer backendConn.Close()
+	defer func() { _ = backendConn.Close() }()
 
 	// HTTP/2 downstream cannot be hijacked, so an upgrade can never complete on it
 	clientConn, clientBuf, err := http.NewResponseController(rw).Hijack()
 	if err != nil {
 		return http.StatusBadGateway, errors.New("connection upgrade requires a hijackable connection: " + err.Error())
 	}
-	defer clientConn.Close()
+	defer func() { _ = clientConn.Close() }()
 
 	// The client may have pipelined bytes before we hijacked, forward them first
 	if buffered := clientBuf.Reader.Buffered(); buffered > 0 {
@@ -125,7 +125,7 @@ func tunnelUpgradedConnection(clientConn net.Conn, backendConn io.ReadWriteClose
 		if upgradeTunnelRefreshOnActivity {
 			copyWithDeadlineRefresh(dst, src, dstConn, srcConn, timeout)
 		} else {
-			io.Copy(dst, src)
+			_, _ = io.Copy(dst, src)
 		}
 		done <- struct{}{}
 	}

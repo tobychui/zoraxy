@@ -20,13 +20,13 @@ func getNewDatabase() *database.Database {
 	if err != nil {
 		panic(err)
 	}
-	db.NewTable("stats")
+	_ = db.NewTable("stats")
 	return db
 }
 
 func clearDatabase(db *database.Database) {
 	db.Close()
-	os.RemoveAll(test_db_path)
+	_ = os.RemoveAll(test_db_path)
 }
 
 func TestNewStatisticCollector(t *testing.T) {

@@ -26,8 +26,8 @@ type UserResponse struct {
 	Enable2FA      bool     `json:"enable2FA"`
 
 	PasskeyCount         int    `json:"passkeyCount"`
-	PasswordLoginPolicy  string `json:"passwordLoginPolicy"`  //Empty follows the global policy
-	PasswordLoginAllowed bool   `json:"passwordLoginAllowed"` //Whether the user can currently sign in with a password
+	PasswordLoginPolicy  string `json:"passwordLoginPolicy"`  // Empty follows the global policy
+	PasswordLoginAllowed bool   `json:"passwordLoginAllowed"` // Whether the user can currently sign in with a password
 }
 
 func normalizeUsername(username string) string {
@@ -258,7 +258,9 @@ func (ar *AuthRouter) saveUser(user *User, previousUsername string) error {
 
 	// Sessions are bound to user.ID, so they follow a rename without any update here
 	if previousUsername != "" && !strings.EqualFold(previousUsername, user.Username) {
-		ar.Database.Delete(DB_USERS_TABLE, ar.userDbKey(previousUsername))
+		if err := ar.Database.Delete(DB_USERS_TABLE, ar.userDbKey(previousUsername)); err != nil && ar.Logger != nil {
+			ar.Logger.PrintAndLog("zorxauth", "Failed to delete old username record for "+previousUsername, err)
+		}
 	}
 
 	return nil

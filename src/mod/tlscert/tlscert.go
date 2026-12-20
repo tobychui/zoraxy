@@ -89,7 +89,7 @@ func safeJoin(baseDir, name string) (string, error) {
 
 func NewManager(certStore string, logger *logger.Logger) (*Manager, error) {
 	if !utils.FileExists(certStore) {
-		os.MkdirAll(certStore, 0o775)
+		_ = os.MkdirAll(certStore, 0o775)
 	}
 
 	pubKey := "./tmp/localhost.pem"
@@ -98,12 +98,12 @@ func NewManager(certStore string, logger *logger.Logger) (*Manager, error) {
 	// Check if this is initial setup
 	if !utils.FileExists(pubKey) {
 		buildInPubKey, _ := buildinCertStore.ReadFile(filepath.Base(pubKey))
-		writeFileWithMode(filepath.Dir(pubKey), filepath.Base(pubKey), buildInPubKey, defaultPublicCertFileMode)
+		_ = writeFileWithMode(filepath.Dir(pubKey), filepath.Base(pubKey), buildInPubKey, defaultPublicCertFileMode)
 	}
 
 	if !utils.FileExists(priKey) {
 		buildInPriKey, _ := buildinCertStore.ReadFile(filepath.Base(priKey))
-		writeFileWithMode(filepath.Dir(priKey), filepath.Base(priKey), buildInPriKey, defaultPrivateKeyFileMode)
+		_ = writeFileWithMode(filepath.Dir(priKey), filepath.Base(priKey), buildInPriKey, defaultPrivateKeyFileMode)
 	}
 
 	thisManager := Manager{
@@ -365,7 +365,7 @@ func (m *Manager) RemoveCert(domain string) error {
 	}
 
 	// Update the cert list
-	m.UpdateLoadedCertList()
+	_ = m.UpdateLoadedCertList()
 	return nil
 }
 

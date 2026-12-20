@@ -98,14 +98,14 @@ func isLocalhostListening() (isListening bool, err error) {
 	conn, err := net.DialTimeout("tcp", "localhost:80", timeout)
 	if err == nil {
 		isListening = true
-		conn.Close()
+		_ = conn.Close()
 	}
 
 	// Check if localhost is listening on port 443 (HTTPS)
 	conn, err = net.DialTimeout("tcp", "localhost:443", timeout)
 	if err == nil {
 		isListening = true
-		conn.Close()
+		_ = conn.Close()
 	}
 
 	if isListening {
@@ -121,7 +121,7 @@ func getPublicIPAddress() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	ip, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -155,7 +155,7 @@ func isHTTPServerAvailable(ipAddress string) bool {
 
 		resp, err := client.Do(req)
 		if err == nil {
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			return true // HTTP server is available
 		}
 	}

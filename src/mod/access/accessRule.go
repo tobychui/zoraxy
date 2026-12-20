@@ -28,25 +28,25 @@ func (s *AccessRule) AllowConnectionAccess(conn net.Conn) bool {
 // Toggle blacklist
 func (s *AccessRule) ToggleBlacklist(enabled bool) {
 	s.BlacklistEnabled = enabled
-	s.SaveChanges()
+	_ = s.SaveChanges()
 }
 
 // Toggel whitelist
 func (s *AccessRule) ToggleWhitelist(enabled bool) {
 	s.WhitelistEnabled = enabled
-	s.SaveChanges()
+	_ = s.SaveChanges()
 }
 
 // Toggle whitelist loopback
 func (s *AccessRule) ToggleAllowLoopback(enabled bool) {
 	s.WhitelistAllowLocalAndLoopback = enabled
-	s.SaveChanges()
+	_ = s.SaveChanges()
 }
 
 // Toggle trust proxy headers only
 func (s *AccessRule) ToggleTrustProxy(enabled bool) {
 	s.TrustProxyHeadersOnly = enabled
-	s.SaveChanges()
+	_ = s.SaveChanges()
 }
 
 /*
@@ -160,6 +160,6 @@ func (c *Controller) DeleteAccessRuleByID(accessRuleID string) error {
 func deepCopy(valueList map[string]string) map[string]string {
 	result := map[string]string{}
 	js, _ := json.Marshal(valueList)
-	json.Unmarshal(js, &result)
+	_ = json.Unmarshal(js, &result)
 	return result
 }
