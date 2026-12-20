@@ -504,6 +504,38 @@
             </li>
           </ol>
           <br />
+          <p><b>Passkey-only Login and Account Recovery</b></p>
+          <p>
+            Password login can be restricted for users who have a passkey, under
+            SSO Behavior &gt; Advanced Options &gt; Password Login, or for a
+            single user under Manage Users. Users without a passkey can always
+            sign in with their password.
+          </p>
+          <p>
+            If a user can no longer sign in, open Manage Users and edit the
+            user:
+          </p>
+          <ol>
+            <li>
+              <b>Lost or broken passkey:</b> remove it from the Passkeys list.
+              Once the last passkey is removed, the user can sign in with their
+              password again and register a new one. Set a new password in the
+              same form if they forgot it.
+            </li>
+            <li>
+              <b>Passkey only temporarily unavailable:</b> set Password Login to
+              "Always allow" for this user, and change it back later.
+            </li>
+          </ol>
+          <p>
+            Passkeys are bound to the SSO domain and need HTTPS. Before you
+            change the domain, set Password Login back to "Always allow", as
+            passkeys registered on the old domain stop working. These settings
+            are only available in this management interface and not through the
+            gateway. If you are locked out of the management interface itself,
+            start Zoraxy once with <code>-reset_ac</code>.
+          </p>
+          <br />
           <p><b>Forwarded Headers</b></p>
           <p>
             After a successful login, Zoraxy Auth sends these headers to the
@@ -760,6 +792,29 @@
                   >Increase delay between failed authentication attempts
                   exponentially</small
                 ></label
+              >
+            </div>
+            <div class="ui divider"></div>
+            <b>Password Login</b>
+            <br /><br />
+            <div class="field">
+              <label for="zorxAuthPasswordLoginPolicy"
+                >Password login for users with a passkey</label
+              >
+              <select
+                id="zorxAuthPasswordLoginPolicy"
+                name="passwordLoginPolicy"
+              >
+                <option value="allow">Always allow</option>
+                <option value="totp">Only together with a TOTP code (2FA)</option>
+                <option value="passkey_only">Disabled, passkey only</option>
+              </select>
+              <small
+                >Users without a passkey are not affected. With the TOTP option,
+                users who have not enabled 2FA can only use their passkey. Can
+                be changed for a single user under Manage Users. See Account
+                Recovery in the Setup Instructions above for users who lost
+                their passkey. Default: Always allow</small
               >
             </div>
             <div class="ui divider"></div>
@@ -1270,6 +1325,8 @@
             .checkbox("set unchecked");
         }
 
+        $("#zorxAuthPasswordLoginPolicy").val(data.passwordLoginPolicy || "allow");
+
         // Identity header names
         $("#zorxAuthUserIdHeader").val(data.userIdHeader || "Remote-User-Id");
         $("#zorxAuthGroupIdHeader").val(
@@ -1339,6 +1396,7 @@
     const useExpotentialBackoff = $("#zorxAuthUseExpotentialBackoff").is(
       ":checked",
     );
+    const passwordLoginPolicy = $("#zorxAuthPasswordLoginPolicy").val();
     const userIdHeader = $("#zorxAuthUserIdHeader").val().trim();
     const groupIdHeader = $("#zorxAuthGroupIdHeader").val().trim();
     const groupNameHeader = $("#zorxAuthGroupNameHeader").val().trim();
@@ -1359,6 +1417,7 @@
         enableRateLimit: enableRateLimit,
         rateLimitPerIp: rateLimitPerIp,
         useExpotentialBackoff: useExpotentialBackoff,
+        passwordLoginPolicy: passwordLoginPolicy,
         userIdHeader: userIdHeader,
         groupIdHeader: groupIdHeader,
         groupNameHeader: groupNameHeader,

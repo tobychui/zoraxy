@@ -131,6 +131,9 @@ func (h *ProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		} else {
 			// Login skipped, so the client is not a Zoraxy Auth user. Drop any identity headers it sent
 			h.stripZorxAuthIdentityHeaders(sep, r)
+			if sep.AuthenticationProvider != nil && sep.AuthenticationProvider.AuthMethod == AuthMethodForward {
+				h.Parent.Option.ForwardAuthRouter.ClearResponseHeaders(r)
+			}
 		}
 
 		// Plugin routing

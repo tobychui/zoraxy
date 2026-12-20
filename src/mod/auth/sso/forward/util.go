@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"imuslab.com/zoraxy/mod/utils"
 )
 
 func scheme(r *http.Request) string {
@@ -95,6 +97,7 @@ func headerCopyIncludedExact(original, destination http.Header, keys []string) {
 }
 
 func headerReplaceIncluded(original, destination http.Header, keys []string) {
+	var names []string
 	for _, key := range keys {
 		key = strings.TrimSpace(key)
 
@@ -102,6 +105,12 @@ func headerReplaceIncluded(original, destination http.Header, keys []string) {
 			continue
 		}
 
+		names = append(names, key)
+	}
+
+	utils.RemoveHeaders(destination, names)
+
+	for _, key := range names {
 		destination.Del(key)
 
 		for _, value := range original.Values(key) {

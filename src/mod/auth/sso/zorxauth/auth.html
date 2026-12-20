@@ -864,12 +864,12 @@
       document.getElementById("username").addEventListener("input", hideError);
       document.getElementById("password").addEventListener("input", hideError);
 
-      // Password resets are handled by the Zoraxy administrator, not self-service
+      // Password and passkey resets are handled by the Zoraxy administrator, not self-service
       document
         .getElementById("forgotLink")
         .addEventListener("click", function () {
           showError(
-            "Password resets are handled by your administrator. Please contact them to regain access.",
+            "Password and passkey resets are handled by your administrator. Please contact them to regain access.",
           );
         });
 

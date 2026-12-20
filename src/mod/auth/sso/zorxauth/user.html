@@ -712,6 +712,20 @@
           hardware key—no password needed.
         </p>
 
+        <!-- How the password login policy affects this account -->
+        <p
+          id="passwordPolicyNotice"
+          style="
+            display: none;
+            font-size: 13px;
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px 12px;
+            margin-bottom: 14px;
+          "
+        ></p>
+
         <!-- Registered passkeys list -->
         <div id="passkeyList" style="margin-bottom: 14px"></div>
 
@@ -796,6 +810,11 @@
           el.classList.remove("show");
         }
 
+        // Errors are reported as {"error": "..."} and mostly with status 200
+        function isApiSuccess(resp, data) {
+          return resp.ok && !(data && data.error);
+        }
+
         async function apiPost(path, body) {
           const resp = await fetch(path, {
             method: "POST",
@@ -808,7 +827,7 @@
           } catch {
             data = {};
           }
-          return { ok: resp.ok, data };
+          return { ok: isApiSuccess(resp, data), data };
         }
 
         async function apiGet(path) {
@@ -819,7 +838,7 @@
           } catch {
             data = {};
           }
-          return { ok: resp.ok, data };
+          return { ok: isApiSuccess(resp, data), data };
         }
 
         /* ── load user info ──────────────────────────────────────────── */
@@ -848,6 +867,41 @@
           document.getElementById("infoEmail").value = email;
 
           applyTwofaState(has2fa);
+          applyPasswordPolicy(data);
+        }
+
+        // Tell the user when having a passkey restricts their password login
+        let lastPasskeyRestoresPassword = false;
+        function applyPasswordPolicy(info) {
+          const notice = document.getElementById("passwordPolicyNotice");
+          const hasPasskey = info.passkeyCount > 0;
+          const spareHint =
+            " Register a second passkey as a spare. If you lose all of them, ask your administrator to reset them.";
+          let text = "";
+
+          if (info.passwordLoginPolicy === "passkey_only") {
+            text =
+              (hasPasskey
+                ? "Password login is turned off for your account because it has a passkey."
+                : "Once you add a passkey, password login is turned off for your account.") +
+              spareHint;
+          } else if (info.passwordLoginPolicy === "totp") {
+            if (info.enable2fa) {
+              text =
+                "As a fallback to your passkey, you can sign in with your password and a 2FA code. If you turn off 2FA, only the passkey works.";
+            } else {
+              text =
+                (hasPasskey
+                  ? "Password login is turned off for your account because it has a passkey and 2FA is not enabled."
+                  : "Once you add a passkey, you can only sign in with your password if 2FA is enabled.") +
+                " Enable 2FA to keep your password as a fallback.";
+            }
+          }
+
+          lastPasskeyRestoresPassword =
+            info.passkeyCount === 1 && info.passwordLoginPolicy !== "allow";
+          notice.textContent = text;
+          notice.style.display = text ? "block" : "none";
         }
 
         function applyTwofaState(enabled) {
@@ -982,7 +1036,7 @@
             btn.textContent = "Confirm & Enable 2FA";
 
             if (ok) {
-              applyTwofaState(true);
+              loadInfo();
             } else {
               showAlert(
                 errEl,
@@ -1028,7 +1082,7 @@
             btn.textContent = "Confirm Disable";
 
             if (ok) {
-              applyTwofaState(false);
+              loadInfo();
             } else {
               showAlert(
                 errEl,
@@ -1134,7 +1188,10 @@
         }
 
         async function removePasskey(id, name) {
-          if (!confirm(`Remove passkey "${name}"?`)) return;
+          const lastPasskeyNote = lastPasskeyRestoresPassword
+            ? " This is your last passkey. You will need your password to sign in afterwards."
+            : "";
+          if (!confirm(`Remove passkey "${name}"?${lastPasskeyNote}`)) return;
           hideAlert(passkeyErrEl);
           hideAlert(passkeyOkEl);
           const { ok, data } = await apiPost("/user/api/passkey/remove", {
@@ -1143,6 +1200,7 @@
           if (ok) {
             showAlert(passkeyOkEl, "Passkey removed.");
             loadPasskeys();
+            loadInfo();
           } else {
             showAlert(
               passkeyErrEl,
@@ -1215,7 +1273,7 @@
                 body: JSON.stringify(encodeRegistrationCredential(cred)),
               });
               const json2 = await resp2.json();
-              if (!resp2.ok)
+              if (!isApiSuccess(resp2, json2))
                 throw new Error(
                   json2.error || "Failed to complete passkey registration.",
                 );
@@ -1223,6 +1281,7 @@
               showAlert(passkeyOkEl, "Passkey registered successfully!");
               document.getElementById("passkeyName").value = "";
               loadPasskeys();
+              loadInfo();
             } catch (e) {
               if (e && e.name === "NotAllowedError") {
                 showAlert(passkeyErrEl, "Passkey registration was cancelled.");

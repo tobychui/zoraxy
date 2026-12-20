@@ -4,11 +4,11 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
-	"strings"
 
 	"imuslab.com/zoraxy/mod/auth"
 	"imuslab.com/zoraxy/mod/netutils"
 	"imuslab.com/zoraxy/mod/pathmatch"
+	"imuslab.com/zoraxy/mod/utils"
 )
 
 /*
@@ -150,12 +150,13 @@ func basicAuthExceptionMatched(pe *ProxyEndpoint, r *http.Request) bool {
 
 // setBasicAuthIdentityHeaders sets the X-Remote-User header to the authenticated user.
 func setBasicAuthIdentityHeaders(r *http.Request, user string) {
+	names := []string{"X-Remote-User", "Remote-User"}
 	for name := range r.Header {
-		switch strings.ToLower(strings.ReplaceAll(name, "_", "-")) {
-		case "x-remote-user", "remote-user":
+		if utils.HeaderNameIn(name, names) {
 			r.Header[name] = []string{user}
 		}
 	}
+	utils.ProtectFromHopByHop(r.Header, names)
 	r.Header.Set("X-Remote-User", user)
 }
 

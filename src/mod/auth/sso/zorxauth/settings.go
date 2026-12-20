@@ -38,6 +38,7 @@ func (ar *AuthRouter) handleSettingsGET(w http.ResponseWriter, r *http.Request) 
 		"enableRateLimit":          ar.Options.EnableRateLimit,
 		"rateLimitPerIp":           ar.Options.RateLimitPerIp,
 		"useExpotentialBackoff":    ar.Options.UseExpotentialBackoff,
+		"passwordLoginPolicy":      ar.globalPasswordPolicy(),
 		"userIdHeader":             headerNames.UserID,
 		"groupIdHeader":            headerNames.GroupID,
 		"groupNameHeader":          headerNames.GroupName,
@@ -95,6 +96,17 @@ func (ar *AuthRouter) handleSettingsPOST(w http.ResponseWriter, r *http.Request)
 	}
 	useExpotentialBackoff, _ := utils.PostBool(r, "useExpotentialBackoff")
 
+	// Password login policy, kept as is if not given so that a client unaware of
+	// it cannot re-enable password login by accident
+	passwordLoginPolicy := ar.globalPasswordPolicy()
+	if _, ok := r.Form["passwordLoginPolicy"]; ok {
+		passwordLoginPolicy = r.Form.Get("passwordLoginPolicy")
+		if !isGlobalPasswordPolicy(passwordLoginPolicy) {
+			utils.SendErrorResponse(w, "invalid password login policy")
+			return
+		}
+	}
+
 	// Identity header names, empty selects the default name
 	headerNames, err := validateIdentityHeaderNames(
 		r.FormValue("userIdHeader"),
@@ -115,6 +127,7 @@ func (ar *AuthRouter) handleSettingsPOST(w http.ResponseWriter, r *http.Request)
 	ar.Options.EnableRateLimit = enableRateLimit
 	ar.Options.RateLimitPerIp = rateLimitPerIp
 	ar.Options.UseExpotentialBackoff = useExpotentialBackoff
+	ar.Options.PasswordLoginPolicy = passwordLoginPolicy
 	ar.Options.UserIDHeader = headerNames.UserID
 	ar.Options.GroupIDHeader = headerNames.GroupID
 	ar.Options.GroupNameHeader = headerNames.GroupName
@@ -141,6 +154,7 @@ func (ar *AuthRouter) handleSettingsDELETE(w http.ResponseWriter, r *http.Reques
 	ar.Options.EnableRateLimit = defaultOpts.EnableRateLimit
 	ar.Options.RateLimitPerIp = defaultOpts.RateLimitPerIp
 	ar.Options.UseExpotentialBackoff = defaultOpts.UseExpotentialBackoff
+	ar.Options.PasswordLoginPolicy = defaultOpts.PasswordLoginPolicy
 	ar.Options.UserIDHeader = defaultOpts.UserIDHeader
 	ar.Options.GroupIDHeader = defaultOpts.GroupIDHeader
 	ar.Options.GroupNameHeader = defaultOpts.GroupNameHeader

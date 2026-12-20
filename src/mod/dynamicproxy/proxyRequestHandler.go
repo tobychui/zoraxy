@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -20,6 +19,7 @@ import (
 	"imuslab.com/zoraxy/mod/netutils"
 	"imuslab.com/zoraxy/mod/plugins"
 	"imuslab.com/zoraxy/mod/statistic"
+	"imuslab.com/zoraxy/mod/utils"
 	"imuslab.com/zoraxy/mod/websocketproxy"
 )
 
@@ -173,13 +173,7 @@ func (router *Router) setForwardedHeaders(r *http.Request) {
 		}
 		return
 	}
-	for name := range r.Header {
-		if slices.ContainsFunc(clientIPHeaders, func(h string) bool {
-			return strings.EqualFold(h, strings.ReplaceAll(name, "_", "-"))
-		}) {
-			delete(r.Header, name)
-		}
-	}
+	utils.RemoveHeaders(r.Header, clientIPHeaders)
 }
 
 // Handle host request

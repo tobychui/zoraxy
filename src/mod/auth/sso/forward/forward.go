@@ -207,7 +207,7 @@ func (ar *AuthRouter) HandleAuthProviderRouting(w http.ResponseWriter, r *http.R
 	// (e.g. an auth provider callback subpath that must reach its own handler), so matching is
 	// hardened against path traversal / boundary tricks (see IsIgnoredPath).
 	if ar.IsIgnoredPath(r.RequestURI) {
-		headerReplaceIncluded(nil, r.Header, ar.options.ResponseHeaders)
+		ar.ClearResponseHeaders(r)
 		return nil
 	}
 
@@ -278,6 +278,11 @@ func (ar *AuthRouter) HandleAuthProviderRouting(w http.ResponseWriter, r *http.R
 	}
 
 	return ErrUnauthorized
+}
+
+// ClearResponseHeaders removes the configured response headers from the request.
+func (ar *AuthRouter) ClearResponseHeaders(r *http.Request) {
+	headerReplaceIncluded(nil, r.Header, ar.options.ResponseHeaders)
 }
 
 // handle500Error is func intended on factorizing a commonly repeated functional flow within this provider.

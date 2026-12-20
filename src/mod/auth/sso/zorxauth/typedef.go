@@ -34,6 +34,9 @@ type User struct {
 
 	/* Passkeys (WebAuthn) */
 	PasskeyCredentials []PasskeyCredential `json:"passkeyCredentials"` // Registered WebAuthn/passkey credentials
+
+	/* Password login, see passwordPolicy.go */
+	PasswordLoginPolicy string `json:"passwordLoginPolicy"` // Overrides the global policy for this user. Empty follows the global policy
 }
 
 // PasskeyCredential stores a single WebAuthn credential for a user.
@@ -66,6 +69,7 @@ type AuthRouterOptions struct {
 	CookieName               string `json:"cookie_name"`                 // Name of the session cookie
 	CookieDuration           int    `json:"cookie_duration"`             // Duration in seconds for the session cookie
 	CookieDurationRememberMe int    `json:"cookie_duration_remember_me"` // Duration in seconds for the session cookie when "Remember Me" is selected
+	PasswordLoginPolicy      string `json:"password_login_policy"`       // Password login for accounts with a passkey, see passwordPolicy.go. Default: allow
 	/* Identity Header Options, empty means the default name. See identityHeaders.go */
 	UserIDHeader    string `json:"user_id_header"`    // Header carrying the stable User.ID. Default: Remote-User-Id
 	GroupIDHeader   string `json:"group_id_header"`   // Header carrying the assigned group policy ID. Default: Remote-Group-Id
@@ -168,6 +172,7 @@ func getDefaultOptions() *AuthRouterOptions {
 		CookieName:               "zr_xauth_session",
 		CookieDuration:           3600,
 		CookieDurationRememberMe: 604800, // 7 days
+		PasswordLoginPolicy:      PasswordPolicyAllow,
 		UserIDHeader:             DefaultUserIDHeader,
 		GroupIDHeader:            DefaultGroupIDHeader,
 		GroupNameHeader:          DefaultGroupNameHeader,

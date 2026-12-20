@@ -346,7 +346,16 @@ func (gs *GatewayServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 	username := r.FormValue("username")
 	password := r.FormValue("password")
 
-	if !gs.router.ValidateUsername(username, password) {
+	// A login blocked by the password login policy is handled like a wrong password,
+	// see loginFailedMessage
+	passwordValid := gs.router.ValidateUsername(username, password)
+	u, err := gs.router.getUserByUsernameOrEmail(username)
+	policyBlocked := err == nil && !gs.router.isPasswordLoginAllowed(u)
+	if policyBlocked && gs.router.Logger != nil {
+		gs.router.Logger.PrintAndLog("zorxauth", fmt.Sprintf("Password login for user %q rejected by the password login policy", u.Username), nil)
+	}
+
+	if !passwordValid || err != nil || policyBlocked {
 		// --- Exponential backoff on failed credential check ---
 		if gs.router.Options.UseExpotentialBackoff {
 			failures := gs.router.incrementLoginFailure(clientIP)
@@ -362,7 +371,7 @@ func (gs *GatewayServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
-			"error":   "Invalid username or password",
+			"error":   loginFailedMessage,
 		})
 		return
 	}
@@ -384,17 +393,6 @@ func (gs *GatewayServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 	target, err := gs.resolveRedirect(r, redirectTarget)
 	if err != nil {
 		writeInvalidRedirect(w)
-		return
-	}
-
-	u, err := gs.router.getUserByUsernameOrEmail(username)
-	if err != nil {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]interface{}{
-			"success": false,
-			"error":   "Internal server error",
-		})
 		return
 	}
 
@@ -638,6 +636,17 @@ func (gs *GatewayServer) handleTOTPVerify(w http.ResponseWriter, r *http.Request
 		json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
 			"error":   "Internal server error",
+		})
+		return
+	}
+
+	// The policy may have changed, or 2FA been disabled, since the password was accepted
+	if !gs.router.isPasswordLoginAllowed(u) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnauthorized)
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"success": false,
+			"error":   "Password login is no longer available for this account; please sign in with a passkey",
 		})
 		return
 	}

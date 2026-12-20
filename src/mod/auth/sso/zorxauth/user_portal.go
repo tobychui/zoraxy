@@ -95,6 +95,9 @@ func (gs *GatewayServer) handleUserInfo(w http.ResponseWriter, r *http.Request, 
 		"email":        u.Email,
 		"enable2fa":    u.Enable2FA,
 		"passkeyCount": len(u.PasskeyCredentials),
+
+		"passwordLoginPolicy":  gs.router.passwordPolicyOf(u),
+		"passwordLoginAllowed": gs.router.isPasswordLoginAllowed(u),
 	})
 	utils.SendJSONResponse(w, string(js))
 }
