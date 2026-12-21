@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -20,13 +19,14 @@ import (
 	"imuslab.com/zoraxy/mod/netutils"
 	"imuslab.com/zoraxy/mod/plugins"
 	"imuslab.com/zoraxy/mod/statistic"
+	"imuslab.com/zoraxy/mod/utils"
 	"imuslab.com/zoraxy/mod/websocketproxy"
 )
 
 // Check if the request URI matches any of the proxy endpoint
 func (router *Router) getTargetProxyEndpointFromRequestURI(requestURI string) *ProxyEndpoint {
 	var targetProxyEndpoint *ProxyEndpoint = nil
-	router.ProxyEndpoints.Range(func(key, value interface{}) bool {
+	router.ProxyEndpoints.Range(func(key, value any) bool {
 		rootname := key.(string)
 		if strings.HasPrefix(requestURI, rootname) {
 			thisProxyEndpoint := value.(*ProxyEndpoint)
@@ -53,7 +53,7 @@ func (router *Router) GetProxyEndpointFromHostname(hostname string) *ProxyEndpoi
 
 	// No hit. Try with wildcard and alias
 	matchProxyEndpoints := []*ProxyEndpoint{}
-	router.ProxyEndpoints.Range(func(k, v interface{}) bool {
+	router.ProxyEndpoints.Range(func(k, v any) bool {
 		ep := v.(*ProxyEndpoint)
 		if ep.Disabled {
 			// Skip disabled endpoint
@@ -173,13 +173,7 @@ func (router *Router) setForwardedHeaders(r *http.Request) {
 		}
 		return
 	}
-	for name := range r.Header {
-		if slices.ContainsFunc(clientIPHeaders, func(h string) bool {
-			return strings.EqualFold(h, strings.ReplaceAll(name, "_", "-"))
-		}) {
-			delete(r.Header, name)
-		}
-	}
+	utils.RemoveHeaders(r.Header, clientIPHeaders)
 }
 
 // Handle host request

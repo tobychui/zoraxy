@@ -127,7 +127,7 @@ func unboundedIncr(m *sync.Map, _ *boundedCounter, key string) {
 }
 
 func NewStatisticCollector(option CollectorOption) (*Collector, error) {
-	option.Database.NewTable("stats")
+	_ = option.Database.NewTable("stats")
 
 	// Create the collector object
 	thisCollector := Collector{
@@ -245,7 +245,7 @@ func (c *Collector) LoadSummaryOfDay(year int, month time.Month, day int) *Daily
 	date := time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.Local)
 	summaryKey := date.Format("2006_01_02")
 	targetSummaryExport := DailySummaryExport{}
-	c.Option.Database.Read("stats", summaryKey, &targetSummaryExport)
+	_ = c.Option.Database.Read("stats", summaryKey, &targetSummaryExport)
 	targetSummary := DailySummaryExportToSummary(targetSummaryExport)
 	return &targetSummary
 }
@@ -448,27 +448,27 @@ func NewDailySummary() *DailySummary {
 }
 
 func PrintDailySummary(summary *DailySummary) {
-	summary.ForwardTypes.Range(func(key, value interface{}) bool {
+	summary.ForwardTypes.Range(func(key, value any) bool {
 		println(key.(string), value.(int))
 		return true
 	})
-	summary.RequestOrigin.Range(func(key, value interface{}) bool {
+	summary.RequestOrigin.Range(func(key, value any) bool {
 		println(key.(string), value.(int))
 		return true
 	})
-	summary.RequestClientIp.Range(func(key, value interface{}) bool {
+	summary.RequestClientIp.Range(func(key, value any) bool {
 		println(key.(string), value.(int))
 		return true
 	})
-	summary.Referer.Range(func(key, value interface{}) bool {
+	summary.Referer.Range(func(key, value any) bool {
 		println(key.(string), value.(int))
 		return true
 	})
-	summary.UserAgent.Range(func(key, value interface{}) bool {
+	summary.UserAgent.Range(func(key, value any) bool {
 		println(key.(string), value.(int))
 		return true
 	})
-	summary.RequestURL.Range(func(key, value interface{}) bool {
+	summary.RequestURL.Range(func(key, value any) bool {
 		println(key.(string), value.(int))
 		return true
 	})

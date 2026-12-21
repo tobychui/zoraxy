@@ -46,6 +46,6 @@ func (h *UserDefinedHeader) GetDirection() HeaderDirection {
 func (h *UserDefinedHeader) Copy() *UserDefinedHeader {
 	result := UserDefinedHeader{}
 	js, _ := json.Marshal(h)
-	json.Unmarshal(js, &result)
+	_ = json.Unmarshal(js, &result)
 	return &result
 }

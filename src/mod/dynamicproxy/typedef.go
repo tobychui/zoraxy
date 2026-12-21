@@ -100,10 +100,10 @@ type RouterOption struct {
 	IdleTimeout       int64 // HTTP server idle timeout in seconds
 
 	/* HTTP/2 */
-	DisableHttp2                   bool   // Disable HTTP/2 on the TLS listener and serve HTTP/1.1 only
-	H2MaxConcurrentStreams         uint32 // HTTP/2 max concurrent streams per connection (0 = Go default)
-	H2MaxUploadBufferPerConnection int32  // HTTP/2 max upload buffer per connection in bytes (0 = Go default)
-	H2MaxUploadBufferPerStream     int32  // HTTP/2 max upload buffer per stream in bytes (0 = Go default)
+	DisableHttp2                    bool // Disable HTTP/2 on the TLS listener and serve HTTP/1.1 only
+	H2MaxConcurrentStreams          int  // HTTP/2 max concurrent streams per connection (0 = Go default)
+	H2MaxReceiveBufferPerConnection int  // HTTP/2 max receive buffer per connection in bytes (0 = Go default)
+	H2MaxReceiveBufferPerStream     int  // HTTP/2 max receive buffer per stream in bytes (0 = Go default)
 
 	/* HTTP/3 (QUIC) */
 	EnableH3               bool   // Enable HTTP/3 (QUIC) listener alongside HTTP/1.1+2 (requires TLS; DB-persisted, runtime-toggleable)

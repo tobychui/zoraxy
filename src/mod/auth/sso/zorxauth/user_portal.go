@@ -32,7 +32,7 @@ func (gs *GatewayServer) handleUserPortal(w http.ResponseWriter, r *http.Request
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	w.Write(userPortalHTML)
+	_, _ = w.Write(userPortalHTML)
 }
 
 // handleUserPortalAPI dispatches /user/api/* requests.
@@ -45,7 +45,7 @@ func (gs *GatewayServer) handleUserPortalAPI(w http.ResponseWriter, r *http.Requ
 	if !authenticated {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"error": "Unauthorized",
 		})
 		return
@@ -90,11 +90,14 @@ func (gs *GatewayServer) handleUserInfo(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 
-	js, _ := json.Marshal(map[string]interface{}{
+	js, _ := json.Marshal(map[string]any{
 		"username":     u.Username,
 		"email":        u.Email,
 		"enable2fa":    u.Enable2FA,
 		"passkeyCount": len(u.PasskeyCredentials),
+
+		"passwordLoginPolicy":  gs.router.passwordPolicyOf(u),
+		"passwordLoginAllowed": gs.router.isPasswordLoginAllowed(u),
 	})
 	utils.SendJSONResponse(w, string(js))
 }
@@ -188,7 +191,7 @@ func (gs *GatewayServer) handleSetupTOTP(w http.ResponseWriter, r *http.Request,
 		}
 	}
 
-	js, _ := json.Marshal(map[string]interface{}{
+	js, _ := json.Marshal(map[string]any{
 		"secret":           key.Secret(),
 		"provisioning_uri": key.URL(),
 		"qr_image":         qrDataURL,

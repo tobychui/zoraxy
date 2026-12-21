@@ -109,14 +109,14 @@ func (t *trie) insertRange(startIP string, endIP string, cc string) {
 	}
 }
 
-// insert adds an IP address with its country code
-func (t *trie) insert(ipAddr string, cc string) {
-	parsedIP := net.ParseIP(ipAddr)
-	if parsedIP == nil {
-		return
-	}
-	t.insertIP(parsedIP, cc)
-}
+// // insert adds an IP address with its country code
+// func (t *trie) insert(ipAddr string, cc string) {
+// 	parsedIP := net.ParseIP(ipAddr)
+// 	if parsedIP == nil {
+// 		return
+// 	}
+// 	t.insertIP(parsedIP, cc)
+// }
 
 // insertIP adds a parsed IP address with its country code
 func (t *trie) insertIP(parsedIP net.IP, cc string) {

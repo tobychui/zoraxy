@@ -24,6 +24,10 @@ type UserResponse struct {
 	GroupID        string   `json:"groupId"`        // GroupID is the group policy ID that the user belongs to
 	AllowedHosts   []string `json:"allowedHosts"`
 	Enable2FA      bool     `json:"enable2FA"`
+
+	PasskeyCount         int    `json:"passkeyCount"`
+	PasswordLoginPolicy  string `json:"passwordLoginPolicy"`  // Empty follows the global policy
+	PasswordLoginAllowed bool   `json:"passwordLoginAllowed"` // Whether the user can currently sign in with a password
 }
 
 func normalizeUsername(username string) string {
@@ -45,7 +49,7 @@ func normalizeAllowedHosts(rawHosts string) []string {
 	return hosts
 }
 
-func userToResponse(user *User) *UserResponse {
+func (ar *AuthRouter) userToResponse(user *User) *UserResponse {
 	return &UserResponse{
 		ID:             user.ID,
 		Username:       user.Username,
@@ -54,6 +58,10 @@ func userToResponse(user *User) *UserResponse {
 		GroupID:        user.GroupID,
 		AllowedHosts:   user.AllowedHosts,
 		Enable2FA:      user.Enable2FA,
+
+		PasskeyCount:         len(user.PasskeyCredentials),
+		PasswordLoginPolicy:  user.PasswordLoginPolicy,
+		PasswordLoginAllowed: ar.isPasswordLoginAllowed(user),
 	}
 }
 
@@ -250,7 +258,9 @@ func (ar *AuthRouter) saveUser(user *User, previousUsername string) error {
 
 	// Sessions are bound to user.ID, so they follow a rename without any update here
 	if previousUsername != "" && !strings.EqualFold(previousUsername, user.Username) {
-		ar.Database.Delete(DB_USERS_TABLE, ar.userDbKey(previousUsername))
+		if err := ar.Database.Delete(DB_USERS_TABLE, ar.userDbKey(previousUsername)); err != nil && ar.Logger != nil {
+			ar.Logger.PrintAndLog("zorxauth", "Failed to delete old username record for "+previousUsername, err)
+		}
 	}
 
 	return nil
@@ -270,7 +280,7 @@ func (ar *AuthRouter) HandleUsersList(w http.ResponseWriter, r *http.Request) {
 
 	results := []*UserResponse{}
 	for _, user := range users {
-		results = append(results, userToResponse(user))
+		results = append(results, ar.userToResponse(user))
 	}
 
 	js, _ := json.Marshal(results)
@@ -410,6 +420,16 @@ func (ar *AuthRouter) HandleUserUpdate(w http.ResponseWriter, r *http.Request) {
 		} else {
 			user.GroupID = ""
 		}
+	}
+
+	// Password login policy, empty follows the global policy
+	if _, ok := r.Form["passwordLoginPolicy"]; ok {
+		policy := r.Form.Get("passwordLoginPolicy")
+		if policy != PasswordPolicyInherit && !isGlobalPasswordPolicy(policy) {
+			utils.SendErrorResponse(w, "invalid password login policy")
+			return
+		}
+		user.PasswordLoginPolicy = policy
 	}
 
 	if err := ar.saveUser(user, originalUsername); err != nil {

@@ -79,7 +79,9 @@ func LoadReverseProxyConfig(configFilepath string) error {
 			return err
 		}
 
-		dynamicProxyRouter.SetProxyRouteAsRoot(rootProxyEndpoint)
+		if err := dynamicProxyRouter.SetProxyRouteAsRoot(rootProxyEndpoint); err != nil {
+			SystemWideLogger.PrintAndLog("proxy-config", "Failed to set proxy route as root", err)
+		}
 
 	case dynamicproxy.ProxyTypeHost:
 		// This is a host config file
@@ -88,7 +90,9 @@ func LoadReverseProxyConfig(configFilepath string) error {
 			return err
 		}
 
-		dynamicProxyRouter.AddProxyRouteToRuntime(readyProxyEndpoint)
+		if err := dynamicProxyRouter.AddProxyRouteToRuntime(readyProxyEndpoint); err != nil {
+			SystemWideLogger.PrintAndLog("proxy-config", "Failed to add proxy route to runtime", err)
+		}
 	default:
 		return errors.New("not supported proxy type")
 	}
@@ -188,7 +192,11 @@ func ExportConfigAsZip(w http.ResponseWriter, r *http.Request) {
 
 	// Create a zip writer
 	zipWriter := zip.NewWriter(w)
-	defer zipWriter.Close()
+	defer func() {
+		if err := zipWriter.Close(); err != nil {
+			SystemWideLogger.PrintAndLog("Backup", "Unable to close zip writer", err)
+		}
+	}()
 
 	// Walk through the folder and add files to the zip
 	err := filepath.Walk(folderPath, func(filePath string, fileInfo os.FileInfo, err error) error {
@@ -213,7 +221,11 @@ func ExportConfigAsZip(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return err
 			}
-			defer file.Close()
+			defer func() {
+				if err := file.Close(); err != nil {
+					SystemWideLogger.PrintAndLog("Backup", "Unable to close config file", err)
+				}
+			}()
 
 			// Copy the file contents to the zip file
 			_, err = io.Copy(zipFile, file)
@@ -239,7 +251,11 @@ func ExportConfigAsZip(w http.ResponseWriter, r *http.Request) {
 			SystemWideLogger.PrintAndLog("Backup", "Unable to open sysdb", err)
 			return
 		}
-		defer file.Close()
+		defer func() {
+			if err := file.Close(); err != nil {
+				SystemWideLogger.PrintAndLog("Backup", "Unable to close sysdb file", err)
+			}
+		}()
 
 		// Copy the file contents to the zip file
 		_, err = io.Copy(zipFile, file)
@@ -265,7 +281,9 @@ func ImportConfigFromZip(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Max file size limit (10 MB in this example)
-	r.ParseMultipartForm(10 << 20)
+	if err := r.ParseMultipartForm(10 << 20); err != nil {
+		SystemWideLogger.PrintAndLog("Backup", "Failed to parse uploaded config form", err)
+	}
 
 	// Get the uploaded file
 	file, handler, err := r.FormFile("file")
@@ -273,7 +291,11 @@ func ImportConfigFromZip(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to retrieve uploaded file", http.StatusInternalServerError)
 		return
 	}
-	defer file.Close()
+	defer func() {
+		if err := file.Close(); err != nil {
+			SystemWideLogger.PrintAndLog("Backup", "Unable to close uploaded file", err)
+		}
+	}()
 
 	if filepath.Ext(handler.Filename) != ".zip" {
 		http.Error(w, "Upload file is not a zip file", http.StatusInternalServerError)
@@ -285,7 +307,9 @@ func ImportConfigFromZip(w http.ResponseWriter, r *http.Request) {
 		// Backup the old config to old
 		// backupPath := filepath.Dir(*path_conf) + filepath.Base(*path_conf) + ".old_" + strconv.Itoa(int(time.Now().Unix()))
 		// os.Rename(*path_conf, backupPath)
-		os.Rename(CONF_FOLDER, CONF_FOLDER+".old_"+strconv.Itoa(int(time.Now().Unix())))
+		if err := os.Rename(CONF_FOLDER, CONF_FOLDER+".old_"+strconv.Itoa(int(time.Now().Unix()))); err != nil {
+			SystemWideLogger.PrintAndLog("Backup", "Unable to backup old configuration folder", err)
+		}
 	}
 
 	err = os.MkdirAll(targetDir, os.ModePerm)
@@ -311,7 +335,11 @@ func ImportConfigFromZip(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, fmt.Sprintf("Failed to open file in zip: %v", err), http.StatusInternalServerError)
 			return
 		}
-		defer rc.Close()
+		defer func() {
+			if err := rc.Close(); err != nil {
+				SystemWideLogger.PrintAndLog("Backup", "Unable to close zip entry", err)
+			}
+		}()
 
 		// Sanitize the file name to prevent path traversal (zip-slip)
 		cleanedName := filepath.Clean(filepath.FromSlash(zipFile.Name))
@@ -337,7 +365,9 @@ func ImportConfigFromZip(w http.ResponseWriter, r *http.Request) {
 
 		// Check if parent dir exists
 		if !utils.FileExists(filepath.Dir(cleanedName)) {
-			os.MkdirAll(filepath.Dir(cleanedName), 0o775)
+			if err := os.MkdirAll(filepath.Dir(cleanedName), 0o775); err != nil {
+				SystemWideLogger.PrintAndLog("Backup", "Unable to create parent directory", err)
+			}
 		}
 
 		// Create the file
@@ -346,7 +376,11 @@ func ImportConfigFromZip(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, fmt.Sprintf("Failed to create file: %v", err), http.StatusInternalServerError)
 			return
 		}
-		defer newFile.Close()
+		defer func() {
+			if err := newFile.Close(); err != nil {
+				SystemWideLogger.PrintAndLog("Backup", "Unable to close restored file", err)
+			}
+		}()
 
 		// Copy the file contents from the zip to the new file
 		_, err = io.Copy(newFile, rc)
@@ -359,7 +393,9 @@ func ImportConfigFromZip(w http.ResponseWriter, r *http.Request) {
 	// Send a success response
 	w.WriteHeader(http.StatusOK)
 	SystemWideLogger.Println("Configuration restored")
-	fmt.Fprintln(w, "Configuration restored")
+	if _, err := fmt.Fprintln(w, "Configuration restored"); err != nil {
+		SystemWideLogger.Println(err)
+	}
 
 	if restoreDatabase {
 		go func() {

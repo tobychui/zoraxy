@@ -407,9 +407,10 @@ func handleListWhitelisted(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resulst := []*access.WhitelistEntry{}
-	if bltype == "country" {
+	switch bltype {
+	case "country":
 		resulst = rule.GetAllWhitelistedCountryCode()
-	} else if bltype == "ip" {
+	case "ip":
 		resulst = rule.GetAllWhitelistedIp()
 	}
 
@@ -834,7 +835,7 @@ func handleListQuickBan(w http.ResponseWriter, r *http.Request) {
 		CountryCode string
 	}
 	result := []quickBanEntry{}
-	currentSummary.RequestClientIp.Range(func(key, value interface{}) bool {
+	currentSummary.RequestClientIp.Range(func(key, value any) bool {
 		ip := key.(string)
 		count := value.(int)
 		thisEntry := quickBanEntry{

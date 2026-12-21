@@ -30,13 +30,13 @@ func (m *maxLatencyWriter) Write(p []byte) (n int, err error) {
 	n, err = m.dst.Write(p)
 	if m.latency < 0 {
 		// Flush immediately
-		m.flush()
-		return
+		_ = m.flush()
+		return n, err
 	}
 
 	if m.flushPending {
 		// Flush in next tick cycle
-		return
+		return n, err
 	}
 
 	if m.t == nil {
@@ -46,7 +46,7 @@ func (m *maxLatencyWriter) Write(p []byte) (n int, err error) {
 	}
 
 	m.flushPending = true
-	return
+	return n, err
 }
 
 func (m *maxLatencyWriter) delayedFlush() {
@@ -57,7 +57,7 @@ func (m *maxLatencyWriter) delayedFlush() {
 		return
 	}
 
-	m.flush()
+	_ = m.flush()
 	m.flushPending = false
 }
 

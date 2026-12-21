@@ -27,6 +27,8 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+
+	"imuslab.com/zoraxy/mod/utils"
 )
 
 const (
@@ -129,39 +131,22 @@ func validateIdentityHeaderNames(userID, groupID, groupName string) (IdentityHea
 	return names, nil
 }
 
-// headerMatchKey folds a header name so spellings with '_' match the '-' form,
-// which CGI style backends treat as the same header
-func headerMatchKey(name string) string {
-	return strings.ToLower(strings.ReplaceAll(name, "_", "-"))
-}
-
-// identityHeaderKeys returns the match keys of every header Zoraxy Auth controls.
+// controlledHeaders returns the name of every header Zoraxy Auth controls.
 // The default names are included even when custom names are configured, so an
 // upstream still reading a default name never sees a client supplied value.
-func (ar *AuthRouter) identityHeaderKeys() map[string]bool {
+func (ar *AuthRouter) controlledHeaders() []string {
 	names := ar.identityHeaderNames()
-	all := append([]string{
+	return append([]string{
 		DefaultUserIDHeader, DefaultGroupIDHeader, DefaultGroupNameHeader,
 		names.UserID, names.GroupID, names.GroupName,
 	}, fixedIdentityHeaders...)
-
-	keys := make(map[string]bool, len(all))
-	for _, name := range all {
-		keys[headerMatchKey(name)] = true
-	}
-	return keys
 }
 
 // StripIdentityHeaders removes every Zoraxy Auth identity header from the request,
-// including repeated values and '_' spellings. Use it wherever a request
+// including repeated values and alternative spellings ('_', '.'). Use it wherever a request
 // reaches the upstream without passing Zoraxy Auth (e.g. auth-exempt routes).
 func (ar *AuthRouter) StripIdentityHeaders(r *http.Request) {
-	keys := ar.identityHeaderKeys()
-	for name := range r.Header {
-		if keys[headerMatchKey(name)] {
-			delete(r.Header, name)
-		}
-	}
+	utils.RemoveHeaders(r.Header, ar.controlledHeaders())
 }
 
 // headerSafeValue removes control characters so a stored value can never split

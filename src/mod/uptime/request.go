@@ -132,9 +132,15 @@ func (m *Monitor) getWebsiteStatus(url string, skipTLSVerification bool, timeout
 			return 0, err
 		}
 	}
-	defer resp.Body.Close()
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			m.Config.Logger.PrintAndLog(LOG_MODULE_NAME, "Failed to close response body", err)
+		}
+	}()
 	// Drain the response body so OS close the connection with FIN instead of RST
-	io.Copy(io.Discard, resp.Body)
+	if _, err := io.Copy(io.Discard, resp.Body); err != nil {
+		m.Config.Logger.PrintAndLog(LOG_MODULE_NAME, "Failed to drain response body", err)
+	}
 	status_code := resp.StatusCode
 	return status_code, nil
 }

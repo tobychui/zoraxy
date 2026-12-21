@@ -178,7 +178,9 @@ func (wd *WebDAVServer) IsRunning() bool {
 
 // Close stops the WebDAV server without returning an error
 func (wd *WebDAVServer) Close() {
-	wd.Stop()
+	if err := wd.Stop(); err != nil {
+		wd.options.Logger.PrintAndLog("webdav", "Failed to stop WebDAV server", err)
+	}
 }
 
 // IsPortInUse checks if a port is in use.

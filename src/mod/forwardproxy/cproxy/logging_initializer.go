@@ -13,11 +13,11 @@ func newLoggingInitializer(config *configuration) initializer {
 	return &loggingInitializer{inner: config.Initializer, logger: config.Logger}
 }
 
-func (this *loggingInitializer) Initialize(client, server Socket) bool {
-	result := this.inner.Initialize(client, server)
+func (i *loggingInitializer) Initialize(client, server Socket) bool {
+	result := i.inner.Initialize(client, server)
 
 	if !result {
-		this.logger.Printf("Connection failed [%s] -> [%s]", client.RemoteAddr(), server.RemoteAddr())
+		i.logger.Printf("Connection failed [%s] -> [%s]", client.RemoteAddr(), server.RemoteAddr())
 	}
 
 	return result

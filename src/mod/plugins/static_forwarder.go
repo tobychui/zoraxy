@@ -24,7 +24,7 @@ func (m *Manager) UpdateTagsToPluginMaps() {
 		tree := m.GetForwarderRadixTreeFromPlugins(pluginIds)
 		m.tagPluginMap.Store(tag, tree)
 	}
-	m.tagPluginMap.Range(func(key, _ interface{}) bool {
+	m.tagPluginMap.Range(func(key, _ any) bool {
 		if tag, ok := key.(string); ok && !currentTags[tag] {
 			m.tagPluginMap.Delete(tag)
 		}

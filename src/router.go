@@ -136,5 +136,7 @@ func handleInjectHTML(w http.ResponseWriter, r *http.Request, relativeFilepath s
 
 	// Write the modified HTML content to the response
 	w.Header().Set("Content-Type", "text/html")
-	w.Write([]byte(htmlContent))
+	if _, err := w.Write([]byte(htmlContent)); err != nil {
+		SystemWideLogger.Println("Failed to write HTML response:", err)
+	}
 }

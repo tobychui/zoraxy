@@ -266,7 +266,11 @@ func (w *WebsocketProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 		}
 		return
 	}
-	defer connBackend.Close()
+	defer func() {
+		if err := connBackend.Close(); err != nil {
+			w.Println("Couldn't close backend connection", err)
+		}
+	}()
 
 	// Use a copy of the upgrader for this connection. The upgrader might be
 	// a shared instance (e.g. DefaultUpgrader) across all proxy endpoints,
@@ -300,7 +304,11 @@ func (w *WebsocketProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 		w.Println("Couldn't upgrade incoming request", err)
 		return
 	}
-	defer connPub.Close()
+	defer func() {
+		if err := connPub.Close(); err != nil {
+			w.Println("Couldn't close client connection", err)
+		}
+	}()
 
 	// Determine the connection timeout
 	connTimeout := w.connectionTimeout()
@@ -332,7 +340,9 @@ func (w *WebsocketProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 					_ = dst.WriteControl(websocket.CloseMessage, m, time.Now().Add(closeRelayTimeout))
 				}
 				errc <- err
-				dst.WriteMessage(websocket.CloseMessage, m)
+				if err := dst.WriteMessage(websocket.CloseMessage, m); err != nil {
+					w.Println("Couldn't send close message", err)
+				}
 				break
 			}
 
@@ -401,7 +411,11 @@ func copyHeader(dst, src http.Header) {
 func copyResponse(rw http.ResponseWriter, resp *http.Response) error {
 	copyHeader(rw.Header(), resp.Header)
 	rw.WriteHeader(resp.StatusCode)
-	defer resp.Body.Close()
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			log.Printf("websocketproxy: Couldn't close backend response body: %v", err)
+		}
+	}()
 
 	_, err := io.Copy(rw, resp.Body)
 	return err

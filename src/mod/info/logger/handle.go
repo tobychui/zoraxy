@@ -46,7 +46,7 @@ func LoadLogConfig(configPath string) (*LogConfig, error) {
 		}
 		return nil, err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	var config LogConfig
 	decoder := json.NewDecoder(file)
@@ -70,7 +70,7 @@ func SaveLogConfig(configPath string, config *LogConfig) error {
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	encoder := json.NewEncoder(file)
 	encoder.SetIndent("", "  ")

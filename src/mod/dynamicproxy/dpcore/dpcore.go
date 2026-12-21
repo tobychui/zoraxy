@@ -298,7 +298,7 @@ func (p *ReverseProxy) copyBuffer(dst io.Writer, src io.Reader, buf []byte) (int
 	}
 }
 
-func (p *ReverseProxy) logf(format string, args ...interface{}) {
+func (p *ReverseProxy) logf(format string, args ...any) {
 	if p.ErrorLog != nil {
 		p.ErrorLog.Printf(format, args...)
 	} else {
@@ -355,7 +355,7 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 	if rrr.HostHeaderOverwrite != "" {
 		// Use user defined overwrite header value, see issue #255
 		outreq.Host = rrr.HostHeaderOverwrite
-	} else if !(rrr.UseTLS && isExternalDomainName(rrr.ProxyDomain)) {
+	} else if !rrr.UseTLS || !isExternalDomainName(rrr.ProxyDomain) {
 		// Always use the original host, see issue #164
 		outreq.Host = rrr.OriginalHost
 	}
@@ -543,9 +543,10 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 				// e.g. PathPrefix=/proxy, backend returns Location: /bar, rewrite to /proxy/bar
 				locationRewrite = trimmedPrefix + originLocation
 			}
-		} else {
-			// Relative path. Do not modifiy location header
 		}
+		// } else {
+		// 	//Relative path. Do not modifiy location header
+		// }
 
 		// Custom redirection to this rproxy relative path
 		res.Header.Set("Location", locationRewrite)
@@ -587,10 +588,14 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 
 	// Get flush interval in real time and start copying the request
 	flushInterval := p.getFlushInterval(req, res)
-	p.copyResponse(rw, res.Body, flushInterval)
+	if err := p.copyResponse(rw, res.Body, flushInterval); err != nil {
+		p.logf("http: proxy error: %v", err)
+	}
 
 	// close now, instead of defer, to populate res.Trailer
-	res.Body.Close()
+	if err := res.Body.Close(); err != nil {
+		p.logf("http: proxy error: %v", err)
+	}
 	copyTrailers(rw.Header(), res.Trailer, announcedTrailers)
 
 	return res.StatusCode, nil
@@ -654,7 +659,9 @@ func (p *ReverseProxy) ProxyHTTPS(rw http.ResponseWriter, req *http.Request, rrr
 		if p.Verbal {
 			p.logf("http: proxy error: %v", err)
 		}
-		clientConn.Close()
+		if err := clientConn.Close(); err != nil {
+			p.logf("http: proxy error: %v", err)
+		}
 		return http.StatusInternalServerError, err
 	}
 
@@ -696,14 +703,26 @@ func (p *ReverseProxy) ProxyHTTPS(rw http.ResponseWriter, req *http.Request, rrr
 	}
 
 	go func() {
-		io.Copy(clientConn, proxyConn)
-		clientConn.Close()
-		proxyConn.Close()
+		if _, err := io.Copy(clientConn, proxyConn); err != nil {
+			p.logf("http: proxy error: %v", err)
+		}
+		if err := clientConn.Close(); err != nil {
+			p.logf("http: proxy error: %v", err)
+		}
+		if err := proxyConn.Close(); err != nil {
+			p.logf("http: proxy error: %v", err)
+		}
 	}()
 
-	io.Copy(proxyConn, clientConn)
-	proxyConn.Close()
-	clientConn.Close()
+	if _, err := io.Copy(proxyConn, clientConn); err != nil {
+		p.logf("http: proxy error: %v", err)
+	}
+	if err := proxyConn.Close(); err != nil {
+		p.logf("http: proxy error: %v", err)
+	}
+	if err := clientConn.Close(); err != nil {
+		p.logf("http: proxy error: %v", err)
+	}
 
 	return http.StatusOK, nil
 }

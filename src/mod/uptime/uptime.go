@@ -337,7 +337,9 @@ func (m *Monitor) HandleUptimeLogRead(w http.ResponseWriter, r *http.Request) {
 		js, _ := json.Marshal(m.OnlineStatusLog)
 		m.logMutex.RUnlock()
 		w.Header().Set("Content-Type", "application/json")
-		w.Write(js)
+		if _, err := w.Write(js); err != nil {
+			m.Config.Logger.PrintAndLog(LOG_MODULE_NAME, "Failed to write uptime log response", err)
+		}
 	} else {
 		// Check if that id exists
 		m.logMutex.RLock()
@@ -350,6 +352,8 @@ func (m *Monitor) HandleUptimeLogRead(w http.ResponseWriter, r *http.Request) {
 
 		js, _ := json.MarshalIndent(log, "", " ")
 		w.Header().Set("Content-Type", "application/json")
-		w.Write(js)
+		if _, err := w.Write(js); err != nil {
+			m.Config.Logger.PrintAndLog(LOG_MODULE_NAME, "Failed to write uptime log response", err)
+		}
 	}
 }

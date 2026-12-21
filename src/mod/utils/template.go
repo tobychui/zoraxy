@@ -15,5 +15,5 @@ import (
 
 func SendHTMLResponse(w http.ResponseWriter, msg string) {
 	w.Header().Set("Content-Type", "text/html")
-	w.Write([]byte(msg))
+	_, _ = w.Write([]byte(msg))
 }

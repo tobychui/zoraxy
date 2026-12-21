@@ -45,11 +45,11 @@ func (d *Database) dropTable(tableName string) error {
 	return d.Backend.DropTable(tableName)
 }
 
-func (d *Database) write(tableName string, key string, value interface{}) error {
+func (d *Database) write(tableName string, key string, value any) error {
 	return d.Backend.Write(tableName, key, value)
 }
 
-func (d *Database) read(tableName string, key string, assignee interface{}) error {
+func (d *Database) read(tableName string, key string, assignee any) error {
 	return d.Backend.Read(tableName, key, assignee)
 }
 

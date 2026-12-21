@@ -79,13 +79,13 @@ func normalizeMethod(method string) string {
 	}
 }
 
-// Default configs
-var exampleTarget = Target{
-	ID:       "example",
-	Name:     "Example",
-	URL:      "example.com",
-	Protocol: "https",
-}
+// // Default configs
+// var exampleTarget = Target{
+// 	ID:       "example",
+// 	Name:     "Example",
+// 	URL:      "example.com",
+// 	Protocol: "https",
+// }
 
 func defaultNotify(upstreamIP string, isOnline bool) {
 	// Do nothing

@@ -122,7 +122,7 @@ func (router *Router) RemoveProxyEndpointByRootname(rootnameOrMatchingDomain str
 // It returns the ProxyEndpoint if found, or an error if not found.
 func (h *Router) GetProxyEndpointById(searchingDomain string, includeAlias bool) (*ProxyEndpoint, error) {
 	var found *ProxyEndpoint
-	h.ProxyEndpoints.Range(func(key, value interface{}) bool {
+	h.ProxyEndpoints.Range(func(key, value any) bool {
 		proxy, ok := value.(*ProxyEndpoint)
 		if ok && (proxy.RootOrMatchingDomain == searchingDomain || (includeAlias && utils.StringInArray(proxy.MatchingDomainAlias, searchingDomain))) {
 			found = proxy
@@ -138,7 +138,7 @@ func (h *Router) GetProxyEndpointById(searchingDomain string, includeAlias bool)
 
 func (h *Router) GetProxyEndpointByAlias(alias string) (*ProxyEndpoint, error) {
 	var found *ProxyEndpoint
-	h.ProxyEndpoints.Range(func(key, value interface{}) bool {
+	h.ProxyEndpoints.Range(func(key, value any) bool {
 		proxy, ok := value.(*ProxyEndpoint)
 		if !ok {
 			return true

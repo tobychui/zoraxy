@@ -179,7 +179,7 @@ func (m *Manager) StartPlugin(pluginID string) error {
 
 	// If the plugin contains dynamic capture, create a dynamic capture handler
 	if thisPlugin.AcceptDynamicRoute() {
-		thisPlugin.StartDynamicForwardRouter()
+		_ = thisPlugin.StartDynamicForwardRouter()
 	}
 
 	return nil
@@ -258,7 +258,7 @@ func (m *Manager) StopPlugin(pluginID string) error {
 			// Plugin does not support termination request, do it the hard way
 			m.Log("Plugin "+thisPlugin.Spec.ID+" termination request failed. Force shutting down", nil)
 		} else {
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			if resp.StatusCode != http.StatusOK {
 				if resp.StatusCode == http.StatusNotFound {
 					m.Log("Plugin "+thisPlugin.Spec.ID+" does not support termination request", nil)
@@ -272,7 +272,7 @@ func (m *Manager) StopPlugin(pluginID string) error {
 	if runtime.GOOS == "windows" && thisPlugin.process != nil {
 		// There is no SIGTERM in windows, kill the process directly
 		time.Sleep(300 * time.Millisecond)
-		thisPlugin.process.Process.Kill()
+		_ = thisPlugin.process.Process.Kill()
 	} else {
 		// Send SIGTERM to the plugin process, if it is still running
 		err = thisPlugin.process.Process.Signal(syscall.SIGTERM)
@@ -290,7 +290,7 @@ func (m *Manager) StopPlugin(pluginID string) error {
 		}
 		if thisPlugin.process.ProcessState == nil || !thisPlugin.process.ProcessState.Exited() {
 			m.Log("Plugin "+thisPlugin.Spec.Name+" failed to stop gracefully, killing it", nil)
-			thisPlugin.process.Process.Kill()
+			_ = thisPlugin.process.Process.Kill()
 		}
 	}
 

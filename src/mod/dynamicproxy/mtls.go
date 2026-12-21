@@ -24,6 +24,7 @@ import (
 	"sync"
 
 	"imuslab.com/zoraxy/mod/mtls"
+	"imuslab.com/zoraxy/mod/utils"
 )
 
 // Headers describing the client certificate, always stripped from inbound requests so
@@ -101,9 +102,7 @@ func (router *Router) newMTLSConfigForClient(base *tls.Config) func(*tls.ClientH
 // response has already been written (the request must not continue), and verified=true if
 // the client presented a certificate trusted by this host.
 func (router *Router) checkMTLS(w http.ResponseWriter, r *http.Request, sep *ProxyEndpoint) (handled bool, verified bool, policy mtlsPolicy) {
-	for _, header := range mtlsRequestHeaders {
-		r.Header.Del(header)
-	}
+	utils.RemoveHeaders(r.Header, mtlsRequestHeaders)
 
 	policy = router.getMTLSPolicy(sep)
 	if policy.Mode == mtls.ModeOff {

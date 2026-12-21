@@ -188,6 +188,46 @@
               </table>
             </div>
           </div>
+          <div class="field">
+            <label
+              >Password Login
+              <small class="passwordHint"
+                >(only applies while the user has a passkey)</small
+              ></label
+            >
+            <select id="editPasswordLoginPolicy">
+              <option value="">Follow global setting</option>
+              <option value="allow">Always allow</option>
+              <option value="totp">Only together with a TOTP code (2FA)</option>
+              <option value="passkey_only">Disabled, passkey only</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Passkeys</label>
+            <table
+              class="ui very compact basic unstackable table"
+              style="margin-top: 0.5em"
+            >
+              <tbody id="editPasskeysTableBody"></tbody>
+            </table>
+            <small class="passwordHint"
+              >Remove passkeys that were lost. This signs the user out
+              everywhere. Without any passkey, the user can sign in with their
+              password again.</small
+            >
+            <div
+              id="removeAllPasskeysWrapper"
+              style="display: none; margin-top: 0.5em"
+            >
+              <button
+                class="ui mini basic red button"
+                type="button"
+                onclick="removeUserPasskeys()"
+              >
+                <i class="trash icon"></i> Remove All Passkeys
+              </button>
+            </div>
+          </div>
           <button class="ui basic button" onclick="saveUser()">
             <i class="ui green save icon"></i> Save Changes
           </button>
@@ -700,10 +740,14 @@
           } else {
             accessDisplay = '<span style="opacity:0.5;">all hosts</span>';
           }
+          let passkeyDisplay = "";
+          if (user.passkeyCount > 0) {
+            passkeyDisplay = `<br><small style="opacity:0.7;"><i class="key icon"></i>${user.passkeyCount} passkey${user.passkeyCount > 1 ? "s" : ""}${user.passwordLoginAllowed ? "" : ", password login off"}</small>`;
+          }
           const emailDisplay =
             escapeHtml(user.email) || '<span style="opacity:0.5;">—</span>';
-          body.append(`<tr class="userRow" data-userid="${escapeHtml(user.id || "")}" data-username="${escapeHtml(user.username)}" data-email="${escapeHtml(user.email)}" data-allowedhosts="${escapeHtml(normalizeHostsForInput(user.allowedHosts))}" data-usegrouppolicy="${user.useGroupPolicy ? "1" : "0"}" data-groupid="${escapeHtml(user.groupId || "")}" data-enable2fa="${user.enable2FA ? "1" : "0"}">
-                        <td>${escapeHtml(user.username)}</td>
+          body.append(`<tr class="userRow" data-userid="${escapeHtml(user.id || "")}" data-username="${escapeHtml(user.username)}" data-email="${escapeHtml(user.email)}" data-allowedhosts="${escapeHtml(normalizeHostsForInput(user.allowedHosts))}" data-usegrouppolicy="${user.useGroupPolicy ? "1" : "0"}" data-groupid="${escapeHtml(user.groupId || "")}" data-enable2fa="${user.enable2FA ? "1" : "0"}" data-passwordloginpolicy="${escapeHtml(user.passwordLoginPolicy)}">
+                        <td>${escapeHtml(user.username)}${passkeyDisplay}</td>
                         <td>${emailDisplay}</td>
                         <td>${accessDisplay}</td>
                         <td style="text-align:right; white-space:nowrap;">
@@ -739,6 +783,11 @@
         const enable2fa = row.attr("data-enable2fa") === "1";
         $("#disable2faBtn").toggle(enable2fa);
 
+        $("#editPasswordLoginPolicy").val(
+          row.attr("data-passwordloginpolicy") || "",
+        );
+        loadUserPasskeys(username);
+
         $("#newUserSection").hide();
         $("#editUserSection").show();
 
@@ -753,6 +802,102 @@
         populateHostTable("editHostsTable", "");
         $("#editUserSection").hide();
         $("#newUserSection").show();
+      }
+
+      function loadUserPasskeys(username) {
+        const body = $("#editPasskeysTableBody");
+        $("#removeAllPasskeysWrapper").hide();
+        body.html("<tr><td><small>Loading passkeys...</small></td></tr>");
+        $.cjax({
+          url: "/api/sso/zorxauth/users/passkeys/list",
+          method: "GET",
+          data: { username: username },
+          success: function (data) {
+            if ($("#editOriginalUsername").val() !== username) {
+              return; // Another user was opened in the meantime
+            }
+            if (!Array.isArray(data)) {
+              body.html(
+                '<tr><td><i class="ui red warning circle icon"></i> Failed to load passkeys</td></tr>',
+              );
+              return;
+            }
+            if (data.length === 0) {
+              body.html(
+                '<tr><td style="opacity:0.5; text-align:center;">No passkeys registered</td></tr>',
+              );
+              return;
+            }
+            body.empty();
+            data.forEach(function (passkey) {
+              // The last used time is set to the registration time until the first login
+              const lastUsed =
+                passkey.lastUsedAt > passkey.createdAt
+                  ? "last used " + formatDate(passkey.lastUsedAt)
+                  : "never used to sign in";
+              const row = $(`<tr>
+                                <td>${escapeHtml(passkey.name)}<br><small style="opacity:0.7;">Added ${formatDate(passkey.createdAt)}, ${lastUsed}</small></td>
+                                <td style="width:3em; text-align:right;">
+                                    <button class="ui mini icon basic red circular button" type="button" title="Remove passkey"><i class="times icon"></i></button>
+                                </td>
+                            </tr>`);
+              row.find("button").on("click", function () {
+                removeUserPasskeys(passkey);
+              });
+              body.append(row);
+            });
+            $("#removeAllPasskeysWrapper").show();
+          },
+          error: function () {
+            body.html(
+              '<tr><td><i class="ui red warning circle icon"></i> Failed to load passkeys</td></tr>',
+            );
+          },
+        });
+      }
+
+      function formatDate(unixTime) {
+        return new Date(unixTime * 1000).toLocaleDateString(undefined, {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+        });
+      }
+
+      // Remove one passkey of the user being edited, or all of them if none is given
+      function removeUserPasskeys(passkey) {
+        const username = $("#editOriginalUsername").val();
+        const target = passkey
+          ? 'passkey "' + passkey.name + '"'
+          : "all passkeys";
+        if (
+          !confirm(
+            "Remove " +
+              target +
+              ' of user "' +
+              username +
+              '"? The user will be signed out everywhere.',
+          )
+        ) {
+          return;
+        }
+        $.cjax({
+          url: "/api/sso/zorxauth/users/passkeys/remove",
+          method: "POST",
+          data: passkey
+            ? { username: username, id: passkey.id }
+            : { username: username, all: true },
+          success: function (data) {
+            if (data.error !== undefined) {
+              notify(data.error, false);
+              return;
+            }
+            // Passkey names are chosen by the user, never pass them to msgbox as it renders HTML
+            notify(passkey ? "Passkey removed" : "All passkeys removed");
+            loadUserPasskeys(username);
+            loadUsers();
+          },
+        });
       }
 
       function disableUserTOTP() {
@@ -849,6 +994,7 @@
         const password = $("#editPassword").val();
         const useGroupPolicy = $("#editUseGroupPolicy").is(":checked");
         const groupId = useGroupPolicy ? $("#editGroupId").val() : "";
+        const passwordLoginPolicy = $("#editPasswordLoginPolicy").val();
 
         if (newUsername === "") {
           notify("Username cannot be empty", false);
@@ -866,6 +1012,7 @@
             password: password,
             useGroupPolicy: useGroupPolicy,
             groupId: groupId,
+            passwordLoginPolicy: passwordLoginPolicy,
           },
           success: function (data) {
             if (data.error !== undefined) {

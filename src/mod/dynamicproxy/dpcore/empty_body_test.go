@@ -52,7 +52,7 @@ func TestStreamWrittenAfterResponseHeadersIsForwarded(t *testing.T) {
 				w.(http.Flusher).Flush()
 				buf := make([]byte, 4)
 				n, _ := io.ReadFull(r.Body, buf)
-				w.Write(buf[:n])
+				_, _ = w.Write(buf[:n])
 			}))
 			upstream.EnableHTTP2 = true
 			upstream.StartTLS()
@@ -81,13 +81,13 @@ func TestStreamWrittenAfterResponseHeadersIsForwarded(t *testing.T) {
 			if err != nil {
 				t.Fatalf("no response headers for a stream that has not written yet: %v", err)
 			}
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			if resp.ProtoMajor != 2 {
 				t.Fatalf("expected HTTP/2 between client and proxy, got %s", resp.Proto)
 			}
 
-			bodyWriter.Write([]byte("ping"))
-			bodyWriter.Close()
+			_, _ = bodyWriter.Write([]byte("ping"))
+			_ = bodyWriter.Close()
 			echo, err := io.ReadAll(resp.Body)
 			if err != nil {
 				t.Fatal(err)
@@ -110,8 +110,8 @@ func TestResponseCompletesWhileClientKeepsRequestStreamOpen(t *testing.T) {
 
 			// Takes what the client sent so far, answers in full and returns
 			upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				io.ReadFull(r.Body, make([]byte, len(sent)))
-				w.Write([]byte("bye"))
+				_, _ = io.ReadFull(r.Body, make([]byte, len(sent)))
+				_, _ = w.Write([]byte("bye"))
 			}))
 			upstream.EnableHTTP2 = true
 			upstream.StartTLS()
@@ -124,9 +124,9 @@ func TestResponseCompletesWhileClientKeepsRequestStreamOpen(t *testing.T) {
 			proxy := newHTTP2ProxyTo(t, target, &DpcoreOptions{IgnoreTLSVerification: true})
 
 			bodyReader, bodyWriter := io.Pipe()
-			defer bodyWriter.Close()
+			defer func() { _ = bodyWriter.Close() }()
 			if sent != "" {
-				go bodyWriter.Write([]byte(sent))
+				go func() { _, _ = bodyWriter.Write([]byte(sent)) }()
 			}
 			req, err := http.NewRequest(http.MethodPost, proxy.URL+"/svc.Stream/Connect", bodyReader)
 			if err != nil {
@@ -139,7 +139,7 @@ func TestResponseCompletesWhileClientKeepsRequestStreamOpen(t *testing.T) {
 			if err != nil {
 				t.Fatalf("no response while the request stream is still open: %v", err)
 			}
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			if resp.ProtoMajor != 2 {
 				t.Fatalf("expected HTTP/2 between client and proxy, got %s", resp.Proto)
 			}
@@ -208,7 +208,7 @@ func TestHTTP2BodylessPostIsSentWithContentLengthZero(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			if resp.ProtoMajor != 2 {
 				t.Fatalf("expected HTTP/2 between client and proxy, got %s", resp.Proto)
 			}
@@ -350,7 +350,7 @@ func TestClosingBodyEndsProbeReadStillInFlight(t *testing.T) {
 	select {
 	case <-returned:
 	case <-time.After(5 * time.Second):
-		body.Close()
+		_ = body.Close()
 		t.Fatal("markEmptyBody is still waiting for the first body byte")
 	}
 	if req.Body == http.NoBody {

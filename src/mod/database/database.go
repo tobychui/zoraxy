@@ -16,7 +16,7 @@ import (
 )
 
 type Database struct {
-	Db          interface{} // This will be nil on openwrt, leveldb.DB on x64 platforms or bolt.DB on other platforms
+	Db          any // This will be nil on openwrt, leveldb.DB on x64 platforms or bolt.DB on other platforms
 	BackendType dbinc.BackendType
 	Backend     dbinc.Backend
 }
@@ -79,7 +79,7 @@ Write to database with given tablename and key. Example Usage:
 
 err := sysdb.Write("MyTable", "username/message",thisDemo);
 */
-func (d *Database) Write(tableName string, key string, value interface{}) error {
+func (d *Database) Write(tableName string, key string, value any) error {
 	return d.write(tableName, key, value)
 }
 
@@ -93,7 +93,7 @@ func (d *Database) Write(tableName string, key string, value interface{}) error 
 	err := sysdb.Read("MyTable", "username/message",&thisDemo);
 */
 
-func (d *Database) Read(tableName string, key string, assignee interface{}) error {
+func (d *Database) Read(tableName string, key string, assignee any) error {
 	return d.read(tableName, key, assignee)
 }
 

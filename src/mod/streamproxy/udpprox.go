@@ -75,7 +75,9 @@ func (c *ProxyRelayInstance) RunUDPConnectionRelay(conn *udpClientServerConn, li
 	// Release the per-client socket and remove the map entry on start
 	saddr := conn.ClientAddr.String()
 	defer func() {
-		conn.ServerConn.Close()
+		if err := conn.ServerConn.Close(); err != nil {
+			c.LogMsg("[UDP] Failed to close server connection for client "+saddr, err)
+		}
 		// Only delete if the map still points to *this* connection so we never
 		// clobber a freshly recreated session for the same client address.
 		c.udpClientMap.CompareAndDelete(saddr, conn)
@@ -85,7 +87,9 @@ func (c *ProxyRelayInstance) RunUDPConnectionRelay(conn *udpClientServerConn, li
 	for {
 		// Refresh the idle deadline before each read
 		if conn.timeout > 0 {
-			conn.ServerConn.SetReadDeadline(time.Now().Add(conn.timeout))
+			if err := conn.ServerConn.SetReadDeadline(time.Now().Add(conn.timeout)); err != nil {
+				c.LogMsg("[UDP] Failed to set read deadline for client "+saddr, err)
+			}
 		}
 
 		// Read from server
@@ -119,9 +123,11 @@ func (c *ProxyRelayInstance) RunUDPConnectionRelay(conn *udpClientServerConn, li
 
 // Close all connections that waiting for read from server
 func (c *ProxyRelayInstance) CloseAllUDPConnections() {
-	c.udpClientMap.Range(func(clientAddr, clientServerConn interface{}) bool {
+	c.udpClientMap.Range(func(clientAddr, clientServerConn any) bool {
 		conn := clientServerConn.(*udpClientServerConn)
-		conn.ServerConn.Close()
+		if err := conn.ServerConn.Close(); err != nil {
+			c.LogMsg("[UDP] Failed to close server connection", err)
+		}
 		return true
 	})
 }
@@ -171,7 +177,9 @@ func (c *ProxyRelayInstance) ForwardUDP(address1, address2 string, stopChan chan
 				c.CloseAllUDPConnections()
 				// Stop client -> server forwarder
 				// Force close, will terminate ReadFromUDP for inbound listener
-				lisener.Close()
+				if err := lisener.Close(); err != nil {
+					c.LogMsg("[UDP] Failed to close listener", err)
+				}
 				return
 			default:
 				time.Sleep(100 * time.Millisecond)
@@ -221,7 +229,9 @@ func (c *ProxyRelayInstance) ForwardUDP(address1, address2 string, stopChan chan
 
 		// The client just sent a packet, update idle deadline
 		if conn.timeout > 0 {
-			conn.ServerConn.SetReadDeadline(time.Now().Add(conn.timeout))
+			if err := conn.ServerConn.SetReadDeadline(time.Now().Add(conn.timeout)); err != nil {
+				c.LogMsg("[UDP] Failed to set read deadline for client "+saddr, err)
+			}
 		}
 
 		// Relay to server

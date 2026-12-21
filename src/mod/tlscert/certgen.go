@@ -61,12 +61,12 @@ func (m *Manager) GenerateSelfSignedCertificate(cn string, sans []string, certFi
 
 	// Remove old certificate file if it exists
 	if _, err := os.Stat(certPath); err == nil {
-		os.Remove(certPath)
+		_ = os.Remove(certPath)
 	}
 
 	// Remove old key file if it exists
 	if _, err := os.Stat(keyPath); err == nil {
-		os.Remove(keyPath)
+		_ = os.Remove(keyPath)
 	}
 
 	// Write certificate to file

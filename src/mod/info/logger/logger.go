@@ -99,7 +99,7 @@ func (l *Logger) PrintAndLog(title string, message string, originalError error) 
 }
 
 // Println is a fast snap-in replacement for log.Println
-func (l *Logger) Println(v ...interface{}) {
+func (l *Logger) Println(v ...any) {
 	// Convert the array of interfaces into string
 	message := fmt.Sprint(v...)
 	go func() {
@@ -143,7 +143,7 @@ func (l *Logger) ValidateAndUpdateLogFilepath() {
 	expectedCurrentLogFilepath := l.getLogFilepath()
 	if l.CurrentLogFile != expectedCurrentLogFilepath {
 		// Change of month. Update to a new log file
-		l.file.Close()
+		_ = l.file.Close()
 		l.file = nil
 
 		// Archive the old log file

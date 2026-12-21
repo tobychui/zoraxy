@@ -143,14 +143,14 @@ func (m *Manager) UpdatePlugin(pluginID string) error {
 	tmpPath := entryPoint + ".download"
 	err = downloadFileTo(downloadURL, tmpPath)
 	if err != nil {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		return fmt.Errorf("failed to download plugin update: %w", err)
 	}
 
 	// Replace the old binary with the downloaded one
 	err = os.Remove(entryPoint)
 	if err != nil {
-		os.Remove(tmpPath)
+		_ = os.Remove(tmpPath)
 		return fmt.Errorf("failed to remove old plugin binary: %w", err)
 	}
 	err = os.Rename(tmpPath, entryPoint)
@@ -189,7 +189,7 @@ func (m *Manager) UpdatePlugin(pluginID string) error {
 	m.loadedPluginsMutex.Unlock()
 
 	// Update the plugin hash list to reflect the new binary
-	m.InitPluginHashList()
+	_ = m.InitPluginHashList()
 
 	m.Log("Plugin "+updatedPlugin.Spec.Name+" updated to v"+versionToString(updatedPlugin.Spec.VersionMajor, updatedPlugin.Spec.VersionMinor, updatedPlugin.Spec.VersionPatch), nil)
 
@@ -210,7 +210,7 @@ func downloadFileTo(downloadURL string, destPath string) error {
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("download failed: %s", resp.Status)
@@ -220,7 +220,7 @@ func downloadFileTo(downloadURL string, destPath string) error {
 	if err != nil {
 		return err
 	}
-	defer out.Close()
+	defer func() { _ = out.Close() }()
 
 	_, err = io.Copy(out, resp.Body)
 	return err

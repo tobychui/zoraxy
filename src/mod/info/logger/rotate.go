@@ -85,8 +85,9 @@ func (l *Logger) ArchiveLog(filename string) error {
 		if err := compressFile(archivedPath); err != nil {
 			return err
 		}
-		os.Remove(archivedPath)
-		archivedPath += ".gz"
+		_ = os.Remove(archivedPath)
+		// Uncomment if a later step needs the compressed file path:
+		// archivedPath += ".gz"
 	}
 
 	if err := l.cleanupOldBackups(backupDir, filename); err != nil {
@@ -152,8 +153,9 @@ func (l *Logger) RotateLog() error {
 			return err
 		}
 		// Remove the uncompressed rotated file after compression
-		os.Remove(rotatedPath)
-		rotatedPath += ".gz"
+		_ = os.Remove(rotatedPath)
+		// Uncomment if a later step needs the compressed file path:
+		// rotatedPath += ".gz"
 	}
 
 	if err := l.cleanupOldBackups(backupDir, l.CurrentLogFile); err != nil {
@@ -235,16 +237,16 @@ func compressFile(filename string) error {
 	if err != nil {
 		return err
 	}
-	defer outFile.Close()
+	defer func() { _ = outFile.Close() }()
 
 	gzipWriter := gzip.NewWriter(outFile)
-	defer gzipWriter.Close()
+	defer func() { _ = gzipWriter.Close() }()
 
 	fileToCompress, err := os.Open(filename)
 	if err != nil {
 		return err
 	}
-	defer fileToCompress.Close()
+	defer func() { _ = fileToCompress.Close() }()
 
 	_, err = io.Copy(gzipWriter, fileToCompress)
 	return err

@@ -6,4 +6,4 @@ type defaultFilter struct{}
 
 func newFilter() *defaultFilter { return &defaultFilter{} }
 
-func (this *defaultFilter) IsAuthorized(http.ResponseWriter, *http.Request) bool { return true }
+func (f *defaultFilter) IsAuthorized(http.ResponseWriter, *http.Request) bool { return true }

@@ -13,10 +13,10 @@ func NewHostnameSuffixFilter(authorized []string) Filter {
 	return &hostnameSuffixFilter{authorized: authorized}
 }
 
-func (this hostnameSuffixFilter) IsAuthorized(_ http.ResponseWriter, request *http.Request) bool {
+func (f hostnameSuffixFilter) IsAuthorized(_ http.ResponseWriter, request *http.Request) bool {
 	host := request.URL.Host
 
-	for _, authorized := range this.authorized {
+	for _, authorized := range f.authorized {
 		if strings.HasSuffix(host, authorized) {
 			return true
 		}

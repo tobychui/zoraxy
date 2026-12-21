@@ -4,9 +4,11 @@ import (
 	"errors"
 	"html"
 	"log"
+	"maps"
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -19,25 +21,84 @@ import (
 
 */
 
+// FoldHeaderName returns a header name in lowercase with every character other than
+// letters and digits as '-'. CGI style backends read Remote-User, Remote_User and
+// (PHP) Remote.User as the same variable, so compare names in this form.
+func FoldHeaderName(name string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			return r
+		case r >= 'A' && r <= 'Z':
+			return r + ('a' - 'A')
+		default:
+			return '-'
+		}
+	}, strings.TrimSpace(name))
+}
+
+// HeaderNameIn reports whether name is any spelling of one of the names
+func HeaderNameIn(name string, names []string) bool {
+	folded := FoldHeaderName(name)
+	return slices.ContainsFunc(names, func(n string) bool {
+		return FoldHeaderName(n) == folded
+	})
+}
+
+// RemoveHeaders deletes every spelling of the named headers from h. The names are also
+// taken out of the Connection header, so values set afterwards reach the upstream.
+func RemoveHeaders(h http.Header, names []string) {
+	maps.DeleteFunc(h, func(key string, _ []string) bool {
+		return HeaderNameIn(key, names)
+	})
+	ProtectFromHopByHop(h, names)
+}
+
+// ProtectFromHopByHop takes the names out of the Connection header. A client could
+// otherwise list a header set by Zoraxy there and have it removed as hop-by-hop.
+func ProtectFromHopByHop(h http.Header, names []string) {
+	var kept []string
+	changed := false
+	for _, value := range h.Values("Connection") {
+		for _, token := range strings.Split(value, ",") {
+			if token = strings.TrimSpace(token); token == "" {
+				continue
+			}
+			if HeaderNameIn(token, names) {
+				changed = true
+				continue
+			}
+			kept = append(kept, token)
+		}
+	}
+	if !changed {
+		return
+	}
+	h.Del("Connection")
+	if len(kept) > 0 {
+		h.Set("Connection", strings.Join(kept, ", "))
+	}
+}
+
 // Response related
 func SendTextResponse(w http.ResponseWriter, msg string) {
-	w.Write([]byte(msg))
+	_, _ = w.Write([]byte(msg))
 }
 
 // Send JSON response, with an extra json header
 func SendJSONResponse(w http.ResponseWriter, json string) {
 	w.Header().Set("Content-Type", "application/json")
-	w.Write([]byte(json))
+	_, _ = w.Write([]byte(json))
 }
 
 func SendErrorResponse(w http.ResponseWriter, errMsg string) {
 	w.Header().Set("Content-Type", "application/json")
-	w.Write([]byte("{\"error\":\"" + errMsg + "\"}"))
+	_, _ = w.Write([]byte("{\"error\":\"" + errMsg + "\"}"))
 }
 
 func SendOK(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
-	w.Write([]byte("\"OK\""))
+	_, _ = w.Write([]byte("\"OK\""))
 }
 
 // Get GET parameter

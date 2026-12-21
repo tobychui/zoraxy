@@ -19,7 +19,7 @@ func (s *AccessRule) AddCountryCodeToBlackList(countryCode string, comment strin
 	newBlacklistCountryCode := deepCopy(*s.BlackListContryCode)
 	newBlacklistCountryCode[countryCode] = comment
 	s.BlackListContryCode = &newBlacklistCountryCode
-	s.SaveChanges()
+	_ = s.SaveChanges()
 }
 
 func (s *AccessRule) RemoveCountryCodeFromBlackList(countryCode string) {
@@ -27,7 +27,7 @@ func (s *AccessRule) RemoveCountryCodeFromBlackList(countryCode string) {
 	newBlacklistCountryCode := deepCopy(*s.BlackListContryCode)
 	delete(newBlacklistCountryCode, countryCode)
 	s.BlackListContryCode = &newBlacklistCountryCode
-	s.SaveChanges()
+	_ = s.SaveChanges()
 }
 
 func (s *AccessRule) IsCountryCodeBlacklisted(countryCode string) bool {
@@ -51,14 +51,14 @@ func (s *AccessRule) AddIPToBlackList(ipAddr string, comment string) {
 	newBlackListIP := deepCopy(*s.BlackListIP)
 	newBlackListIP[ipAddr] = comment
 	s.BlackListIP = &newBlackListIP
-	s.SaveChanges()
+	_ = s.SaveChanges()
 }
 
 func (s *AccessRule) RemoveIPFromBlackList(ipAddr string) {
 	newBlackListIP := deepCopy(*s.BlackListIP)
 	delete(newBlackListIP, ipAddr)
 	s.BlackListIP = &newBlackListIP
-	s.SaveChanges()
+	_ = s.SaveChanges()
 }
 
 func (s *AccessRule) GetAllBlacklistedIp() []string {

@@ -167,7 +167,7 @@ func CheckIfPortOccupied(portNumber int) bool {
 		// Could not connect, port is not occupied
 		return false
 	}
-	conn.Close()
+	_ = conn.Close()
 	// Successfully connected, port is occupied
 	return true
 }

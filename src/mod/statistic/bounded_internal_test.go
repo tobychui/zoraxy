@@ -144,7 +144,7 @@ func TestBoundedIncrConcurrent(t *testing.T) {
 
 func mapLen(m *sync.Map) int {
 	n := 0
-	m.Range(func(_, _ interface{}) bool {
+	m.Range(func(_, _ any) bool {
 		n++
 		return true
 	})

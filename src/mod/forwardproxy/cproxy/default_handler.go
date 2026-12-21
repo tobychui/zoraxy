@@ -18,30 +18,30 @@ func newHandler(filter Filter, clientConnector clientConnector, serverConnector 
 	}
 }
 
-func (this *defaultHandler) ServeHTTP(response http.ResponseWriter, request *http.Request) {
-	this.meter.Measure(MeasurementHTTPRequest)
+func (h *defaultHandler) ServeHTTP(response http.ResponseWriter, request *http.Request) {
+	h.meter.Measure(MeasurementHTTPRequest)
 
 	if request.Method != "CONNECT" {
-		this.meter.Measure(MeasurementBadMethod)
+		h.meter.Measure(MeasurementBadMethod)
 		writeResponseStatus(response, http.StatusMethodNotAllowed)
 
-	} else if !this.filter.IsAuthorized(response, request) {
-		this.meter.Measure(MeasurementUnauthorizedRequest)
+	} else if !h.filter.IsAuthorized(response, request) {
+		h.meter.Measure(MeasurementUnauthorizedRequest)
 		//writeResponseStatus(response, http.StatusUnauthorized)
-	} else if client := this.clientConnector.Connect(response); client == nil {
-		this.meter.Measure(MeasurementClientConnectionFailed)
+	} else if client := h.clientConnector.Connect(response); client == nil {
+		h.meter.Measure(MeasurementClientConnectionFailed)
 		writeResponseStatus(response, http.StatusNotImplemented)
 
-	} else if connection := this.serverConnector.Connect(client, request.URL.Host); connection == nil {
-		this.meter.Measure(MeasurementServerConnectionFailed)
+	} else if connection := h.serverConnector.Connect(client, request.URL.Host); connection == nil {
+		h.meter.Measure(MeasurementServerConnectionFailed)
 		_, _ = client.Write(statusBadGateway)
 		_ = client.Close()
 
 	} else {
-		this.meter.Measure(MeasurementProxyReady)
+		h.meter.Measure(MeasurementProxyReady)
 		_, _ = client.Write(statusReady)
 		connection.Proxy()
-		this.meter.Measure(MeasurementProxyComplete)
+		h.meter.Measure(MeasurementProxyComplete)
 	}
 }
 

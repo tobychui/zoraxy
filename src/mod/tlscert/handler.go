@@ -60,14 +60,14 @@ func (m *Manager) HandleCertDownload(w http.ResponseWriter, r *http.Request) {
 
 		// Serve both file in zip
 		zipTmpFolder := "./tmp/download"
-		os.MkdirAll(zipTmpFolder, 0o775)
+		_ = os.MkdirAll(zipTmpFolder, 0o775)
 		zipFileName := filepath.Join(zipTmpFolder, certname+".zip")
 		err := utils.ZipFiles(zipFileName, pubKey, priKey)
 		if err != nil {
 			http.Error(w, "Failed to create zip file", http.StatusInternalServerError)
 			return
 		}
-		defer os.Remove(zipFileName) // Clean up the zip file after serving
+		defer func() { _ = os.Remove(zipFileName) }() // Clean up the zip file after serving
 
 		// Serve the zip file
 		w.Header().Set("Content-Disposition", "attachment; filename=\""+certname+"_export.zip\"")
@@ -102,14 +102,14 @@ func (m *Manager) SetCertAsDefault(w http.ResponseWriter, r *http.Request) {
 	m.FallbackCert = certname
 	m.saveFallbackConfig()
 	// Update cert list
-	m.UpdateLoadedCertList()
+	_ = m.UpdateLoadedCertList()
 	utils.SendOK(w)
 }
 
 func (m *Manager) saveFallbackConfig() {
 	fbPath := filepath.Join(m.CertStore, "fallback.json")
 	data, _ := json.Marshal(map[string]string{"fallbackCert": m.FallbackCert})
-	os.WriteFile(fbPath, data, 0o644)
+	_ = os.WriteFile(fbPath, data, 0o644)
 }
 
 // Handle upload of the certificate
@@ -163,7 +163,7 @@ func (m *Manager) HandleCertUpload(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to get file", http.StatusBadRequest)
 		return
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	// create file in upload directory
 	// Read file contents for validation
@@ -173,7 +173,7 @@ func (m *Manager) HandleCertUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	os.MkdirAll(m.CertStore, 0o775)
+	_ = os.MkdirAll(m.CertStore, 0o775)
 	fileMode := defaultPublicCertFileMode
 	if keytype == "pri" {
 		fileMode = defaultPrivateKeyFileMode
@@ -186,10 +186,10 @@ func (m *Manager) HandleCertUpload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Update cert list
-	m.UpdateLoadedCertList()
+	_ = m.UpdateLoadedCertList()
 
 	// send response
-	fmt.Fprintln(w, "File upload successful!")
+	_, _ = fmt.Fprintln(w, "File upload successful!")
 }
 
 // List all certificates and map all their domains to the cert filename
@@ -340,7 +340,7 @@ func (m *Manager) HandleListCertificate(w http.ResponseWriter, r *http.Request) 
 
 		js, _ := json.Marshal(results)
 		w.Header().Set("Content-Type", "application/json")
-		w.Write(js)
+		_, _ = w.Write(js)
 		return
 	}
 
@@ -351,7 +351,7 @@ func (m *Manager) HandleListCertificate(w http.ResponseWriter, r *http.Request) 
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	w.Write(response)
+	_, _ = w.Write(response)
 }
 
 // Check if the default certificates is correctly setup

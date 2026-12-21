@@ -48,7 +48,7 @@ func parseDfOutput(dfOutput string) []LogicalDisk {
 		}
 
 		for strings.Contains(driveInfo, "  ") {
-			driveInfo = strings.Replace(driveInfo, "  ", " ", -1)
+			driveInfo = strings.ReplaceAll(driveInfo, "  ", " ")
 		}
 
 		driveInfoChunk := strings.Split(driveInfo, " ")

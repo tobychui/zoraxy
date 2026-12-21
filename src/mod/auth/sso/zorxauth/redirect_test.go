@@ -259,7 +259,7 @@ func passkeyLogin(t *testing.T, gs *GatewayServer, key *ecdsa.PrivateKey, redire
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, _ := json.Marshal(map[string]interface{}{
+	body, _ := json.Marshal(map[string]any{
 		"id": b64([]byte("cred")), "rawId": b64([]byte("cred")), "type": "public-key",
 		"response": map[string]string{
 			"authenticatorData": b64(authData), "clientDataJSON": b64(clientData),
@@ -280,7 +280,10 @@ func TestPasskeyRedirectValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	// COSE ES256 key: {1: 2, 3: -7, -1: 1, -2: x, -3: y}
-	point := elliptic.Marshal(elliptic.P256(), key.X, key.Y)
+	point, err := key.PublicKey.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
 	cose := append([]byte{0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20}, point[1:33]...)
 	cose = append(append(cose, 0x22, 0x58, 0x20), point[33:]...)
 	setAllowedHosts := func(hosts ...string) {
@@ -311,7 +314,7 @@ func redeem(ar *AuthRouter, host, code, redirect string) *httptest.ResponseRecor
 	r := httptest.NewRequest(http.MethodGet, "https://"+host+ar.Options.SSOSessionSetURL+
 		"?session_id="+code+"&redirect="+url.QueryEscape(redirect), nil)
 	w := httptest.NewRecorder()
-	ar.HandleAuthRouting(w, r)
+	_ = ar.HandleAuthRouting(w, r)
 	return w
 }
 
@@ -399,7 +402,7 @@ func TestPersistedBrowserSessionsWithoutHostAreDiscarded(t *testing.T) {
 	ar := newTestAuthRouter(t)
 	user := mustCreateUser(t, ar, "erin")
 	key := DB_BROWSER_SESSION_KEY_PREFIX + "unbound"
-	ar.Database.Write(DB_BROWSER_SESSIONS_TABLE, key, &BrowserSession{Username: "erin", UserID: user.ID, Expiry: time.Now().Add(time.Hour)})
+	_ = ar.Database.Write(DB_BROWSER_SESSIONS_TABLE, key, &BrowserSession{Username: "erin", UserID: user.ID, Expiry: time.Now().Add(time.Hour)})
 
 	ar.loadBrowserSessions()
 

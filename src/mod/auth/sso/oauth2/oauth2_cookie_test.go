@@ -21,7 +21,9 @@ func newTestOAuth2Router(t *testing.T, accessToken string) *OAuth2Router {
 		switch r.URL.Path {
 		case "/token":
 			w.Header().Set("Content-Type", "application/json")
-			w.Write([]byte(`{"access_token":"` + accessToken + `","token_type":"Bearer","expires_in":3600}`))
+			if _, err := w.Write([]byte(`{"access_token":"` + accessToken + `","token_type":"Bearer","expires_in":3600}`)); err != nil {
+				t.Errorf("failed to write token response: %v", err)
+			}
 		default:
 			w.WriteHeader(http.StatusOK)
 		}
@@ -78,7 +80,7 @@ func TestOAuth2UserInfoUnreachable(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "http://app.example.com/", nil)
 	req.AddCookie(&http.Cookie{Name: "z-token", Value: "some-token"})
 	rec := httptest.NewRecorder()
-	ar.HandleOAuth2Auth(rec, req)
+	_ = ar.HandleOAuth2Auth(rec, req)
 	if rec.Code != http.StatusFound {
 		t.Fatalf("status = %d, want 302 redirect to IdP", rec.Code)
 	}
@@ -99,7 +101,7 @@ func TestOAuth2CookieFlags(t *testing.T) {
 				req.TLS = &tls.ConnectionState{}
 			}
 			rec := httptest.NewRecorder()
-			ar.HandleOAuth2Auth(rec, req)
+			_ = ar.HandleOAuth2Auth(rec, req)
 			resp := rec.Result()
 			if resp.StatusCode != http.StatusFound {
 				t.Fatalf("login redirect status = %d, want 302", resp.StatusCode)
@@ -116,7 +118,7 @@ func TestOAuth2CookieFlags(t *testing.T) {
 			}
 			req.AddCookie(&http.Cookie{Name: "z-verifier", Value: verifier.Value})
 			rec = httptest.NewRecorder()
-			ar.HandleOAuth2Auth(rec, req)
+			_ = ar.HandleOAuth2Auth(rec, req)
 			resp = rec.Result()
 			if resp.StatusCode != http.StatusTemporaryRedirect {
 				t.Fatalf("callback status = %d, want 307", resp.StatusCode)

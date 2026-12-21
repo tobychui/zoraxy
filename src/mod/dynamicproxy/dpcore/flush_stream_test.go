@@ -25,11 +25,11 @@ func TestChunkedResponseReachesClientBeforeUpstreamFinishes(t *testing.T) {
 
 	// Upstream streams small chunks slowly and never sets a Content-Length
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		io.Copy(io.Discard, r.Body)
+		_, _ = io.Copy(io.Discard, r.Body)
 		w.Header().Set("Content-Type", "application/zip")
 		w.WriteHeader(http.StatusOK)
 		for i := 0; i < chunkCount; i++ {
-			w.Write([]byte(chunkBody))
+			_, _ = w.Write([]byte(chunkBody))
 			w.(http.Flusher).Flush()
 			time.Sleep(chunkDelay)
 		}
@@ -48,7 +48,7 @@ func TestChunkedResponseReachesClientBeforeUpstreamFinishes(t *testing.T) {
 	})
 
 	front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		proxy.ServeHTTP(w, r, &dpcore.ResponseRewriteRuleSet{
+		_, _ = proxy.ServeHTTP(w, r, &dpcore.ResponseRewriteRuleSet{
 			ProxyDomain:  upstreamURL.Host,
 			OriginalHost: r.Host,
 		})
@@ -67,7 +67,7 @@ func TestChunkedResponseReachesClientBeforeUpstreamFinishes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	// Time to the first byte of the body, which is what stalls in issue #1231
 	buf := make([]byte, len(chunkBody))

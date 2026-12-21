@@ -87,8 +87,8 @@ func TestWriteRejectsPathEscape(t *testing.T) {
 func TestWriteRefusesSymlink(t *testing.T) {
 	m, templateDir := newTestManager(t)
 	outside := filepath.Join(t.TempDir(), "outside.html")
-	os.WriteFile(outside, []byte("original"), 0o644)
-	os.MkdirAll(templateDir, 0o775)
+	_ = os.WriteFile(outside, []byte("original"), 0o644)
+	_ = os.MkdirAll(templateDir, 0o775)
 	if err := os.Symlink(outside, filepath.Join(templateDir, "link.html")); err != nil {
 		t.Skip("symlink not supported:", err)
 	}
@@ -166,32 +166,32 @@ func TestResolveLookupOrder(t *testing.T) {
 	}
 
 	// Status code template
-	m.WriteTemplate("403.html", []byte("code"), false)
+	_ = m.WriteTemplate("403.html", []byte("code"), false)
 	if _, name := m.Resolve(ActionWhitelist, 403); name != "403.html" {
 		t.Errorf("expected 403.html, got %q", name)
 	}
 
 	// Legacy template wins over status code template
-	m.WriteTemplate("whitelist.html", []byte("legacy"), false)
+	_ = m.WriteTemplate("whitelist.html", []byte("legacy"), false)
 	if _, name := m.Resolve(ActionWhitelist, 403); name != "whitelist.html" {
 		t.Errorf("expected whitelist.html, got %q", name)
 	}
 
 	// Assigned template wins over legacy template
-	m.WriteTemplate("assigned.html", []byte("assigned"), false)
-	m.SetAssignment(ActionWhitelist, "assigned.html")
+	_ = m.WriteTemplate("assigned.html", []byte("assigned"), false)
+	_ = m.SetAssignment(ActionWhitelist, "assigned.html")
 	if _, name := m.Resolve(ActionWhitelist, 403); name != "assigned.html" {
 		t.Errorf("expected assigned.html, got %q", name)
 	}
 
 	// Forced built-in
-	m.SetAssignment(ActionWhitelist, AssignBuiltin)
+	_ = m.SetAssignment(ActionWhitelist, AssignBuiltin)
 	if _, name := m.Resolve(ActionWhitelist, 403); name != "" {
 		t.Errorf("expected built-in, got %q", name)
 	}
 
 	// Vdir block uses the status code of the rule
-	m.WriteTemplate("410.html", []byte("gone"), false)
+	_ = m.WriteTemplate("410.html", []byte("gone"), false)
 	if _, name := m.Resolve(ActionVdirBlock, 410); name != "410.html" {
 		t.Errorf("expected 410.html, got %q", name)
 	}
@@ -208,7 +208,7 @@ func TestResolveLookupOrder(t *testing.T) {
 
 func TestServeErrorPage(t *testing.T) {
 	m, _ := newTestManager(t)
-	m.WriteTemplate("418.html", []byte("<p>{{status_code}} {{status_text}}</p>"), false)
+	_ = m.WriteTemplate("418.html", []byte("<p>{{status_code}} {{status_text}}</p>"), false)
 
 	rec := httptest.NewRecorder()
 	m.ServeErrorPage(rec, ActionVdirBlock, 418)

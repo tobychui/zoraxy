@@ -84,7 +84,9 @@ var dashboardBandwidth = &dashboardBandwidthTracker{
 // Initiate the bandwidth tracker and start its background sampler.
 // Call once on startup, after the system database is ready.
 func initDashboardBandwidthTracker() {
-	sysdb.NewTable(DASHBOARD_DB_TABLE)
+	if err := sysdb.NewTable(DASHBOARD_DB_TABLE); err != nil {
+		SystemWideLogger.PrintAndLog("statistic", "Failed to create dashboard database table", err)
+	}
 
 	today := time.Now().Format(DASHBOARD_DAY_LAYOUT)
 
@@ -286,7 +288,7 @@ func countSyncMapEntries(m *sync.Map) int {
 	if m == nil {
 		return 0
 	}
-	m.Range(func(_, _ interface{}) bool {
+	m.Range(func(_, _ any) bool {
 		count++
 		return true
 	})
@@ -321,7 +323,7 @@ func HandleDashboardOverview(w http.ResponseWriter, r *http.Request) {
 	proxyHostCount := 0
 	upstreamCount := 0
 	if dynamicProxyRouter != nil {
-		dynamicProxyRouter.ProxyEndpoints.Range(func(_, value interface{}) bool {
+		dynamicProxyRouter.ProxyEndpoints.Range(func(_, value any) bool {
 			ep := value.(*dynamicproxy.ProxyEndpoint)
 			proxyHostCount++
 			upstreamCount += len(ep.ActiveOrigins)
