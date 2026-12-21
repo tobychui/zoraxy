@@ -60,7 +60,7 @@ func (p *PluginUiDebugRouter) populateCSRFToken(r *http.Request, fsHandler http.
 			body = strings.ReplaceAll(body, "{{.csrfToken}}", csrfToken)
 			w.Header().Set("Content-Type", "text/html")
 			w.WriteHeader(http.StatusOK)
-			w.Write([]byte(body))
+			_, _ = w.Write([]byte(body))
 			return
 		} else if strings.HasSuffix(r.URL.Path, "/") {
 			// Check if the request is for a directory
@@ -79,7 +79,7 @@ func (p *PluginUiDebugRouter) populateCSRFToken(r *http.Request, fsHandler http.
 				body = strings.ReplaceAll(body, "{{.csrfToken}}", csrfToken)
 				w.Header().Set("Content-Type", "text/html")
 				w.WriteHeader(http.StatusOK)
-				w.Write([]byte(body))
+				_, _ = w.Write([]byte(body))
 				return
 			}
 		}
