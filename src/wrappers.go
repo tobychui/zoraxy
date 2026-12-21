@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"imuslab.com/zoraxy/mod/dynamicproxy"
 	"imuslab.com/zoraxy/mod/dynamicproxy/loadbalance"
@@ -60,9 +61,10 @@ type TrafficMapData struct {
 // HandleTrafficMapData returns all proxy rules with per-rule and per-upstream
 // traffic counts for today, used by the traffic flow diagram.
 func HandleTrafficMapData(w http.ResponseWriter, r *http.Request) {
+	summary := statisticCollector.GetCurrentDailySummary()
 	result := TrafficMapData{
 		Proxies:       []*TrafficMapProxy{},
-		TotalRequests: statisticCollector.DailySummary.TotalRequest,
+		TotalRequests: atomic.LoadInt64(&summary.TotalRequest),
 	}
 
 	// Helper to look up today's request count for a given key
@@ -83,7 +85,7 @@ func HandleTrafficMapData(w http.ResponseWriter, r *http.Request) {
 		proxyNode := &TrafficMapProxy{
 			Domain:       ep.RootOrMatchingDomain,
 			Disabled:     ep.Disabled,
-			RequestCount: lookupCount(statisticCollector.DailySummary.ProxyRules, ep.RootOrMatchingDomain),
+			RequestCount: lookupCount(summary.ProxyRules, ep.RootOrMatchingDomain),
 			Upstreams:    []*TrafficMapUpstream{},
 		}
 
@@ -91,7 +93,7 @@ func HandleTrafficMapData(w http.ResponseWriter, r *http.Request) {
 			proxyNode.Upstreams = append(proxyNode.Upstreams, &TrafficMapUpstream{
 				Origin:       upstream.OriginIpOrDomain,
 				RequireTLS:   upstream.RequireTLS,
-				RequestCount: lookupCount(statisticCollector.DailySummary.UpstreamHostnames, upstream.OriginIpOrDomain),
+				RequestCount: lookupCount(summary.UpstreamHostnames, upstream.OriginIpOrDomain),
 				Weight:       upstream.Weight,
 				Inactive:     false,
 			})
@@ -100,7 +102,7 @@ func HandleTrafficMapData(w http.ResponseWriter, r *http.Request) {
 			proxyNode.Upstreams = append(proxyNode.Upstreams, &TrafficMapUpstream{
 				Origin:       upstream.OriginIpOrDomain,
 				RequireTLS:   upstream.RequireTLS,
-				RequestCount: lookupCount(statisticCollector.DailySummary.UpstreamHostnames, upstream.OriginIpOrDomain),
+				RequestCount: lookupCount(summary.UpstreamHostnames, upstream.OriginIpOrDomain),
 				Weight:       upstream.Weight,
 				Inactive:     true,
 			})
@@ -117,7 +119,7 @@ func HandleTrafficMapData(w http.ResponseWriter, r *http.Request) {
 // Handle conversion of statistic daily summary to country summary
 func HandleCountryDistrSummary(w http.ResponseWriter, r *http.Request) {
 	requestClientCountry := map[string]int{}
-	statisticCollector.DailySummary.RequestClientIp.Range(func(key, value any) bool {
+	statisticCollector.GetCurrentDailySummary().RequestClientIp.Range(func(key, value interface{}) bool {
 		// Get this client country of original
 		clientIp := key.(string)
 		//requestCount := value.(int)
