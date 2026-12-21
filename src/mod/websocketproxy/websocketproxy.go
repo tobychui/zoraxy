@@ -288,14 +288,8 @@ func (w *WebsocketProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 		}
 	}
 
-	// Only pass those headers to the upgrader.
-	upgradeHeader := http.Header{}
-	if hdr := resp.Header.Get("Sec-Websocket-Protocol"); hdr != "" {
-		upgradeHeader.Set("Sec-Websocket-Protocol", hdr)
-	}
-	if hdr := resp.Header.Get("Set-Cookie"); hdr != "" {
-		upgradeHeader.Set("Set-Cookie", hdr)
-	}
+	// Forward the response headers of the backend to the client
+	upgradeHeader := upgradeResponseHeader(resp.Header)
 
 	// Now upgrade the existing incoming request to a WebSocket connection.
 	// Also pass the header that we gathered from the Dial handshake.
@@ -398,6 +392,24 @@ func (w *WebsocketProxy) connectionTimeout() time.Duration {
 		return time.Duration(w.Options.Timeout) * time.Second
 	}
 	return defaultWebsocketTimeout
+}
+
+// upgradeResponseHeader returns the headers of the backend's 101 response that
+// are passed on to the client. Hop-by-hop headers and the handshake headers,
+// which the upgrader writes itself, are left out.
+func upgradeResponseHeader(backend http.Header) http.Header {
+	header := backend.Clone()
+	for _, name := range strings.Split(header.Get("Connection"), ",") {
+		header.Del(strings.TrimSpace(name))
+	}
+	for _, name := range []string{
+		"Connection", "Keep-Alive", "Proxy-Authenticate", "Proxy-Authorization",
+		"Te", "Trailer", "Transfer-Encoding", "Upgrade", "Content-Length",
+		"Sec-Websocket-Accept", "Sec-Websocket-Extensions",
+	} {
+		header.Del(name)
+	}
+	return header
 }
 
 func copyHeader(dst, src http.Header) {
