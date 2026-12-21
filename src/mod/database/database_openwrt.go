@@ -86,7 +86,7 @@ func (d *Database) dropTable(tableName string) error {
 	}
 }
 
-func (d *Database) write(tableName string, key string, value interface{}) error {
+func (d *Database) write(tableName string, key string, value any) error {
 	tablePath := filepath.Join(d.Db.(string), filepath.Base(tableName))
 	js, err := json.Marshal(value)
 	if err != nil {
@@ -98,7 +98,7 @@ func (d *Database) write(tableName string, key string, value interface{}) error 
 	return os.WriteFile(filepath.Join(tablePath, key+".entry"), js, 0o755)
 }
 
-func (d *Database) read(tableName string, key string, assignee interface{}) error {
+func (d *Database) read(tableName string, key string, assignee any) error {
 	if !d.keyExists(tableName, key) {
 		return errors.New("key not exists")
 	}

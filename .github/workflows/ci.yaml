@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 jobs:
-  build-lint-and-test:
+  build-lint-format-and-test:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -38,26 +38,13 @@ jobs:
       - name: Build
         run: go build ./...
 
-      - name: golangci-lint (include govet, staticcheck, gofumpt ...etc)
+      - name: golangci-lint (include govet, staticcheck, errcheck ...etc)
         uses: golangci/golangci-lint-action@v9
         with:
           working-directory: "src"
 
-      - name: Run tests
-        run: go test ./...
-
-      # disable test until fix
-      # - name: Run tests with race detector
-      #   run: go test -race ./...
-
-  formatcheck:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: src
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7.0.1
+      - name: Check golang formatting (golangci-lint fmt)
+        run: golangci-lint fmt --diff
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -66,6 +53,13 @@ jobs:
 
       - name: Check HTML/CSS/JS formatting
         run: npx prettier --check "**/*.{html,js,css}"
+
+      - name: Run tests
+        run: go test ./...
+
+      # disable test until fix
+      # - name: Run tests with race detector
+      #   run: go test -race ./...
 
   security:
     runs-on: ubuntu-latest
