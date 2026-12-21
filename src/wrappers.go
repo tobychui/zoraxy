@@ -119,7 +119,7 @@ func HandleTrafficMapData(w http.ResponseWriter, r *http.Request) {
 // Handle conversion of statistic daily summary to country summary
 func HandleCountryDistrSummary(w http.ResponseWriter, r *http.Request) {
 	requestClientCountry := map[string]int{}
-	statisticCollector.GetCurrentDailySummary().RequestClientIp.Range(func(key, value interface{}) bool {
+	statisticCollector.GetCurrentDailySummary().RequestClientIp.Range(func(key, value any) bool {
 		// Get this client country of original
 		clientIp := key.(string)
 		//requestCount := value.(int)

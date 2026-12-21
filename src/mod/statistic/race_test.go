@@ -68,7 +68,7 @@ type blockingSummaryBackend struct {
 	release chan struct{}
 }
 
-func (b blockingSummaryBackend) Write(string, string, interface{}) error {
+func (b blockingSummaryBackend) Write(string, string, any) error {
 	select {
 	case b.writing <- struct{}{}:
 	default:
