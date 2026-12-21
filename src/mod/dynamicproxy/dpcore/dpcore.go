@@ -345,6 +345,9 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 
 	// Bind cancel context to request
 	outreq := req.Clone(req.Context())
+	if req.ContentLength == 0 {
+		outreq.Body = nil
+	}
 	ctx, cancel := context.WithCancel(req.Context())
 	defer cancel()
 	outreq = outreq.WithContext(ctx)
