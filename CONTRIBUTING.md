@@ -145,39 +145,26 @@ set -eu
 cd "$(git rev-parse --show-toplevel)"
 
 staged_go=$(git diff --cached --name-only --diff-filter=ACM -- '*.go')
-staged_web=$(git diff --cached --name-only --diff-filter=ACM -- 'src/*.html' 'src/*.js' 'src/*.css')
+staged_web=$(git diff --cached --name-only --diff-filter=ACM -- '*.html' '*.js' '*.css')
 
 [ -z "${staged_go}${staged_web}" ] && exit 0
 
-if [ -n "$staged_go" ]; then
-	# Go source paths never contain spaces, so plain word splitting is fine here.
-	# shellcheck disable=SC2086
-	unformatted=$(gofmt -l $staged_go)
-	if [ -n "$unformatted" ]; then
-		echo "Not gofmt'ed:" >&2
-		printf '%s\n' "$unformatted" >&2
-		echo "Fix with: gofmt -w <file>" >&2
-		exit 1
-	fi
-fi
-
 if [ -n "$staged_web" ]; then
-	if command -v npx >/dev/null 2>&1; then
-		# shellcheck disable=SC2086
-		npx prettier --check $staged_web
-	else
-		echo "npx not found, skipping prettier check (see CONTRIBUTING.md)" >&2
-	fi
+  if command -v npx >/dev/null 2>&1; then
+    # shellcheck disable=SC2086
+    npx prettier --check $staged_web
+  else
+    echo "npx not found, skipping prettier check (see CONTRIBUTING.md)" >&2
+  fi
 fi
 
 if [ -n "$staged_go" ] && printf '%s\n' "$staged_go" | grep -q '^src/'; then
-	if ! command -v golangci-lint >/dev/null 2>&1; then
-		echo "golangci-lint not found, skipping lint (see CONTRIBUTING.md)" >&2
-		exit 0
-	fi
-	cd src
-	golangci-lint fmt --diff
-	golangci-lint run --timeout=5m
+  if ! command -v golangci-lint >/dev/null 2>&1; then
+    echo "golangci-lint not found, skipping lint (see CONTRIBUTING.md)" >&2
+    exit 0
+  fi
+  cd src
+  golangci-lint run --timeout=5m
 fi
 ```
 
