@@ -806,7 +806,9 @@
                 name="passwordLoginPolicy"
               >
                 <option value="allow">Always allow</option>
-                <option value="totp">Only together with a TOTP code (2FA)</option>
+                <option value="totp">
+                  Only together with a TOTP code (2FA)
+                </option>
                 <option value="passkey_only">Disabled, passkey only</option>
               </select>
               <small
@@ -1325,7 +1327,9 @@
             .checkbox("set unchecked");
         }
 
-        $("#zorxAuthPasswordLoginPolicy").val(data.passwordLoginPolicy || "allow");
+        $("#zorxAuthPasswordLoginPolicy").val(
+          data.passwordLoginPolicy || "allow",
+        );
 
         // Identity header names
         $("#zorxAuthUserIdHeader").val(data.userIdHeader || "Remote-User-Id");
