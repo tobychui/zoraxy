@@ -38,13 +38,10 @@ jobs:
       - name: Build
         run: go build ./...
 
-      - name: golangci-lint (include govet, staticcheck, errcheck ...etc)
+      - name: golangci-lint (include govet, staticcheck, gofumpt ...etc)
         uses: golangci/golangci-lint-action@v9
         with:
           working-directory: "src"
-
-      - name: Check golang formatting (golangci-lint fmt)
-        run: golangci-lint fmt --diff
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
