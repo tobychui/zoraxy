@@ -68,6 +68,7 @@ jobs:
         uses: golang/govulncheck-action@v1
         with:
           work-dir: "src"
+          cache-dependency-path: src/go.sum
           go-package: ./...
 
   check-example-plugins:
