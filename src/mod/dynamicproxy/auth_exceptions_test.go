@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"imuslab.com/zoraxy/mod/auth/sso/forward"
@@ -16,11 +17,16 @@ import (
 // newAuthExceptionHandler builds a handler with real but unconfigured forward auth and
 // OAuth2 routers. Unconfigured, they answer 500 and report an error, which is enough to
 // tell "went through the auth provider" from "bypassed it".
-func newAuthExceptionHandler(t *testing.T) *ProxyHandler {
+func newAuthExceptionHandler(t *testing.T, forwardResponseHeaders ...string) *ProxyHandler {
 	t.Helper()
 	db, err := database.NewDatabase(filepath.Join(t.TempDir(), "sysdb"), dbinc.BackendLevelDB)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(forwardResponseHeaders) > 0 {
+		// The forward auth router reads its response header list from the database
+		db.NewTable(forward.DatabaseTable)
+		db.Write(forward.DatabaseTable, forward.DatabaseKeyResponseHeaders, strings.Join(forwardResponseHeaders, ","))
 	}
 	t.Cleanup(func() { db.Close() })
 	l, err := logger.NewLogger("router", t.TempDir())
@@ -118,5 +124,29 @@ func TestForwardAuthWithoutExceptionRules(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "http://app.local/i/x", nil)
 	if !handleAuthProviderRouting(sep, httptest.NewRecorder(), r, h) {
 		t.Errorf("request must go through forward auth when no rule matches")
+	}
+}
+
+// An exempt request skipped the login, so identity headers sent by the client must not
+// reach the upstream
+func TestForwardAuthExceptionClearsSpoofedIdentityHeaders(t *testing.T) {
+	h := newAuthExceptionHandler(t, "Remote-User", "Remote-Groups")
+	sep := authExceptionEndpoint(AuthMethodForward, prefixException("/i/"))
+
+	r := httptest.NewRequest(http.MethodGet, "http://app.local/i/token/app.ipa", nil)
+	r.Header.Set("Remote-User", "admin")
+	r.Header.Set("Remote-Groups", "admins")
+	r.Header.Set("X-Unrelated", "keep")
+	if handleAuthProviderRouting(sep, httptest.NewRecorder(), r, h) {
+		t.Fatalf("exempt request must not be handled by forward auth")
+	}
+	if got := r.Header.Get("Remote-User"); got != "" {
+		t.Errorf("spoofed Remote-User must be cleared, got %q", got)
+	}
+	if got := r.Header.Get("Remote-Groups"); got != "" {
+		t.Errorf("spoofed Remote-Groups must be cleared, got %q", got)
+	}
+	if got := r.Header.Get("X-Unrelated"); got != "keep" {
+		t.Errorf("unrelated headers must be kept, got %q", got)
 	}
 }

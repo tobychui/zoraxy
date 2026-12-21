@@ -48,7 +48,9 @@ func handleAuthProviderRouting(sep *ProxyEndpoint, w http.ResponseWriter, r *htt
 		}
 	case AuthMethodForward:
 		if zorxAuthExceptionMatched(sep.AuthenticationProvider.ZorxAuthExceptionRules, r) {
-			// Exempt by an exception rule, skip the forward auth round trip
+			// Exempt by an exception rule, skip the forward auth round trip.
+			// The client skipped the login, so drop any identity headers it sent
+			h.Parent.Option.ForwardAuthRouter.ClearResponseHeaders(r)
 			return false
 		}
 		err := h.handleForwardAuth(w, r)
