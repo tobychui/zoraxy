@@ -99,7 +99,7 @@ func (l *Logger) PrintAndLog(title string, message string, originalError error) 
 }
 
 // Println is a fast snap-in replacement for log.Println
-func (l *Logger) Println(v ...interface{}) {
+func (l *Logger) Println(v ...any) {
 	// Convert the array of interfaces into string
 	message := fmt.Sprint(v...)
 	go func() {

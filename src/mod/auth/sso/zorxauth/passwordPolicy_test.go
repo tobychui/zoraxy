@@ -213,7 +213,7 @@ func TestAdminPasskeyListHidesKeyMaterial(t *testing.T) {
 	w := httptest.NewRecorder()
 	ar.HandleUserPasskeyList(w, httptest.NewRequest(http.MethodGet, "/?username=alice", nil))
 
-	var list []map[string]interface{}
+	var list []map[string]any
 	if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil || len(list) != 1 || list[0]["name"] != "one" {
 		t.Fatalf("unexpected list: %s", w.Body.String())
 	}

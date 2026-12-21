@@ -369,7 +369,7 @@ func ReverseProxyBulkApplyVdirByForwardAuth(w http.ResponseWriter, r *http.Reque
 	// Collect the target host endpoints first so we don't mutate the map while ranging it.
 	// "add" applies to hosts using Forward Auth; "remove" applies to all other hosts.
 	targets := []*dynamicproxy.ProxyEndpoint{}
-	dynamicProxyRouter.ProxyEndpoints.Range(func(key, value interface{}) bool {
+	dynamicProxyRouter.ProxyEndpoints.Range(func(key, value any) bool {
 		ep, ok := value.(*dynamicproxy.ProxyEndpoint)
 		if !ok {
 			return true
@@ -436,7 +436,7 @@ func ReverseProxyBulkApplyVdirByForwardAuth(w http.ResponseWriter, r *http.Reque
 		UpdateUptimeMonitorTargets()
 	}
 
-	js, _ := json.Marshal(map[string]interface{}{
+	js, _ := json.Marshal(map[string]any{
 		"action":    action,
 		"created":   created,
 		"removed":   removed,

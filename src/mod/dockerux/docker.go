@@ -45,7 +45,7 @@ func (d *UXOptimizer) HandleDockerContainersList(w http.ResponseWriter, r *http.
 		}
 	*/
 
-	result := map[string]interface{}{
+	result := map[string]any{
 		//"network":    networks.Items,
 		"containers": containers.Items,
 	}

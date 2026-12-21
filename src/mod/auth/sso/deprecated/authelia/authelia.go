@@ -48,7 +48,7 @@ func (ar *AutheliaRouter) HandleSetAutheliaURLAndHTTPS(w http.ResponseWriter, r 
 	switch r.Method {
 	case http.MethodGet:
 		// Return the current settings
-		js, _ := json.Marshal(map[string]interface{}{
+		js, _ := json.Marshal(map[string]any{
 			"useHTTPS":    ar.options.UseHTTPS,
 			"autheliaURL": ar.options.AutheliaURL,
 		})

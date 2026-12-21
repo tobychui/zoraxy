@@ -228,7 +228,7 @@ func TestEventEmissionToSpecificListener(t *testing.T) {
 	customEvent := &events.CustomEvent{
 		SourcePlugin: "pluginA",
 		Recipients:   []string{"pluginB"},
-		Payload: map[string]interface{}{
+		Payload: map[string]any{
 			"message": "Hello from pluginA",
 		},
 	}
@@ -255,7 +255,7 @@ func TestEventEmissionToSpecificListener(t *testing.T) {
 	customEvent2 := &events.CustomEvent{
 		SourcePlugin: "pluginB",
 		Recipients:   []string{"pluginA"},
-		Payload: map[string]interface{}{
+		Payload: map[string]any{
 			"message": "Hello from pluginB",
 		},
 	}

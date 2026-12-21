@@ -115,7 +115,7 @@ func evictLeastFrequent(m *sync.Map, b *boundedCounter, capN int) {
 	}
 
 	entries := make([]entry, 0, capN+capN/8)
-	m.Range(func(k, v interface{}) bool {
+	m.Range(func(k, v any) bool {
 		entries = append(entries, entry{key: k.(string), count: v.(int)})
 		return true
 	})

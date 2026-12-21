@@ -34,7 +34,7 @@ func SyncMapToMapStringInt(syncMap *sync.Map) map[string]int {
 	if syncMap == nil {
 		return result
 	}
-	syncMap.Range(func(key, value interface{}) bool {
+	syncMap.Range(func(key, value any) bool {
 		strKey, okKey := key.(string)
 		intValue, okValue := value.(int)
 		if okKey && okValue {

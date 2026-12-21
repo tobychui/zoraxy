@@ -17,8 +17,8 @@ type Backend interface {
 	NewTable(tableName string) error
 	TableExists(tableName string) bool
 	DropTable(tableName string) error
-	Write(tableName string, key string, value interface{}) error
-	Read(tableName string, key string, assignee interface{}) error
+	Write(tableName string, key string, value any) error
+	Read(tableName string, key string, assignee any) error
 	KeyExists(tableName string, key string) bool
 	Delete(tableName string, key string) error
 	ListTable(tableName string) ([][][]byte, error)

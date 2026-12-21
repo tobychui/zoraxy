@@ -31,12 +31,12 @@ func (m *maxLatencyWriter) Write(p []byte) (n int, err error) {
 	if m.latency < 0 {
 		// Flush immediately
 		_ = m.flush()
-		return
+		return n, err
 	}
 
 	if m.flushPending {
 		// Flush in next tick cycle
-		return
+		return n, err
 	}
 
 	if m.t == nil {
@@ -46,7 +46,7 @@ func (m *maxLatencyWriter) Write(p []byte) (n int, err error) {
 	}
 
 	m.flushPending = true
-	return
+	return n, err
 }
 
 func (m *maxLatencyWriter) delayedFlush() {

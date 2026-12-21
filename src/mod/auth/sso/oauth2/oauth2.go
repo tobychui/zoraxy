@@ -64,7 +64,7 @@ func NewOAuth2Router(options *OAuth2RouterOptions) *OAuth2Router {
 	}
 
 	// Read settings from database, if exists
-	readSetting := func(key string, value interface{}) {
+	readSetting := func(key string, value any) {
 		if err := options.Database.Read("oauth2", key, value); err != nil {
 			options.Logger.PrintAndLog("OAuth2Router", "Failed to read "+key+" from database", err)
 		}
@@ -113,7 +113,7 @@ func (ar *OAuth2Router) HandleSetOAuth2Settings(w http.ResponseWriter, r *http.R
 
 func (ar *OAuth2Router) handleSetOAuthSettingsGET(w http.ResponseWriter, r *http.Request) {
 	// Return the current settings
-	js, _ := json.Marshal(map[string]interface{}{
+	js, _ := json.Marshal(map[string]any{
 		"oauth2WellKnownUrl":           ar.options.OAuth2WellKnownUrl,
 		"oauth2ServerUrl":              ar.options.OAuth2ServerURL,
 		"oauth2TokenUrl":               ar.options.OAuth2TokenURL,
@@ -198,7 +198,7 @@ func (ar *OAuth2Router) handleSetOAuthSettingsPOST(w http.ResponseWriter, r *htt
 	ar.options.OAuth2ConfigurationCacheTime = oauth2ConfigurationCacheTime
 
 	// Write changes to database
-	writeSetting := func(key string, value interface{}) {
+	writeSetting := func(key string, value any) {
 		if err := ar.options.Database.Write("oauth2", key, value); err != nil {
 			ar.options.Logger.PrintAndLog("OAuth2Router", "Failed to write "+key+" to database", err)
 		}

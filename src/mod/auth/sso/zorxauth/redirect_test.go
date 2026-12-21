@@ -259,7 +259,7 @@ func passkeyLogin(t *testing.T, gs *GatewayServer, key *ecdsa.PrivateKey, redire
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, _ := json.Marshal(map[string]interface{}{
+	body, _ := json.Marshal(map[string]any{
 		"id": b64([]byte("cred")), "rawId": b64([]byte("cred")), "type": "public-key",
 		"response": map[string]string{
 			"authenticatorData": b64(authData), "clientDataJSON": b64(clientData),

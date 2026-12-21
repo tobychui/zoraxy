@@ -28,7 +28,7 @@ and the only way out is restoring the database file from a backup.
 const MaxValueSize = 64 * 1024 * 1024
 
 type Database struct {
-	Db interface{} // This is the bolt database object
+	Db any // This is the bolt database object
 }
 
 func NewBoltDatabase(dbfile string) (*Database, error) {
@@ -79,7 +79,7 @@ func (d *Database) DropTable(tableName string) error {
 }
 
 // Write to table
-func (d *Database) Write(tableName string, key string, value interface{}) error {
+func (d *Database) Write(tableName string, key string, value any) error {
 	jsonString, err := json.Marshal(value)
 	if err != nil {
 		return err
@@ -101,7 +101,7 @@ func (d *Database) Write(tableName string, key string, value interface{}) error 
 	return err
 }
 
-func (d *Database) Read(tableName string, key string, assignee interface{}) error {
+func (d *Database) Read(tableName string, key string, assignee any) error {
 	err := d.Db.(*bolt.DB).View(func(tx *bolt.Tx) error {
 		b := tx.Bucket([]byte(tableName))
 		v := b.Get([]byte(key))

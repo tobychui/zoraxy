@@ -157,7 +157,7 @@ func copyWithDeadlineRefresh(dst io.Writer, src io.Reader, dstConn io.ReadWriteC
 }
 
 // setConnDeadline sets the deadline if the connection supports it, a zero time clears it
-func setConnDeadline(conn interface{}, deadline time.Time) {
+func setConnDeadline(conn any, deadline time.Time) {
 	type deadlineSetter interface {
 		SetDeadline(t time.Time) error
 	}

@@ -21,14 +21,14 @@ import (
 const Debug = false
 
 // debugLog is a helper function for debug logging that only logs when Debug is true
-func debugLog(format string, args ...interface{}) {
+func debugLog(format string, args ...any) {
 	if Debug {
 		log.Printf("[wintty-debug] "+format, args...)
 	}
 }
 
 // logf is a wrapper for log.Printf
-func logf(format string, args ...interface{}) {
+func logf(format string, args ...any) {
 	log.Printf("[wintty] "+format, args...)
 }
 
@@ -232,7 +232,7 @@ func (s *Server) handleAssets(w http.ResponseWriter, r *http.Request) {
 
 // handleConfig returns the server configuration
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
-	config := map[string]interface{}{
+	config := map[string]any{
 		"title":      s.title,
 		"remoteAddr": s.config.RemoteAddr,
 		"remotePort": s.config.RemotePort,

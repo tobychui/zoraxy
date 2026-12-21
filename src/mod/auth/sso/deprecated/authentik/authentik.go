@@ -48,7 +48,7 @@ func (ar *AuthentikRouter) HandleSetAuthentikURLAndHTTPS(w http.ResponseWriter, 
 	switch r.Method {
 	case http.MethodGet:
 		// Return the current settings
-		js, _ := json.Marshal(map[string]interface{}{
+		js, _ := json.Marshal(map[string]any{
 			"useHTTPS":     ar.options.UseHTTPS,
 			"authentikURL": ar.options.AuthentikURL,
 		})

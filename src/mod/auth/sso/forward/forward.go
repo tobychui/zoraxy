@@ -64,7 +64,7 @@ func NewAuthRouter(options *AuthRouterOptions) *AuthRouter {
 	}
 
 	// Read settings from database if available.
-	readSetting := func(key string, value interface{}) {
+	readSetting := func(key string, value any) {
 		if err := options.Database.Read(DatabaseTable, key, value); err != nil {
 			options.Logger.PrintAndLog(LogTitle, "Failed to read "+key+" from database", err)
 		}
@@ -165,7 +165,7 @@ func (ar *AuthRouter) handleOptionsPOST(w http.ResponseWriter, r *http.Request) 
 	ar.options.IgnoredPaths = cleanSplit(ignoredPaths)
 
 	// Write changes to database
-	writeSetting := func(key string, value interface{}) {
+	writeSetting := func(key string, value any) {
 		if err := ar.options.Database.Write(DatabaseTable, key, value); err != nil {
 			ar.options.Logger.PrintAndLog(LogTitle, "Failed to write "+key+" to database", err)
 		}

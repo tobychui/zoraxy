@@ -359,10 +359,10 @@ func (ar *AuthRouter) handleCustomizationGET(w http.ResponseWriter, r *http.Requ
 	branding := ar.GetBranding()
 	defaults := getDefaultBranding()
 
-	assets := []map[string]interface{}{}
+	assets := []map[string]any{}
 	for _, key := range []string{ASSET_BRAND_MARK, ASSET_WATERMARK, ASSET_WALLPAPER} {
 		spec := assetSpecs[key]
-		assets = append(assets, map[string]interface{}{
+		assets = append(assets, map[string]any{
 			"key":         spec.Key,
 			"label":       spec.Label,
 			"width":       spec.Width,
@@ -373,7 +373,7 @@ func (ar *AuthRouter) handleCustomizationGET(w http.ResponseWriter, r *http.Requ
 		})
 	}
 
-	js, _ := json.Marshal(map[string]interface{}{
+	js, _ := json.Marshal(map[string]any{
 		"brandText":            branding.BrandText,
 		"watermarkText":        branding.WatermarkText,
 		"hideWatermarkText":    branding.HideWatermarkText,

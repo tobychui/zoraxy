@@ -137,7 +137,7 @@ func (gs *GatewayServer) handlePasskeyRegisterBegin(w http.ResponseWriter, r *ht
 	time.AfterFunc(5*time.Minute, func() { gs.router.pendingPasskeyReg.Delete(token) })
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]any{
 		"token":   token,
 		"options": options,
 	})
@@ -317,7 +317,7 @@ func (gs *GatewayServer) handlePasskeyAuthBegin(w http.ResponseWriter, r *http.R
 	time.AfterFunc(5*time.Minute, func() { gs.router.pendingPasskeyAuth.Delete(token) })
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]any{
 		"token":   token,
 		"options": options,
 	})
@@ -382,7 +382,7 @@ func (gs *GatewayServer) handlePasskeyAuthComplete(w http.ResponseWriter, r *htt
 		gs.router.pendingPasskeyAuth.Delete(token)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   "Passkey verification failed",
 		})
@@ -393,7 +393,7 @@ func (gs *GatewayServer) handlePasskeyAuthComplete(w http.ResponseWriter, r *htt
 	if foundUser == nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   "User not found",
 		})
@@ -422,7 +422,7 @@ func (gs *GatewayServer) handlePasskeyAuthComplete(w http.ResponseWriter, r *htt
 	if !target.isGateway && !gs.router.ValidateUserAccessToHost(foundUser.Username, target.host) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   "Access to the requested host is not allowed for this user",
 		})

@@ -169,7 +169,7 @@ func (t *RuleTable) DeleteRedirectRule(redirectURL string) error {
 // Get a list of all the redirection rules
 func (t *RuleTable) GetAllRedirectRules() []*RedirectRule {
 	rules := []*RedirectRule{}
-	t.rules.Range(func(key, value interface{}) bool {
+	t.rules.Range(func(key, value any) bool {
 		r, ok := value.(*RedirectRule)
 		if ok {
 			rules = append(rules, r)
@@ -204,7 +204,7 @@ func (t *RuleTable) MatchRedirectRule(requestedURL string) *RedirectRule {
 	// Iterate through all the keys in the rules map
 	var targetRedirectionRule *RedirectRule = nil
 	maxMatch := 0
-	t.rules.Range(func(key interface{}, value interface{}) bool {
+	t.rules.Range(func(key any, value any) bool {
 		rule := value.(*RedirectRule)
 		keyStr := key.(string)
 

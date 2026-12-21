@@ -45,7 +45,7 @@ func (gs *GatewayServer) handleUserPortalAPI(w http.ResponseWriter, r *http.Requ
 	if !authenticated {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"error": "Unauthorized",
 		})
 		return
@@ -90,7 +90,7 @@ func (gs *GatewayServer) handleUserInfo(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 
-	js, _ := json.Marshal(map[string]interface{}{
+	js, _ := json.Marshal(map[string]any{
 		"username":     u.Username,
 		"email":        u.Email,
 		"enable2fa":    u.Enable2FA,
@@ -191,7 +191,7 @@ func (gs *GatewayServer) handleSetupTOTP(w http.ResponseWriter, r *http.Request,
 		}
 	}
 
-	js, _ := json.Marshal(map[string]interface{}{
+	js, _ := json.Marshal(map[string]any{
 		"secret":           key.Secret(),
 		"provisioning_uri": key.URL(),
 		"qr_image":         qrDataURL,

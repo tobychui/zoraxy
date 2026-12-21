@@ -835,7 +835,7 @@ func handleListQuickBan(w http.ResponseWriter, r *http.Request) {
 		CountryCode string
 	}
 	result := []quickBanEntry{}
-	currentSummary.RequestClientIp.Range(func(key, value interface{}) bool {
+	currentSummary.RequestClientIp.Range(func(key, value any) bool {
 		ip := key.(string)
 		count := value.(int)
 		thisEntry := quickBanEntry{

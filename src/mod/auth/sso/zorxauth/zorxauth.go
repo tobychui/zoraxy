@@ -131,7 +131,7 @@ func (ar *AuthRouter) startLoginRateLimitTicker() {
 		case <-ar.rateLimitResetStop:
 			return
 		case <-ticker.C:
-			ar.loginAttemptCounter.Range(func(key, _ interface{}) bool {
+			ar.loginAttemptCounter.Range(func(key, _ any) bool {
 				ar.loginAttemptCounter.Delete(key)
 				return true
 			})
@@ -321,7 +321,7 @@ func (ar *AuthRouter) Close() {
 	ar.clearSessionTable(DB_GATEWAY_SESSIONS_TABLE)
 
 	// Save all browser sessions to database
-	ar.cookieIdStore.Range(func(key, value interface{}) bool {
+	ar.cookieIdStore.Range(func(key, value any) bool {
 		sessionID, ok := key.(string)
 		if !ok {
 			return true
@@ -348,7 +348,7 @@ func (ar *AuthRouter) Close() {
 	})
 
 	// Save all gateway sessions to database
-	ar.gatewaySessionStore.Range(func(key, value interface{}) bool {
+	ar.gatewaySessionStore.Range(func(key, value any) bool {
 		sessionID, ok := key.(string)
 		if !ok {
 			return true

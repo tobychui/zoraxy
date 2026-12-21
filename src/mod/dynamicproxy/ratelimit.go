@@ -42,7 +42,7 @@ func (t *RequestCountPerIpTable) GetCount(ip string) int64 {
 
 // Clear the IP table
 func (t *RequestCountPerIpTable) Clear() {
-	t.table.Range(func(key, value interface{}) bool {
+	t.table.Range(func(key, value any) bool {
 		t.table.Delete(key)
 		return true
 	})

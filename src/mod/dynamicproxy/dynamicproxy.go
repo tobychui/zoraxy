@@ -815,7 +815,7 @@ Load routing from RP
 */
 func (router *Router) LoadProxy(matchingDomain string) (*ProxyEndpoint, error) {
 	var targetProxyEndpoint *ProxyEndpoint
-	router.ProxyEndpoints.Range(func(key, value interface{}) bool {
+	router.ProxyEndpoints.Range(func(key, value any) bool {
 		key, ok := key.(string)
 		if !ok {
 			return true
@@ -853,7 +853,7 @@ func CopyEndpoint(endpoint *ProxyEndpoint) *ProxyEndpoint {
 
 func (r *Router) GetProxyEndpointsAsMap() map[string]*ProxyEndpoint {
 	m := make(map[string]*ProxyEndpoint)
-	r.ProxyEndpoints.Range(func(key, value interface{}) bool {
+	r.ProxyEndpoints.Range(func(key, value any) bool {
 		k, ok := key.(string)
 		if !ok {
 			return true
@@ -874,7 +874,7 @@ func (r *Router) GetProxyEndpointsAsMap() map[string]*ProxyEndpoint {
 func (r *Router) GetCommonListeningPorts() map[string][]string {
 	portMap := make(map[string][]string)
 
-	r.ProxyEndpoints.Range(func(key, value interface{}) bool {
+	r.ProxyEndpoints.Range(func(key, value any) bool {
 		domain, ok := key.(string)
 		if !ok {
 			return true

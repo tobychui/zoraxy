@@ -157,7 +157,7 @@ func (c *Controller) GetAccessRuleByID(accessRuleID string) (*AccessRule, error)
 // Return all the access rules currently in runtime, including default
 func (c *Controller) ListAllAccessRules() []*AccessRule {
 	results := []*AccessRule{c.DefaultAccessRule}
-	c.ProxyAccessRule.Range(func(key, value interface{}) bool {
+	c.ProxyAccessRule.Range(func(key, value any) bool {
 		results = append(results, value.(*AccessRule))
 		return true
 	})

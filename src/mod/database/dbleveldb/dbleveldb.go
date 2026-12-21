@@ -98,7 +98,7 @@ func (d *DB) DropTable(tableName string) error {
 	return nil
 }
 
-func (d *DB) Write(tableName string, key string, value interface{}) error {
+func (d *DB) Write(tableName string, key string, value any) error {
 	data, err := json.Marshal(value)
 	if err != nil {
 		return err
@@ -106,7 +106,7 @@ func (d *DB) Write(tableName string, key string, value interface{}) error {
 	return d.db.Put([]byte(filepath.ToSlash(filepath.Join(tableName, key))), data, nil)
 }
 
-func (d *DB) Read(tableName string, key string, assignee interface{}) error {
+func (d *DB) Read(tableName string, key string, assignee any) error {
 	data, err := d.db.Get([]byte(filepath.ToSlash(filepath.Join(tableName, key))), nil)
 	if err != nil {
 		return err

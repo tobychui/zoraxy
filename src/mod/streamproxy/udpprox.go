@@ -123,7 +123,7 @@ func (c *ProxyRelayInstance) RunUDPConnectionRelay(conn *udpClientServerConn, li
 
 // Close all connections that waiting for read from server
 func (c *ProxyRelayInstance) CloseAllUDPConnections() {
-	c.udpClientMap.Range(func(clientAddr, clientServerConn interface{}) bool {
+	c.udpClientMap.Range(func(clientAddr, clientServerConn any) bool {
 		conn := clientServerConn.(*udpClientServerConn)
 		if err := conn.ServerConn.Close(); err != nil {
 			c.LogMsg("[UDP] Failed to close server connection", err)

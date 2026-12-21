@@ -1936,7 +1936,7 @@ func ReverseProxyListDetail(w http.ResponseWriter, r *http.Request) {
 // List all tags used in the proxy rules
 func ReverseProxyListTags(w http.ResponseWriter, r *http.Request) {
 	results := []string{}
-	dynamicProxyRouter.ProxyEndpoints.Range(func(key, value interface{}) bool {
+	dynamicProxyRouter.ProxyEndpoints.Range(func(key, value any) bool {
 		thisEndpoint := value.(*dynamicproxy.ProxyEndpoint)
 		for _, tag := range thisEndpoint.Tags {
 			if !utils.StringInArray(results, tag) {
@@ -1960,7 +1960,7 @@ func ReverseProxyList(w http.ResponseWriter, r *http.Request) {
 	switch eptype {
 	case "host":
 		results := []*dynamicproxy.ProxyEndpoint{}
-		dynamicProxyRouter.ProxyEndpoints.Range(func(key, value interface{}) bool {
+		dynamicProxyRouter.ProxyEndpoints.Range(func(key, value any) bool {
 			thisEndpoint := dynamicproxy.CopyEndpoint(value.(*dynamicproxy.ProxyEndpoint))
 			// Clear the auth passwords before showing to front-end
 			cleanedCredentials := []*dynamicproxy.BasicAuthCredentials{}

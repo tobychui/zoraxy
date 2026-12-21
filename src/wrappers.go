@@ -67,7 +67,7 @@ func HandleTrafficMapData(w http.ResponseWriter, r *http.Request) {
 
 	// Helper to look up today's request count for a given key
 	lookupCount := func(m interface {
-		Load(key interface{}) (interface{}, bool)
+		Load(key any) (any, bool)
 	}, key string,
 	) int {
 		if v, ok := m.Load(key); ok {
@@ -78,7 +78,7 @@ func HandleTrafficMapData(w http.ResponseWriter, r *http.Request) {
 		return 0
 	}
 
-	dynamicProxyRouter.ProxyEndpoints.Range(func(_, value interface{}) bool {
+	dynamicProxyRouter.ProxyEndpoints.Range(func(_, value any) bool {
 		ep := value.(*dynamicproxy.ProxyEndpoint)
 		proxyNode := &TrafficMapProxy{
 			Domain:       ep.RootOrMatchingDomain,
@@ -117,7 +117,7 @@ func HandleTrafficMapData(w http.ResponseWriter, r *http.Request) {
 // Handle conversion of statistic daily summary to country summary
 func HandleCountryDistrSummary(w http.ResponseWriter, r *http.Request) {
 	requestClientCountry := map[string]int{}
-	statisticCollector.DailySummary.RequestClientIp.Range(func(key, value interface{}) bool {
+	statisticCollector.DailySummary.RequestClientIp.Range(func(key, value any) bool {
 		// Get this client country of original
 		clientIp := key.(string)
 		//requestCount := value.(int)

@@ -26,7 +26,7 @@ import (
 // Check if the request URI matches any of the proxy endpoint
 func (router *Router) getTargetProxyEndpointFromRequestURI(requestURI string) *ProxyEndpoint {
 	var targetProxyEndpoint *ProxyEndpoint = nil
-	router.ProxyEndpoints.Range(func(key, value interface{}) bool {
+	router.ProxyEndpoints.Range(func(key, value any) bool {
 		rootname := key.(string)
 		if strings.HasPrefix(requestURI, rootname) {
 			thisProxyEndpoint := value.(*ProxyEndpoint)
@@ -53,7 +53,7 @@ func (router *Router) GetProxyEndpointFromHostname(hostname string) *ProxyEndpoi
 
 	// No hit. Try with wildcard and alias
 	matchProxyEndpoints := []*ProxyEndpoint{}
-	router.ProxyEndpoints.Range(func(k, v interface{}) bool {
+	router.ProxyEndpoints.Range(func(k, v any) bool {
 		ep := v.(*ProxyEndpoint)
 		if ep.Disabled {
 			// Skip disabled endpoint

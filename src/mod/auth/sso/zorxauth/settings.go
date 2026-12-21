@@ -29,7 +29,7 @@ func (ar *AuthRouter) handleSettingsGET(w http.ResponseWriter, r *http.Request) 
 	}
 
 	headerNames := ar.identityHeaderNames()
-	js, _ := json.Marshal(map[string]interface{}{
+	js, _ := json.Marshal(map[string]any{
 		"ssoRedirectURL":           ar.Options.SSORedirectURL,
 		"ssoSessionSetURL":         ar.Options.SSOSessionSetURL,
 		"cookieName":               ar.Options.CookieName,
@@ -190,7 +190,7 @@ func (ar *AuthRouter) handleGatewaySettingsGET(w http.ResponseWriter, r *http.Re
 		isRunning = ar.gatewayServer.IsRunning()
 	}
 
-	js, _ := json.Marshal(map[string]interface{}{
+	js, _ := json.Marshal(map[string]any{
 		"gatewayEnabled": ar.Options.EnableAuthGateway,
 		"gatewayPort":    ar.Options.GatewayPort,
 		"isRunning":      isRunning,
@@ -280,7 +280,7 @@ func (ar *AuthRouter) HandleLogoutAllUsers(w http.ResponseWriter, r *http.Reques
 	}
 
 	// Clear all session ID store (one-time validation codes)
-	ar.sessionIdStore.Range(func(key, value interface{}) bool {
+	ar.sessionIdStore.Range(func(key, value any) bool {
 		ar.sessionIdStore.Delete(key)
 		return true
 	})
@@ -288,11 +288,11 @@ func (ar *AuthRouter) HandleLogoutAllUsers(w http.ResponseWriter, r *http.Reques
 	// Clear gateway and browser sessions in memory and in the database together,
 	// so a login racing with this cannot leave a session in only one of them
 	ar.sessionPersistMutex.Lock()
-	ar.gatewaySessionStore.Range(func(key, value interface{}) bool {
+	ar.gatewaySessionStore.Range(func(key, value any) bool {
 		ar.gatewaySessionStore.Delete(key)
 		return true
 	})
-	ar.cookieIdStore.Range(func(key, value interface{}) bool {
+	ar.cookieIdStore.Range(func(key, value any) bool {
 		ar.cookieIdStore.Delete(key)
 		return true
 	})

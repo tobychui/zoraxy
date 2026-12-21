@@ -143,7 +143,7 @@ func (s *SessionStore) cleanupExpiredSessions() {
 		select {
 		case <-ticker.C:
 			now := time.Now()
-			s.sessions.Range(func(key, value interface{}) bool {
+			s.sessions.Range(func(key, value any) bool {
 				expiryTime, ok := value.(time.Time)
 				if !ok || now.After(expiryTime) {
 					s.sessions.Delete(key)
@@ -504,7 +504,7 @@ func HandleVerification(w http.ResponseWriter, r *http.Request, config *Config, 
 	if token == "" {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   "CAPTCHA token missing",
 		})
@@ -541,7 +541,7 @@ func HandleVerification(w http.ResponseWriter, r *http.Request, config *Config, 
 		if verifyErr != nil {
 			errorMsg = verifyErr.Error()
 		}
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   errorMsg,
 		})
@@ -576,7 +576,7 @@ func HandleVerification(w http.ResponseWriter, r *http.Request, config *Config, 
 	// Return success response
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]any{
 		"success": true,
 	})
 

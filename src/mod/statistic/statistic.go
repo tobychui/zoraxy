@@ -435,27 +435,27 @@ func NewDailySummary() *DailySummary {
 }
 
 func PrintDailySummary(summary *DailySummary) {
-	summary.ForwardTypes.Range(func(key, value interface{}) bool {
+	summary.ForwardTypes.Range(func(key, value any) bool {
 		println(key.(string), value.(int))
 		return true
 	})
-	summary.RequestOrigin.Range(func(key, value interface{}) bool {
+	summary.RequestOrigin.Range(func(key, value any) bool {
 		println(key.(string), value.(int))
 		return true
 	})
-	summary.RequestClientIp.Range(func(key, value interface{}) bool {
+	summary.RequestClientIp.Range(func(key, value any) bool {
 		println(key.(string), value.(int))
 		return true
 	})
-	summary.Referer.Range(func(key, value interface{}) bool {
+	summary.Referer.Range(func(key, value any) bool {
 		println(key.(string), value.(int))
 		return true
 	})
-	summary.UserAgent.Range(func(key, value interface{}) bool {
+	summary.UserAgent.Range(func(key, value any) bool {
 		println(key.(string), value.(int))
 		return true
 	})
-	summary.RequestURL.Range(func(key, value interface{}) bool {
+	summary.RequestURL.Range(func(key, value any) bool {
 		println(key.(string), value.(int))
 		return true
 	})
