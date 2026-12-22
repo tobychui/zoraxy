@@ -29,7 +29,7 @@ func newAuthExceptionHandler(t *testing.T, forwardResponseHeaders ...string) *Pr
 		db.Write(forward.DatabaseTable, forward.DatabaseKeyResponseHeaders, strings.Join(forwardResponseHeaders, ","))
 	}
 	t.Cleanup(func() { db.Close() })
-	l, err := logger.NewLogger("router", t.TempDir())
+	l, err := logger.NewFmtLogger()
 	if err != nil {
 		t.Fatal(err)
 	}
