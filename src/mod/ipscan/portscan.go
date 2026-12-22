@@ -38,7 +38,7 @@ func ScanPorts(host string) []*OpenedPort {
 				mu.Lock()
 				openPorts = append(openPorts, &OpenedPort{Port: port, IsTCP: true})
 				mu.Unlock()
-				conn.Close()
+				_ = conn.Close()
 			}
 		}(port)
 	}

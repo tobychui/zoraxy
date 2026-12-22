@@ -69,7 +69,7 @@ func (m *Manager) getPluginListFromURL(url string) ([]*DownloadablePlugin, error
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("failed to get plugin list from %s: %s", url, resp.Status)
@@ -134,7 +134,7 @@ func (m *Manager) InstallPlugin(plugin *DownloadablePlugin) error {
 	if err != nil {
 		return fmt.Errorf("failed to download plugin: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("failed to download plugin: %s", resp.Status)
@@ -149,14 +149,14 @@ func (m *Manager) InstallPlugin(plugin *DownloadablePlugin) error {
 
 	_, err = io.Copy(out, resp.Body)
 	if err != nil {
-		out.Close()
+		_ = out.Close()
 		return fmt.Errorf("failed to write plugin file: %w", err)
 	}
 
 	// Make the plugin executable
 	err = os.Chmod(pluginPath, 0o755)
 	if err != nil {
-		out.Close()
+		_ = out.Close()
 		return fmt.Errorf("failed to set executable permissions: %w", err)
 	}
 
@@ -171,7 +171,7 @@ func (m *Manager) InstallPlugin(plugin *DownloadablePlugin) error {
 		}
 	}
 	// Close the plugin exeutable
-	out.Close()
+	_ = out.Close()
 
 	// Reload the plugin list
 	m.ReloadPluginFromDisk()

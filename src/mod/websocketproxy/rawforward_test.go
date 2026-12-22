@@ -41,10 +41,16 @@ func newEchoBackend(t *testing.T) (*httptest.Server, chan http.Header) {
 		if err != nil {
 			return
 		}
-		defer conn.Close()
-		io.WriteString(conn, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"+
-			"Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\nSec-WebSocket-Protocol: xmpp\r\nSet-Cookie: a=1\r\nSet-Cookie: b=2\r\n\r\n")
-		io.Copy(conn, rw)
+		defer func() {
+			if err := conn.Close(); err != nil {
+				t.Errorf("close backend connection: %v", err)
+			}
+		}()
+		if _, err := io.WriteString(conn, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"+
+			"Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\nSec-WebSocket-Protocol: xmpp\r\nSet-Cookie: a=1\r\nSet-Cookie: b=2\r\n\r\n"); err != nil {
+			t.Errorf("write backend handshake: %v", err)
+		}
+		_, _ = io.Copy(conn, rw)
 	}))
 	t.Cleanup(backend.Close)
 	return backend, requests
@@ -68,8 +74,14 @@ func rawHandshake(t *testing.T, serverURL string, extraHeaders string, early []b
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { conn.Close() })
-	conn.SetDeadline(time.Now().Add(10 * time.Second))
+	t.Cleanup(func() {
+		if err := conn.Close(); err != nil {
+			t.Errorf("close connection: %v", err)
+		}
+	})
+	if err := conn.SetDeadline(time.Now().Add(10 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
 
 	request := "GET /ws HTTP/1.1\r\nHost: " + u.Host + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
 		"Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: " + testHandshakeKey + "\r\n" + extraHeaders + "\r\n"
@@ -136,7 +148,11 @@ func TestRawForwardingKeepsBytes(t *testing.T) {
 		testFrame(0x80, []byte("message")),
 	}
 	for _, frame := range frames {
-		go conn.Write(frame)
+		go func(frame []byte) {
+			if _, err := conn.Write(frame); err != nil {
+				t.Errorf("write frame: %v", err)
+			}
+		}(frame)
 		expectBytes(t, reader, frame)
 	}
 }

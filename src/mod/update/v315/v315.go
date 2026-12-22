@@ -89,11 +89,12 @@ func convertV314ToV315(thisOldConfigStruct v314ProxyEndpoint) v315ProxyEndpoint 
 
 	// Convert proxy type int to enum
 	var newConfigProxyType ProxyType
-	if thisOldConfigStruct.ProxyType == 0 {
+	switch thisOldConfigStruct.ProxyType {
+	case 0:
 		newConfigProxyType = ProxyTypeRoot
-	} else if thisOldConfigStruct.ProxyType == 1 {
+	case 1:
 		newConfigProxyType = ProxyTypeHost
-	} else if thisOldConfigStruct.ProxyType == 2 {
+	case 2:
 		newConfigProxyType = ProxyTypeVdir
 	}
 

@@ -122,7 +122,7 @@ func (h *ProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 		// Validate auth (basic auth or SSO auth)
 		// A verified client certificate can replace the login if the host is set up that way
-		if !(mtlsVerified && mtlsPol.BypassAuth) {
+		if !mtlsVerified || !mtlsPol.BypassAuth {
 			respWritten := handleAuthProviderRouting(sep, w, r, h)
 			if respWritten {
 				// Request handled by subroute
@@ -131,6 +131,9 @@ func (h *ProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		} else {
 			// Login skipped, so the client is not a Zoraxy Auth user. Drop any identity headers it sent
 			h.stripZorxAuthIdentityHeaders(sep, r)
+			if sep.AuthenticationProvider != nil && sep.AuthenticationProvider.AuthMethod == AuthMethodForward {
+				h.Parent.Option.ForwardAuthRouter.ClearResponseHeaders(r)
+			}
 		}
 
 		// Plugin routing
@@ -285,7 +288,9 @@ func (h *ProxyHandler) handleRootRouting(w http.ResponseWriter, r *http.Request)
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		conn.Close()
+		if err := conn.Close(); err != nil {
+			h.Parent.Option.Logger.PrintAndLog("dprouter", "Unable to close connection", err)
+		}
 	case DefaultSite_TeaPot:
 		// I'm a teapot
 		h.Parent.logRequest(r, false, 418, "root-teapot", domainOnly, "", h.Parent.Root)

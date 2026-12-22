@@ -109,3 +109,87 @@ func TestVirtualDirectoryBlockAccess(t *testing.T) {
 		t.Errorf("blocked vdir must not match any proxy target")
 	}
 }
+
+// TestVirtualDirectoryBlockAccessMatching verifies how block access and proxy rules are
+// matched, and that the list order of the rules is respected
+func TestVirtualDirectoryBlockAccessMatching(t *testing.T) {
+	block := func(path string) *VirtualDirectoryEndpoint {
+		return &VirtualDirectoryEndpoint{MatchingPath: path, BlockAccess: true}
+	}
+	proxy := func(path string) *VirtualDirectoryEndpoint {
+		return &VirtualDirectoryEndpoint{MatchingPath: path, Domain: "127.0.0.1:8080"}
+	}
+	const hostUpstream = "" // No rule matched, the request goes to the host's own upstream
+
+	cases := []struct {
+		name  string
+		rules []*VirtualDirectoryEndpoint
+		want  map[string]string // request target -> matching path of the expected rule
+	}{
+		{"block folder", []*VirtualDirectoryEndpoint{block("/admin/")}, map[string]string{
+			"/admin":                              "/admin/",
+			"/admin/secret.txt":                   "/admin/",
+			"/admin/secret.txt?a=b":               "/admin/",
+			"http://app.test/admin/secret.txt":    "/admin/",
+			"/%61dmin/secret.txt":                 "/admin/",
+			"/admin%2fsecret.txt":                 "/admin/",
+			"//admin/secret.txt":                  "/admin/",
+			"/./admin/secret.txt":                 "/admin/",
+			"/public/../admin/secret.txt":         "/admin/",
+			"/ADMIN/secret.txt":                   "/admin/",
+			"/%41dmin/secret.txt":                 "/admin/",
+			"/public/index.html":                  hostUpstream,
+			"/public/index.html?next=/admin/":     hostUpstream,
+			"/administrator/index.html":           hostUpstream,
+			"/public/admin/index.html":            hostUpstream,
+			"http://app.test/public/index.html":   hostUpstream,
+			"/%61dministrator/../public/page.txt": hostUpstream,
+		}},
+		{"block rule with capital letters", []*VirtualDirectoryEndpoint{block("/Admin/")}, map[string]string{
+			"/admin/x": "/Admin/", "//Admin/x": "/Admin/",
+		}},
+		{"block without trailing slash", []*VirtualDirectoryEndpoint{block("/wp-login")}, map[string]string{
+			"/wp-login.php": "/wp-login", "/wp-login%2ephp": "/wp-login", "//wp-login.php": "/wp-login", "/wp-content/a": hostUpstream,
+		}},
+		{"block everything", []*VirtualDirectoryEndpoint{block("/")}, map[string]string{
+			"/": "/", "/a": "/", "http://app.test/a": "/", "http://app.test": "/",
+		}},
+		{"block rule with query", []*VirtualDirectoryEndpoint{block("/index.php?page=admin")}, map[string]string{
+			"/index.php?page=admin": "/index.php?page=admin", "/index.php?page=home": hostUpstream, "/index.php": hostUpstream,
+		}},
+		{"proxied folder before the block", []*VirtualDirectoryEndpoint{proxy("/admin/public/"), block("/admin/")}, map[string]string{
+			"/admin/public/a.txt":         "/admin/public/",
+			"/admin/secret.txt":           "/admin/",
+			"/%61dmin/public/a.txt":       "/admin/",
+			"/admin/public/../secret.txt": "/admin/",
+		}},
+		{"block before the proxied folder", []*VirtualDirectoryEndpoint{block("/admin/"), proxy("/admin/public/")}, map[string]string{
+			"/admin/public/a.txt": "/admin/",
+		}},
+		{"path resolved outside a proxied folder", []*VirtualDirectoryEndpoint{proxy("/app/"), block("/admin/")}, map[string]string{
+			"/app/i.txt": "/app/", "/app/../admin/x": "/admin/", "/app/../other": "/app/",
+		}},
+		{"proxy rules keep matching the raw URI", []*VirtualDirectoryEndpoint{proxy("/api"), proxy("/find?q="), block("/")}, map[string]string{
+			"/api/v1": "/api", "/api.json": "/api", "/API/v1": "/", "/find?q=1": "/find?q=",
+		}},
+		{"disabled rules are skipped", []*VirtualDirectoryEndpoint{
+			{MatchingPath: "/admin/", BlockAccess: true, Disabled: true}, block("/admin/private/"),
+		}, map[string]string{
+			"/admin/x": hostUpstream, "/admin/private/x": "/admin/private/",
+		}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			endpoint := &ProxyEndpoint{VirtualDirectories: c.rules}
+			for target, want := range c.want {
+				got := hostUpstream
+				if vdir := endpoint.GetVirtualDirectoryHandlerFromRequestURI(target); vdir != nil {
+					got = vdir.MatchingPath
+				}
+				if got != want {
+					t.Errorf("%s matched rule %q, want %q", target, got, want)
+				}
+			}
+		})
+	}
+}

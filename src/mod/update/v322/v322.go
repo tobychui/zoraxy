@@ -89,9 +89,8 @@ func convertV321ToV322(thisOldConfigStruct ProxyEndpointv321) ProxyEndpointv322 
 		}
 	} else {
 		// Override the old authentication provider with the new one
-		if thisOldConfigStruct.AuthenticationProvider.AuthMethod == AuthMethodAuthelia {
-			thisOldConfigStruct.AuthenticationProvider.AuthMethod = 2
-		} else if thisOldConfigStruct.AuthenticationProvider.AuthMethod == AuthMethodAuthentik {
+		switch thisOldConfigStruct.AuthenticationProvider.AuthMethod {
+		case AuthMethodAuthelia, AuthMethodAuthentik:
 			thisOldConfigStruct.AuthenticationProvider.AuthMethod = 2
 		}
 	}

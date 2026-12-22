@@ -24,7 +24,7 @@ func (d *UXOptimizer) HandleDockerContainersList(w http.ResponseWriter, r *http.
 		utils.SendErrorResponse(w, "Docker client initiation failed")
 		return
 	}
-	defer apiClient.Close()
+	defer func() { _ = apiClient.Close() }()
 
 	containers, err := apiClient.ContainerList(context.Background(), client.ContainerListOptions{All: true})
 	if err != nil {
@@ -45,7 +45,7 @@ func (d *UXOptimizer) HandleDockerContainersList(w http.ResponseWriter, r *http.
 		}
 	*/
 
-	result := map[string]interface{}{
+	result := map[string]any{
 		//"network":    networks.Items,
 		"containers": containers.Items,
 	}

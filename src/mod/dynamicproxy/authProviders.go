@@ -4,11 +4,11 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
-	"strings"
 
 	"imuslab.com/zoraxy/mod/auth"
 	"imuslab.com/zoraxy/mod/netutils"
 	"imuslab.com/zoraxy/mod/pathmatch"
+	"imuslab.com/zoraxy/mod/utils"
 )
 
 /*
@@ -47,6 +47,12 @@ func handleAuthProviderRouting(sep *ProxyEndpoint, w http.ResponseWriter, r *htt
 			return true
 		}
 	case AuthMethodForward:
+		if zorxAuthExceptionMatched(sep.AuthenticationProvider.ZorxAuthExceptionRules, r) {
+			// Exempt by an exception rule, skip the forward auth round trip.
+			// The client skipped the login, so drop any identity headers it sent
+			h.Parent.Option.ForwardAuthRouter.ClearResponseHeaders(r)
+			return false
+		}
 		err := h.handleForwardAuth(w, r)
 		if err != nil {
 			if sep.shouldLogRequest(false) {
@@ -56,6 +62,10 @@ func handleAuthProviderRouting(sep *ProxyEndpoint, w http.ResponseWriter, r *htt
 			return true
 		}
 	case AuthMethodOauth2:
+		if zorxAuthExceptionMatched(sep.AuthenticationProvider.ZorxAuthExceptionRules, r) {
+			// Exempt by an exception rule, skip the OAuth2 login redirect
+			return false
+		}
 		err := h.handleOAuth2Auth(w, r)
 		if err != nil {
 			if sep.shouldLogRequest(false) {
@@ -150,12 +160,13 @@ func basicAuthExceptionMatched(pe *ProxyEndpoint, r *http.Request) bool {
 
 // setBasicAuthIdentityHeaders sets the X-Remote-User header to the authenticated user.
 func setBasicAuthIdentityHeaders(r *http.Request, user string) {
+	names := []string{"X-Remote-User", "Remote-User"}
 	for name := range r.Header {
-		switch strings.ToLower(strings.ReplaceAll(name, "_", "-")) {
-		case "x-remote-user", "remote-user":
+		if utils.HeaderNameIn(name, names) {
 			r.Header[name] = []string{user}
 		}
 	}
+	utils.ProtectFromHopByHop(r.Header, names)
 	r.Header.Set("X-Remote-User", user)
 }
 
@@ -170,7 +181,7 @@ func handleBasicAuth(w http.ResponseWriter, r *http.Request, pe *ProxyEndpoint) 
 	if !ok {
 		w.Header().Set("WWW-Authenticate", `Basic realm="Restricted"`)
 		w.WriteHeader(401)
-		w.Write([]byte("401 - Unauthorized"))
+		_, _ = w.Write([]byte("401 - Unauthorized"))
 		return errors.New("unauthorized")
 	}
 
@@ -190,7 +201,7 @@ func handleBasicAuth(w http.ResponseWriter, r *http.Request, pe *ProxyEndpoint) 
 	if !matchingFound {
 		w.Header().Set("WWW-Authenticate", `Basic realm="Restricted"`)
 		w.WriteHeader(401)
-		w.Write([]byte("401 - Unauthorized"))
+		_, _ = w.Write([]byte("401 - Unauthorized"))
 		return errors.New("unauthorized")
 	}
 

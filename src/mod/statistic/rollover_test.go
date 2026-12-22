@@ -18,7 +18,7 @@ func TestSaveAfterMidnightKeepsPreviousDay(t *testing.T) {
 	}
 	defer func() {
 		db.Close()
-		os.RemoveAll(dbPath)
+		_ = os.RemoveAll(dbPath)
 	}()
 
 	collector, err := NewStatisticCollector(CollectorOption{Database: db})

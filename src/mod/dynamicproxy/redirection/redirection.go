@@ -45,7 +45,7 @@ func NewRuleTable(configPath string, allowRegex bool, caseSensitive bool, logger
 	}
 	// Load all the rules from the config path
 	if !utils.FileExists(configPath) {
-		os.MkdirAll(configPath, 0o775)
+		_ = os.MkdirAll(configPath, 0o775)
 	}
 
 	// Load all the *.json from the configPath
@@ -129,7 +129,7 @@ func (t *RuleTable) EditRedirectRule(oldRedirectURL string, newRedirectURL strin
 	}
 
 	// Remove the old rule
-	t.DeleteRedirectRule(oldRedirectURL)
+	_ = t.DeleteRedirectRule(oldRedirectURL)
 
 	// Save changes to file
 	err := newRule.SaveChangeToFile()
@@ -169,7 +169,7 @@ func (t *RuleTable) DeleteRedirectRule(redirectURL string) error {
 // Get a list of all the redirection rules
 func (t *RuleTable) GetAllRedirectRules() []*RedirectRule {
 	rules := []*RedirectRule{}
-	t.rules.Range(func(key, value interface{}) bool {
+	t.rules.Range(func(key, value any) bool {
 		r, ok := value.(*RedirectRule)
 		if ok {
 			rules = append(rules, r)
@@ -203,8 +203,8 @@ func (t *RuleTable) ToggleEnableRedirectRule(redirectURL string, enabled bool) e
 func (t *RuleTable) MatchRedirectRule(requestedURL string) *RedirectRule {
 	// Iterate through all the keys in the rules map
 	var targetRedirectionRule *RedirectRule = nil
-	var maxMatch int = 0
-	t.rules.Range(func(key interface{}, value interface{}) bool {
+	maxMatch := 0
+	t.rules.Range(func(key any, value any) bool {
 		rule := value.(*RedirectRule)
 		keyStr := key.(string)
 

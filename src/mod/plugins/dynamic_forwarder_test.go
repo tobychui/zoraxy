@@ -35,7 +35,7 @@ func startSniffPlugin(t *testing.T, sniff http.HandlerFunc) (*Plugin, *int, func
 		t.Fatal(err)
 	}
 	srv := &http.Server{Handler: mux}
-	go srv.Serve(ln)
+	go func() { _ = srv.Serve(ln) }()
 
 	p := &Plugin{
 		Enabled:      true,
@@ -46,8 +46,8 @@ func startSniffPlugin(t *testing.T, sniff http.HandlerFunc) (*Plugin, *int, func
 			DynamicCaptureIngress: "/ingress",
 		},
 	}
-	p.StartDynamicForwardRouter()
-	return p, &ingressHits, func() { srv.Close() }
+	_ = p.StartDynamicForwardRouter()
+	return p, &ingressHits, func() { _ = srv.Close() }
 }
 
 func TestHandleDynamicRoute_DenyWithDefaultStatus(t *testing.T) {

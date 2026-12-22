@@ -59,22 +59,29 @@ type AuthRouter struct {
 
 // NewAuthRouter creates a new AuthRouter object
 func NewAuthRouter(options *AuthRouterOptions) *AuthRouter {
-	options.Database.NewTable(DatabaseTable)
+	if err := options.Database.NewTable(DatabaseTable); err != nil {
+		options.Logger.PrintAndLog(LogTitle, "Failed to create forward auth table", err)
+	}
 
 	// Read settings from database if available.
-	options.Database.Read(DatabaseTable, DatabaseKeyAddress, &options.Address)
+	readSetting := func(key string, value any) {
+		if err := options.Database.Read(DatabaseTable, key, value); err != nil {
+			options.Logger.PrintAndLog(LogTitle, "Failed to read "+key+" from database", err)
+		}
+	}
+	readSetting(DatabaseKeyAddress, &options.Address)
 
 	responseHeaders, responseClientHeaders, requestHeaders, requestIncludedCookies, requestExcludedCookies := "", "", "", "", ""
 	ignoredPaths := ""
 
-	options.Database.Read(DatabaseTable, DatabaseKeyResponseHeaders, &responseHeaders)
-	options.Database.Read(DatabaseTable, DatabaseKeyResponseClientHeaders, &responseClientHeaders)
-	options.Database.Read(DatabaseTable, DatabaseKeyRequestHeaders, &requestHeaders)
-	options.Database.Read(DatabaseTable, DatabaseKeyRequestIncludedCookies, &requestIncludedCookies)
-	options.Database.Read(DatabaseTable, DatabaseKeyRequestExcludedCookies, &requestExcludedCookies)
-	options.Database.Read(DatabaseTable, DatabaseKeyRequestIncludeBody, &options.RequestIncludeBody)
-	options.Database.Read(DatabaseTable, DatabaseKeyUseXOriginalHeaders, &options.UseXOriginalHeaders)
-	options.Database.Read(DatabaseTable, DatabaseKeyIgnoredPaths, &ignoredPaths)
+	readSetting(DatabaseKeyResponseHeaders, &responseHeaders)
+	readSetting(DatabaseKeyResponseClientHeaders, &responseClientHeaders)
+	readSetting(DatabaseKeyRequestHeaders, &requestHeaders)
+	readSetting(DatabaseKeyRequestIncludedCookies, &requestIncludedCookies)
+	readSetting(DatabaseKeyRequestExcludedCookies, &requestExcludedCookies)
+	readSetting(DatabaseKeyRequestIncludeBody, &options.RequestIncludeBody)
+	readSetting(DatabaseKeyUseXOriginalHeaders, &options.UseXOriginalHeaders)
+	readSetting(DatabaseKeyIgnoredPaths, &ignoredPaths)
 
 	options.ResponseHeaders = cleanSplit(responseHeaders)
 	options.ResponseClientHeaders = cleanSplit(responseClientHeaders)
@@ -158,15 +165,20 @@ func (ar *AuthRouter) handleOptionsPOST(w http.ResponseWriter, r *http.Request) 
 	ar.options.IgnoredPaths = cleanSplit(ignoredPaths)
 
 	// Write changes to database
-	ar.options.Database.Write(DatabaseTable, DatabaseKeyAddress, address)
-	ar.options.Database.Write(DatabaseTable, DatabaseKeyResponseHeaders, responseHeaders)
-	ar.options.Database.Write(DatabaseTable, DatabaseKeyResponseClientHeaders, responseClientHeaders)
-	ar.options.Database.Write(DatabaseTable, DatabaseKeyRequestHeaders, requestHeaders)
-	ar.options.Database.Write(DatabaseTable, DatabaseKeyRequestIncludedCookies, requestIncludedCookies)
-	ar.options.Database.Write(DatabaseTable, DatabaseKeyRequestExcludedCookies, requestExcludedCookies)
-	ar.options.Database.Write(DatabaseTable, DatabaseKeyRequestIncludeBody, ar.options.RequestIncludeBody)
-	ar.options.Database.Write(DatabaseTable, DatabaseKeyUseXOriginalHeaders, ar.options.UseXOriginalHeaders)
-	ar.options.Database.Write(DatabaseTable, DatabaseKeyIgnoredPaths, ignoredPaths)
+	writeSetting := func(key string, value any) {
+		if err := ar.options.Database.Write(DatabaseTable, key, value); err != nil {
+			ar.options.Logger.PrintAndLog(LogTitle, "Failed to write "+key+" to database", err)
+		}
+	}
+	writeSetting(DatabaseKeyAddress, address)
+	writeSetting(DatabaseKeyResponseHeaders, responseHeaders)
+	writeSetting(DatabaseKeyResponseClientHeaders, responseClientHeaders)
+	writeSetting(DatabaseKeyRequestHeaders, requestHeaders)
+	writeSetting(DatabaseKeyRequestIncludedCookies, requestIncludedCookies)
+	writeSetting(DatabaseKeyRequestExcludedCookies, requestExcludedCookies)
+	writeSetting(DatabaseKeyRequestIncludeBody, ar.options.RequestIncludeBody)
+	writeSetting(DatabaseKeyUseXOriginalHeaders, ar.options.UseXOriginalHeaders)
+	writeSetting(DatabaseKeyIgnoredPaths, ignoredPaths)
 
 	ar.logOptions()
 
@@ -184,15 +196,20 @@ func (ar *AuthRouter) handleOptionsDelete(w http.ResponseWriter, r *http.Request
 	ar.options.UseXOriginalHeaders = false
 	ar.options.IgnoredPaths = nil
 
-	ar.options.Database.Delete(DatabaseTable, DatabaseKeyAddress)
-	ar.options.Database.Delete(DatabaseTable, DatabaseKeyResponseHeaders)
-	ar.options.Database.Delete(DatabaseTable, DatabaseKeyResponseClientHeaders)
-	ar.options.Database.Delete(DatabaseTable, DatabaseKeyRequestHeaders)
-	ar.options.Database.Delete(DatabaseTable, DatabaseKeyRequestIncludedCookies)
-	ar.options.Database.Delete(DatabaseTable, DatabaseKeyRequestExcludedCookies)
-	ar.options.Database.Delete(DatabaseTable, DatabaseKeyRequestIncludeBody)
-	ar.options.Database.Delete(DatabaseTable, DatabaseKeyUseXOriginalHeaders)
-	ar.options.Database.Delete(DatabaseTable, DatabaseKeyIgnoredPaths)
+	deleteSetting := func(key string) {
+		if err := ar.options.Database.Delete(DatabaseTable, key); err != nil {
+			ar.options.Logger.PrintAndLog(LogTitle, "Failed to delete "+key+" from database", err)
+		}
+	}
+	deleteSetting(DatabaseKeyAddress)
+	deleteSetting(DatabaseKeyResponseHeaders)
+	deleteSetting(DatabaseKeyResponseClientHeaders)
+	deleteSetting(DatabaseKeyRequestHeaders)
+	deleteSetting(DatabaseKeyRequestIncludedCookies)
+	deleteSetting(DatabaseKeyRequestExcludedCookies)
+	deleteSetting(DatabaseKeyRequestIncludeBody)
+	deleteSetting(DatabaseKeyUseXOriginalHeaders)
+	deleteSetting(DatabaseKeyIgnoredPaths)
 
 	utils.SendOK(w)
 }
@@ -207,7 +224,7 @@ func (ar *AuthRouter) HandleAuthProviderRouting(w http.ResponseWriter, r *http.R
 	// (e.g. an auth provider callback subpath that must reach its own handler), so matching is
 	// hardened against path traversal / boundary tricks (see IsIgnoredPath).
 	if ar.IsIgnoredPath(r.RequestURI) {
-		headerReplaceIncluded(nil, r.Header, ar.options.ResponseHeaders)
+		ar.ClearResponseHeaders(r)
 		return nil
 	}
 
@@ -244,7 +261,11 @@ func (ar *AuthRouter) HandleAuthProviderRouting(w http.ResponseWriter, r *http.R
 		return ar.handle500Error(w, err, "Unable to perform forwarded auth due to a request error")
 	}
 
-	defer respForwarded.Body.Close()
+	defer func() {
+		if err := respForwarded.Body.Close(); err != nil {
+			ar.options.Logger.PrintAndLog(LogTitle, "Failed to close response body", err)
+		}
+	}()
 
 	// Responses within the 200-299 range are considered successful and allow the proxy to handle the request.
 	if respForwarded.StatusCode >= http.StatusOK && respForwarded.StatusCode < http.StatusMultipleChoices {
@@ -278,6 +299,11 @@ func (ar *AuthRouter) HandleAuthProviderRouting(w http.ResponseWriter, r *http.R
 	}
 
 	return ErrUnauthorized
+}
+
+// ClearResponseHeaders removes the configured response headers from the request.
+func (ar *AuthRouter) ClearResponseHeaders(r *http.Request) {
+	headerReplaceIncluded(nil, r.Header, ar.options.ResponseHeaders)
 }
 
 // handle500Error is func intended on factorizing a commonly repeated functional flow within this provider.

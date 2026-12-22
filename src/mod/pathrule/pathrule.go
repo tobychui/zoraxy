@@ -43,7 +43,7 @@ type Handler struct {
 func NewPathRuleHandler(options *Options) *Handler {
 	// Create folder if not exists
 	if !utils.FileExists(options.ConfigFolder) {
-		os.Mkdir(options.ConfigFolder, 0o775)
+		_ = os.Mkdir(options.ConfigFolder, 0o775)
 	}
 
 	// Load the configs from file

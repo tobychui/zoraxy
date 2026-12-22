@@ -63,7 +63,7 @@ func (p *Plugin) Notify(event events.Event) error {
 	if err != nil {
 		return errors.New("Failed to send event: " + err.Error())
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		respBody := fmt.Errorf("no response body")

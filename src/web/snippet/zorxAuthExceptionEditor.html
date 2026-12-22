@@ -14,10 +14,12 @@
     <script src="../script/darktheme.js"></script>
     <br />
     <div class="ui container">
-      <h3 class="ui header">Zoraxy Auth - Exception Rules</h3>
+      <h3 class="ui header">Authentication Exception Rules</h3>
       <p>
-        Exclude specific <b>paths</b> or <b>IP / CIDR</b> ranges from Zoraxy
-        Auth SSO authentication. Requests matching any rule below will bypass
+        Exclude specific <b>paths</b> or <b>IP / CIDR</b> ranges from
+        <b>Zoraxy Auth</b>, <b>OAuth2</b> and <b>Forward Auth</b>
+        authentication. Basic Auth has its own exception list in the Basic Auth
+        credentials editor. Requests matching any rule below will bypass
         authentication entirely.
       </p>
 
@@ -136,16 +138,16 @@
         <ul>
           <li>
             <b>Path prefix:</b> Any request whose path begins with the given
-            prefix bypasses Zoraxy Auth. The prefix
+            prefix bypasses authentication. The prefix
             <b>must start with a slash</b> (<code>/</code>).
           </li>
           <li>
             <b>Path regex:</b> Any request whose path matches the Go regular
-            expression bypasses Zoraxy Auth (e.g. <code>^/api/.*$</code>).
+            expression bypasses authentication (e.g. <code>^/api/.*$</code>).
           </li>
           <li>
             <b>IP / CIDR:</b> Requests from the matching IP address, CIDR block
-            or wildcard bypass Zoraxy Auth.
+            or wildcard bypass authentication.
           </li>
         </ul>
       </div>

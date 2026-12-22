@@ -64,10 +64,11 @@ func (p *PathRouter) RegisterDynamicSniffHandler(sniff_ingress string, mux *http
 		payload.rawRequest = r
 
 		sniffResult := handler(&payload)
-		if sniffResult == SniffResultAccept {
+		switch sniffResult {
+		case SniffResultAccept:
 			w.WriteHeader(http.StatusOK)
-			w.Write([]byte("OK"))
-		} else if sniffResult == SniffResultDeny {
+			_, _ = w.Write([]byte("OK"))
+		case SniffResultDeny:
 			status := payload.denyStatus
 			if status < 400 || status > 599 {
 				status = http.StatusForbidden
@@ -77,10 +78,10 @@ func (p *PathRouter) RegisterDynamicSniffHandler(sniff_ingress string, mux *http
 				w.Header().Set("X-Zoraxy-Deny-Reason", payload.denyReason)
 			}
 			w.WriteHeader(int(ControlStatusCode_DENY))
-			w.Write([]byte("DENY"))
-		} else {
+			_, _ = w.Write([]byte("DENY"))
+		default:
 			w.WriteHeader(http.StatusNotImplemented)
-			w.Write([]byte("SKIP"))
+			_, _ = w.Write([]byte("SKIP"))
 		}
 	}))
 }

@@ -9,7 +9,7 @@ import (
 
 func TestNewDB(t *testing.T) {
 	path := "/tmp/testdb"
-	defer os.RemoveAll(path)
+	defer func() { _ = os.RemoveAll(path) }()
 
 	db, err := dbleveldb.NewDB(path)
 	if err != nil {
@@ -20,7 +20,7 @@ func TestNewDB(t *testing.T) {
 
 func TestNewTable(t *testing.T) {
 	path := "/tmp/testdb"
-	defer os.RemoveAll(path)
+	defer func() { _ = os.RemoveAll(path) }()
 
 	db, err := dbleveldb.NewDB(path)
 	if err != nil {
@@ -36,7 +36,7 @@ func TestNewTable(t *testing.T) {
 
 func TestTableExists(t *testing.T) {
 	path := "/tmp/testdb"
-	defer os.RemoveAll(path)
+	defer func() { _ = os.RemoveAll(path) }()
 
 	db, err := dbleveldb.NewDB(path)
 	if err != nil {
@@ -44,7 +44,7 @@ func TestTableExists(t *testing.T) {
 	}
 	defer db.Close()
 
-	db.NewTable("testTable")
+	_ = db.NewTable("testTable")
 	if !db.TableExists("testTable") {
 		t.Fatalf("Table should exist")
 	}
@@ -52,7 +52,7 @@ func TestTableExists(t *testing.T) {
 
 func TestDropTable(t *testing.T) {
 	path := "/tmp/testdb"
-	defer os.RemoveAll(path)
+	defer func() { _ = os.RemoveAll(path) }()
 
 	db, err := dbleveldb.NewDB(path)
 	if err != nil {
@@ -60,7 +60,7 @@ func TestDropTable(t *testing.T) {
 	}
 	defer db.Close()
 
-	db.NewTable("testTable")
+	_ = db.NewTable("testTable")
 	err = db.DropTable("testTable")
 	if err != nil {
 		t.Fatalf("Failed to drop table: %v", err)
@@ -73,7 +73,7 @@ func TestDropTable(t *testing.T) {
 
 func TestWriteAndRead(t *testing.T) {
 	path := "/tmp/testdb"
-	defer os.RemoveAll(path)
+	defer func() { _ = os.RemoveAll(path) }()
 
 	db, err := dbleveldb.NewDB(path)
 	if err != nil {
@@ -81,7 +81,7 @@ func TestWriteAndRead(t *testing.T) {
 	}
 	defer db.Close()
 
-	db.NewTable("testTable")
+	_ = db.NewTable("testTable")
 	err = db.Write("testTable", "testKey", "testValue")
 	if err != nil {
 		t.Fatalf("Failed to write to table: %v", err)
@@ -100,7 +100,7 @@ func TestWriteAndRead(t *testing.T) {
 
 func TestListTable(t *testing.T) {
 	path := "/tmp/testdb"
-	defer os.RemoveAll(path)
+	defer func() { _ = os.RemoveAll(path) }()
 
 	db, err := dbleveldb.NewDB(path)
 	if err != nil {
@@ -108,7 +108,7 @@ func TestListTable(t *testing.T) {
 	}
 	defer db.Close()
 
-	db.NewTable("testTable")
+	_ = db.NewTable("testTable")
 	err = db.Write("testTable", "testKey1", "testValue1")
 	if err != nil {
 		t.Fatalf("Failed to write to table: %v", err)

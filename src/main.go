@@ -124,7 +124,9 @@ func main() {
 	uuidRecord := *path_uuid
 	if !utils.FileExists(uuidRecord) {
 		newSystemUUID := uuid.New().String()
-		os.WriteFile(uuidRecord, []byte(newSystemUUID), 0o775)
+		if err := os.WriteFile(uuidRecord, []byte(newSystemUUID), 0o775); err != nil {
+			SystemWideLogger.PrintAndLog("ZeroTier", "Unable to write system uuid to file system", err)
+		}
 	}
 	uuidBytes, err := os.ReadFile(uuidRecord)
 	if err != nil {

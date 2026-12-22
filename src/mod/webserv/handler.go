@@ -41,7 +41,9 @@ func (ws *WebServer) HandleGetStatus(w http.ResponseWriter, r *http.Request) {
 
 	// Get custom credentials username (not password for security)
 	customUsername := ""
-	ws.option.Sysdb.Read("webserv", "webdavCustomUsername", &customUsername)
+	if err := ws.option.Sysdb.Read("webserv", "webdavCustomUsername", &customUsername); err != nil {
+		ws.option.Logger.PrintAndLog("static-webserv", "Failed to read WebDAV custom username", err)
+	}
 
 	currentStatus := StaticWebServerStatus{
 		ListeningPort:               listeningPortInt,

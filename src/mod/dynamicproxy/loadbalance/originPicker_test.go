@@ -3,15 +3,11 @@ package loadbalance
 import (
 	"fmt"
 	"math"
-	"math/rand"
 	"testing"
-	"time"
 )
 
 // func getRandomUpstreamByWeight(upstreams []*Upstream) (*Upstream, int, error) { ... }
 func TestRandomUpstreamSelection(t *testing.T) {
-	rand.Seed(time.Now().UnixNano()) // Seed for randomness
-
 	// Define some test upstreams
 	upstreams := []*Upstream{
 		{
@@ -54,7 +50,7 @@ func TestRandomUpstreamSelection(t *testing.T) {
 	//expectedPickCount := totalPicks / len(upstreams) // Ideal count for each upstream
 
 	// Pick upstreams and record their selection count
-	for i := 0; i < totalPicks; i++ {
+	for range totalPicks {
 		upstream, _, err := getRandomUpstreamByWeight(upstreams)
 		if err != nil {
 			t.Fatalf("Error getting random upstream: %v", err)

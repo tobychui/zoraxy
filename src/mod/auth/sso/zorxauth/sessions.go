@@ -54,7 +54,7 @@ func (ar *AuthRouter) deleteBrowserSessionsOfUser(userID string) {
 	if userID == "" {
 		return
 	}
-	ar.cookieIdStore.Range(func(key, value interface{}) bool {
+	ar.cookieIdStore.Range(func(key, value any) bool {
 		if s, ok := value.(*BrowserSession); ok && s.UserID == userID {
 			if id, ok := key.(string); ok {
 				ar.removeBrowserSession(id)
@@ -71,7 +71,7 @@ func (ar *AuthRouter) deleteAllSessionsOfUser(userID string) {
 		return
 	}
 	ar.deleteBrowserSessionsOfUser(userID)
-	ar.gatewaySessionStore.Range(func(key, value interface{}) bool {
+	ar.gatewaySessionStore.Range(func(key, value any) bool {
 		if s, ok := value.(*GatewaySession); ok && s.UserID == userID {
 			if id, ok := key.(string); ok {
 				ar.removeGatewaySession(id)
@@ -79,7 +79,7 @@ func (ar *AuthRouter) deleteAllSessionsOfUser(userID string) {
 		}
 		return true
 	})
-	ar.sessionIdStore.Range(func(key, value interface{}) bool {
+	ar.sessionIdStore.Range(func(key, value any) bool {
 		if s, ok := value.(*ValidationCodeSession); ok && s.UserID == userID {
 			ar.sessionIdStore.Delete(key)
 		}
@@ -122,7 +122,7 @@ func (ar *AuthRouter) removeGatewaySession(id string) {
 }
 
 // putSession stores a session in memory and in its table
-func (ar *AuthRouter) putSession(store *sync.Map, table, prefix, id string, session interface{}) {
+func (ar *AuthRouter) putSession(store *sync.Map, table, prefix, id string, session any) {
 	ar.sessionPersistMutex.Lock()
 	defer ar.sessionPersistMutex.Unlock()
 	store.Store(id, session)
@@ -130,7 +130,7 @@ func (ar *AuthRouter) putSession(store *sync.Map, table, prefix, id string, sess
 }
 
 // swapSession replaces a session in memory and in its table if old is still current
-func (ar *AuthRouter) swapSession(store *sync.Map, table, prefix, id string, old, updated interface{}) {
+func (ar *AuthRouter) swapSession(store *sync.Map, table, prefix, id string, old, updated any) {
 	ar.sessionPersistMutex.Lock()
 	defer ar.sessionPersistMutex.Unlock()
 	if store.CompareAndSwap(id, old, updated) {
@@ -153,7 +153,7 @@ func (ar *AuthRouter) dropSession(store *sync.Map, table, prefix, id string) {
 
 // writeSessionRow persists one session. Memory stays authoritative while running,
 // so a failed write is logged and Close() retries it on shutdown.
-func (ar *AuthRouter) writeSessionRow(table, key string, session interface{}) {
+func (ar *AuthRouter) writeSessionRow(table, key string, session any) {
 	if ar.Database == nil {
 		return
 	}
@@ -169,6 +169,8 @@ func (ar *AuthRouter) clearSessionTable(table string) {
 		return
 	}
 	for _, entry := range entries {
-		ar.Database.Delete(table, string(entry[0]))
+		if err := ar.Database.Delete(table, string(entry[0])); err != nil && ar.Logger != nil {
+			ar.Logger.PrintAndLog("zorxauth", "Failed to delete session row "+string(entry[0]), err)
+		}
 	}
 }

@@ -173,7 +173,7 @@ func (em *eventManager) emitTo(listenerIDs []ListenerID, event events.Event) {
 	// Unregister any listeners that no longer exist, asynchronously
 	go func() {
 		for _, id := range listenersToUnregister {
-			em.UnregisterSubscriber(id)
+			_ = em.UnregisterSubscriber(id)
 		}
 	}()
 }

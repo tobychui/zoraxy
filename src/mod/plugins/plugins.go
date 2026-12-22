@@ -32,7 +32,7 @@ func NewPluginManager(options *ManagerOptions) *Manager {
 		options.PluginDir = "./plugins"
 	}
 	if !utils.FileExists(options.PluginDir) {
-		os.MkdirAll(options.PluginDir, 0o755)
+		_ = os.MkdirAll(options.PluginDir, 0o755)
 	}
 
 	// Create the plugin config file if not exists
@@ -45,7 +45,7 @@ func NewPluginManager(options *ManagerOptions) *Manager {
 	}
 
 	// Create database table
-	options.Database.NewTable("plugins")
+	_ = options.Database.NewTable("plugins")
 
 	thisManager := &Manager{
 		LoadedPlugins:      make(map[string]*Plugin),
@@ -79,7 +79,7 @@ func (m *Manager) ReloadPluginFromDisk() {
 			m.Log("Plugin directory not found, removing plugin from runtime: "+pluginID, nil)
 			delete(m.LoadedPlugins, pluginID)
 			// Remove the plugin enable state from the database
-			m.Options.Database.Delete("plugins", pluginID)
+			_ = m.Options.Database.Delete("plugins", pluginID)
 		}
 	}
 
@@ -124,7 +124,7 @@ func (m *Manager) ReloadPluginFromDisk() {
 	}
 
 	// Generate a hash list for plugins
-	m.InitPluginHashList()
+	_ = m.InitPluginHashList()
 }
 
 // LoadPluginsFromDisk loads all plugins from the plugin directory
@@ -173,7 +173,7 @@ func (m *Manager) LoadPluginsFromDisk() error {
 	m.UpdateTagsToPluginMaps()
 
 	// Generate a hash list for plugins
-	m.InitPluginHashList()
+	_ = m.InitPluginHashList()
 	return nil
 }
 
@@ -190,7 +190,7 @@ func (m *Manager) GetPluginByID(pluginID string) (*Plugin, error) {
 
 // EnablePlugin enables a plugin
 func (m *Manager) EnablePlugin(pluginID string) error {
-	m.Options.Database.Write("plugins", pluginID, true)
+	_ = m.Options.Database.Write("plugins", pluginID, true)
 	err := m.StartPlugin(pluginID)
 	if err != nil {
 		return err
@@ -203,7 +203,7 @@ func (m *Manager) EnablePlugin(pluginID string) error {
 // DisablePlugin disables a plugin
 func (m *Manager) DisablePlugin(pluginID string) error {
 	err := m.StopPlugin(pluginID)
-	m.Options.Database.Write("plugins", pluginID, false)
+	_ = m.Options.Database.Write("plugins", pluginID, false)
 	if err != nil {
 		return err
 	}
@@ -257,7 +257,7 @@ func (m *Manager) Close() {
 
 	for _, thisPlugin := range pluginsToStop {
 		m.Options.Logger.PrintAndLog("plugin-manager", "Stopping plugin: "+thisPlugin.Spec.Name, nil)
-		m.StopPlugin(thisPlugin.Spec.ID)
+		_ = m.StopPlugin(thisPlugin.Spec.ID)
 	}
 }
 
@@ -315,7 +315,7 @@ func (p *Plugin) HandleStaticRoute(w http.ResponseWriter, r *http.Request, longe
 	}
 	r.URL, _ = url.Parse(rewrittenURL)
 
-	targetRouter.ServeHTTP(w, r, &dpcore.ResponseRewriteRuleSet{
+	_, _ = targetRouter.ServeHTTP(w, r, &dpcore.ResponseRewriteRuleSet{
 		UseTLS:       false,
 		OriginalHost: r.Host,
 		ProxyDomain:  "127.0.0.1:" + strconv.Itoa(p.AssignedPort),

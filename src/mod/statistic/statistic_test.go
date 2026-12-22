@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"imuslab.com/zoraxy/mod/database"
@@ -20,13 +21,13 @@ func getNewDatabase() *database.Database {
 	if err != nil {
 		panic(err)
 	}
-	db.NewTable("stats")
+	_ = db.NewTable("stats")
 	return db
 }
 
 func clearDatabase(db *database.Database) {
 	db.Close()
-	os.RemoveAll(test_db_path)
+	_ = os.RemoveAll(test_db_path)
 }
 
 func TestNewStatisticCollector(t *testing.T) {
@@ -101,11 +102,13 @@ func TestRecordRequest(t *testing.T) {
 		RequestURL:                    "/test",
 		Target:                        "target1",
 	}
-	collector.RecordRequest(requestInfo)
-	time.Sleep(1 * time.Second) // Wait for the goroutine to finish
-	if collector.DailySummary.TotalRequest != 1 {
-		t.Fatalf("Expected TotalRequest to be 1, got %v", collector.DailySummary.TotalRequest)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		collector.RecordRequest(requestInfo)
+		synctest.Wait()
+		if got := collector.GetExportSummary().TotalRequest; got != 1 {
+			t.Fatalf("Expected TotalRequest to be 1, got %v", got)
+		}
+	})
 }
 
 func TestScheduleResetRealtimeStats(t *testing.T) {

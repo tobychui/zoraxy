@@ -100,10 +100,10 @@ type RouterOption struct {
 	IdleTimeout       int64 // HTTP server idle timeout in seconds
 
 	/* HTTP/2 */
-	DisableHttp2                   bool   // Disable HTTP/2 on the TLS listener and serve HTTP/1.1 only
-	H2MaxConcurrentStreams         uint32 // HTTP/2 max concurrent streams per connection (0 = Go default)
-	H2MaxUploadBufferPerConnection int32  // HTTP/2 max upload buffer per connection in bytes (0 = Go default)
-	H2MaxUploadBufferPerStream     int32  // HTTP/2 max upload buffer per stream in bytes (0 = Go default)
+	DisableHttp2                    bool // Disable HTTP/2 on the TLS listener and serve HTTP/1.1 only
+	H2MaxConcurrentStreams          int  // HTTP/2 max concurrent streams per connection (0 = Go default)
+	H2MaxReceiveBufferPerConnection int  // HTTP/2 max receive buffer per connection in bytes (0 = Go default)
+	H2MaxReceiveBufferPerStream     int  // HTTP/2 max receive buffer per stream in bytes (0 = Go default)
 
 	/* HTTP/3 (QUIC) */
 	EnableH3               bool   // Enable HTTP/3 (QUIC) listener alongside HTTP/1.1+2 (requires TLS; DB-persisted, runtime-toggleable)
@@ -186,8 +186,9 @@ type BasicAuthExceptionRule struct {
 	RFC2396PathMatching bool
 }
 
-// ZorxAuthExceptionRule defines an exception rule for ZorxAuth SSO authentication.
-// Requests matching this rule bypass authentication entirely.
+// ZorxAuthExceptionRule defines an exception rule for ZorxAuth SSO, OAuth2 and Forward Auth.
+// Requests matching this rule bypass authentication entirely. Basic Auth keeps its own
+// BasicAuthExceptionRules. The type keeps its original name so existing configs still load.
 type ZorxAuthExceptionRule struct {
 	RuleType        AuthExceptionType // The type of the exception rule (path or CIDR)
 	PathPattern     string            // Path prefix or regex pattern to match, e.g. /api/v1/ or ^/api/.*$
@@ -254,8 +255,8 @@ type AuthenticationProvider struct {
 	ForwardAuthRequestHeaders         []string // List of headers to copy from the original request to the auth server. If empty all are copied.
 	ForwardAuthRequestExcludedCookies []string // List of cookies to exclude from the request after sending it to the forward auth server.
 
-	/* ZorxAuth SSO Settings */
-	ZorxAuthExceptionRules []*ZorxAuthExceptionRule // Rules to bypass ZorxAuth SSO authentication (path prefix/regex or IP/CIDR)
+	/* Exception rules for ZorxAuth SSO, OAuth2 and Forward Auth */
+	ZorxAuthExceptionRules []*ZorxAuthExceptionRule // Rules to bypass authentication (path prefix/regex or IP/CIDR)
 }
 
 /* CAPTCHA Provider Configuration */

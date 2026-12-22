@@ -11,6 +11,7 @@ import (
 	"imuslab.com/zoraxy/mod/dynamicproxy/errorpage"
 	"imuslab.com/zoraxy/mod/dynamicproxy/loadbalance"
 	"imuslab.com/zoraxy/mod/dynamicproxy/rewrite"
+	"imuslab.com/zoraxy/mod/pathmatch"
 )
 
 /*
@@ -62,7 +63,7 @@ func (ep *ProxyEndpoint) RemoveUserDefinedHeader(key string) error {
 // Add a user defined header to the list, duplicates will be automatically removed
 func (ep *ProxyEndpoint) AddUserDefinedHeader(newHeaderRule *rewrite.UserDefinedHeader) error {
 	if ep.UserDefinedHeaderExists(newHeaderRule.Key) {
-		ep.RemoveUserDefinedHeader(newHeaderRule.Key)
+		_ = ep.RemoveUserDefinedHeader(newHeaderRule.Key)
 	}
 
 	if ep.HeaderRewriteRules == nil {
@@ -77,15 +78,50 @@ func (ep *ProxyEndpoint) AddUserDefinedHeader(newHeaderRule *rewrite.UserDefined
 	Virtual Directory Functions
 */
 
-// Get virtual directory handler from given URI
+// Get virtual directory handler from given URI. Rules are checked in list order.
+//
+// Block access rules are compared with the resolved path, case-insensitively. Proxy rules are
+// compared with the raw URI, and take priority over a later block access rule when the
+// resolved path is also inside their matching path.
 func (ep *ProxyEndpoint) GetVirtualDirectoryHandlerFromRequestURI(requestURI string) *VirtualDirectoryEndpoint {
+	resolvedPath := pathmatch.CleanRequestPath(requestURI)
+	var fallback *VirtualDirectoryEndpoint
 	for _, vdir := range ep.VirtualDirectories {
-		if strings.HasPrefix(requestURI, vdir.MatchingPath) {
-			thisVdir := vdir
-			return thisVdir
+		if vdir.Disabled {
+			continue
+		}
+		literalMatch := strings.HasPrefix(requestURI, vdir.MatchingPath)
+		if vdir.BlockAccess {
+			if literalMatch || vdirMatchesResolvedPath(strings.ToLower(resolvedPath), strings.ToLower(vdir.MatchingPath)) {
+				return vdir
+			}
+			continue
+		}
+		if !literalMatch {
+			continue
+		}
+		if strings.Contains(vdir.MatchingPath, "?") || vdirMatchesResolvedPath(resolvedPath, vdir.MatchingPath) {
+			return vdir
+		}
+		if fallback == nil {
+			fallback = vdir
 		}
 	}
-	return nil
+	return fallback
+}
+
+// vdirMatchesResolvedPath applies a matching path as a prefix to a resolved request path.
+// "/admin/" covers /admin and everything below it, "/admin" also covers /admin.php.
+func vdirMatchesResolvedPath(resolvedPath string, matchingPath string) bool {
+	if strings.Contains(matchingPath, "?") {
+		// The resolved path has no query string to compare with
+		return false
+	}
+	prefix := pathmatch.CleanRequestPath(matchingPath)
+	if prefix != "/" && strings.HasSuffix(matchingPath, "/") {
+		return resolvedPath == prefix || strings.HasPrefix(resolvedPath, prefix+"/")
+	}
+	return strings.HasPrefix(resolvedPath, prefix)
 }
 
 // Get virtual directory handler by matching path (exact match required)
@@ -197,8 +233,8 @@ func (ep *ProxyEndpoint) AddVirtualDirectoryRule(vdir *VirtualDirectoryEndpoint)
 	case ProxyTypeRoot:
 		parentRouter.Root = readyRoutingRule
 	case ProxyTypeHost:
-		ep.Remove()
-		parentRouter.AddProxyRouteToRuntime(readyRoutingRule)
+		_ = ep.Remove()
+		_ = parentRouter.AddProxyRouteToRuntime(readyRoutingRule)
 	default:
 		return nil, errors.New("unsupported proxy type")
 	}
@@ -330,7 +366,7 @@ func (ep *ProxyEndpoint) ContainsWildcardName(skipAliasCheck bool) bool {
 func (ep *ProxyEndpoint) Clone() *ProxyEndpoint {
 	clonedProxyEndpoint := ProxyEndpoint{}
 	js, _ := json.Marshal(ep)
-	json.Unmarshal(js, &clonedProxyEndpoint)
+	_ = json.Unmarshal(js, &clonedProxyEndpoint)
 	return &clonedProxyEndpoint
 }
 

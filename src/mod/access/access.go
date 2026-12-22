@@ -60,7 +60,7 @@ func NewAccessController(options *Options) (*Controller, error) {
 	} else {
 		// Create one
 		js, _ := json.MarshalIndent(defaultAccessRule, "", " ")
-		os.WriteFile(defaultRuleSettingFile, js, 0o775)
+		_ = os.WriteFile(defaultRuleSettingFile, js, 0o775)
 
 	}
 
@@ -157,7 +157,7 @@ func (c *Controller) GetAccessRuleByID(accessRuleID string) (*AccessRule, error)
 // Return all the access rules currently in runtime, including default
 func (c *Controller) ListAllAccessRules() []*AccessRule {
 	results := []*AccessRule{c.DefaultAccessRule}
-	c.ProxyAccessRule.Range(func(key, value interface{}) bool {
+	c.ProxyAccessRule.Range(func(key, value any) bool {
 		results = append(results, value.(*AccessRule))
 		return true
 	})
@@ -198,7 +198,7 @@ func (c *Controller) AddNewAccessRule(newRule *AccessRule) error {
 	c.ProxyAccessRule.Store(newRule.ID, newRule)
 
 	// Save rule to file
-	newRule.SaveChanges()
+	_ = newRule.SaveChanges()
 
 	return nil
 }

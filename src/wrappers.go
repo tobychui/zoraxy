@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"imuslab.com/zoraxy/mod/dynamicproxy"
 	"imuslab.com/zoraxy/mod/dynamicproxy/loadbalance"
@@ -60,14 +61,15 @@ type TrafficMapData struct {
 // HandleTrafficMapData returns all proxy rules with per-rule and per-upstream
 // traffic counts for today, used by the traffic flow diagram.
 func HandleTrafficMapData(w http.ResponseWriter, r *http.Request) {
+	summary := statisticCollector.GetCurrentDailySummary()
 	result := TrafficMapData{
 		Proxies:       []*TrafficMapProxy{},
-		TotalRequests: statisticCollector.DailySummary.TotalRequest,
+		TotalRequests: atomic.LoadInt64(&summary.TotalRequest),
 	}
 
 	// Helper to look up today's request count for a given key
 	lookupCount := func(m interface {
-		Load(key interface{}) (interface{}, bool)
+		Load(key any) (any, bool)
 	}, key string,
 	) int {
 		if v, ok := m.Load(key); ok {
@@ -78,12 +80,12 @@ func HandleTrafficMapData(w http.ResponseWriter, r *http.Request) {
 		return 0
 	}
 
-	dynamicProxyRouter.ProxyEndpoints.Range(func(_, value interface{}) bool {
+	dynamicProxyRouter.ProxyEndpoints.Range(func(_, value any) bool {
 		ep := value.(*dynamicproxy.ProxyEndpoint)
 		proxyNode := &TrafficMapProxy{
 			Domain:       ep.RootOrMatchingDomain,
 			Disabled:     ep.Disabled,
-			RequestCount: lookupCount(statisticCollector.DailySummary.ProxyRules, ep.RootOrMatchingDomain),
+			RequestCount: lookupCount(summary.ProxyRules, ep.RootOrMatchingDomain),
 			Upstreams:    []*TrafficMapUpstream{},
 		}
 
@@ -91,7 +93,7 @@ func HandleTrafficMapData(w http.ResponseWriter, r *http.Request) {
 			proxyNode.Upstreams = append(proxyNode.Upstreams, &TrafficMapUpstream{
 				Origin:       upstream.OriginIpOrDomain,
 				RequireTLS:   upstream.RequireTLS,
-				RequestCount: lookupCount(statisticCollector.DailySummary.UpstreamHostnames, upstream.OriginIpOrDomain),
+				RequestCount: lookupCount(summary.UpstreamHostnames, upstream.OriginIpOrDomain),
 				Weight:       upstream.Weight,
 				Inactive:     false,
 			})
@@ -100,7 +102,7 @@ func HandleTrafficMapData(w http.ResponseWriter, r *http.Request) {
 			proxyNode.Upstreams = append(proxyNode.Upstreams, &TrafficMapUpstream{
 				Origin:       upstream.OriginIpOrDomain,
 				RequireTLS:   upstream.RequireTLS,
-				RequestCount: lookupCount(statisticCollector.DailySummary.UpstreamHostnames, upstream.OriginIpOrDomain),
+				RequestCount: lookupCount(summary.UpstreamHostnames, upstream.OriginIpOrDomain),
 				Weight:       upstream.Weight,
 				Inactive:     true,
 			})
@@ -117,7 +119,7 @@ func HandleTrafficMapData(w http.ResponseWriter, r *http.Request) {
 // Handle conversion of statistic daily summary to country summary
 func HandleCountryDistrSummary(w http.ResponseWriter, r *http.Request) {
 	requestClientCountry := map[string]int{}
-	statisticCollector.DailySummary.RequestClientIp.Range(func(key, value interface{}) bool {
+	statisticCollector.GetCurrentDailySummary().RequestClientIp.Range(func(key, value any) bool {
 		// Get this client country of original
 		clientIp := key.(string)
 		//requestCount := value.(int)
@@ -279,7 +281,9 @@ func HandleStaticWebServerPortChange(w http.ResponseWriter, r *http.Request) {
 		// Replace the root
 		dynamicProxyRouter.Root = activatedNewRoot
 
-		SaveReverseProxyConfig(newDraftingRoot)
+		if err := SaveReverseProxyConfig(newDraftingRoot); err != nil {
+			SystemWideLogger.PrintAndLog("Config", "Fail to save root configuration", err)
+		}
 	}
 
 	err = staticWebServer.ChangePort(strconv.Itoa(newPort))
@@ -356,7 +360,9 @@ func HandleWakeOnLan(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// Store this into the database
-		sysdb.Write("wolmac", set, servername)
+		if err := sysdb.Write("wolmac", set, servername); err != nil {
+			SystemWideLogger.PrintAndLog("WoL", "Failed to save WoL MAC address", err)
+		}
 
 		utils.SendOK(w)
 	} else if wake != "" {
@@ -380,7 +386,9 @@ func HandleWakeOnLan(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		sysdb.Delete("wolmac", del)
+		if err := sysdb.Delete("wolmac", del); err != nil {
+			SystemWideLogger.PrintAndLog("WoL", "Failed to delete WoL MAC address", err)
+		}
 		utils.SendOK(w)
 	} else {
 		// List all the saved WoL MAC Address
@@ -399,7 +407,9 @@ func HandleWakeOnLan(w http.ResponseWriter, r *http.Request) {
 		for _, keypairs := range entries {
 			macAddr := string(keypairs[0])
 			serverName := ""
-			json.Unmarshal(keypairs[1], &serverName)
+			if err := json.Unmarshal(keypairs[1], &serverName); err != nil {
+				SystemWideLogger.PrintAndLog("WoL", "Failed to decode WoL server name", err)
+			}
 
 			results = append(results, &MacAddrRecord{
 				ServerName: serverName,

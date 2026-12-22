@@ -18,7 +18,9 @@ func (h *ProxyHandler) handleAccessRouting(ruleID string, w http.ResponseWriter,
 		// Unable to load access rule. Target rule not found?
 		h.Parent.Option.Logger.PrintAndLog("proxy-access", "Unable to load access rule: "+ruleID, err)
 		w.WriteHeader(http.StatusInternalServerError)
-		w.Write([]byte("500 - Internal Server Error"))
+		if _, err := w.Write([]byte("500 - Internal Server Error")); err != nil {
+			h.Parent.Option.Logger.PrintAndLog("proxy-access", "Unable to write error response", err)
+		}
 		return true
 	}
 

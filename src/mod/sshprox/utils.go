@@ -38,7 +38,7 @@ func IsWebSSHSupported() bool {
 		return false
 	}
 
-	f.Close()
+	_ = f.Close()
 	return true
 }
 
@@ -67,7 +67,7 @@ func isPortAvailable(port int) bool {
 	if err != nil {
 		return false
 	}
-	ln.Close()
+	_ = ln.Close()
 	return true
 }
 
@@ -78,7 +78,9 @@ func IsSSHConnectable(ipOrDomain string, port int) bool {
 	if err != nil {
 		return false
 	}
-	defer conn.Close()
+	defer func() {
+		_ = conn.Close()
+	}()
 
 	// Send an SSH version identification string to the server to check if it's SSH
 	_, err = conn.Write([]byte("SSH-2.0-Go\r\n"))

@@ -48,7 +48,8 @@ func ReverseProxyListVdir(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var targetEndpoint *dynamicproxy.ProxyEndpoint
-	if eptype == "host" {
+	switch eptype {
+	case "host":
 		endpoint, err := utils.PostPara(r, "ep")
 		if err != nil {
 			utils.SendErrorResponse(w, "endpoint not defined")
@@ -60,9 +61,9 @@ func ReverseProxyListVdir(w http.ResponseWriter, r *http.Request) {
 			utils.SendErrorResponse(w, "target endpoint not found")
 			return
 		}
-	} else if eptype == "root" {
+	case "root":
 		targetEndpoint = dynamicProxyRouter.Root
-	} else {
+	default:
 		utils.SendErrorResponse(w, "invalid type given")
 		return
 	}
@@ -121,14 +122,15 @@ func ReverseProxyAddVdir(w http.ResponseWriter, r *http.Request) {
 
 	// Load the target proxy endpoint from runtime
 	var targetProxyEndpoint *dynamicproxy.ProxyEndpoint
-	if eptype == "root" {
+	switch eptype {
+	case "root":
 		// Check if root is running at reverse proxy mode
 		if dynamicProxyRouter.Root.DefaultSiteOption != dynamicproxy.DefaultSite_ReverseProxy {
 			utils.SendErrorResponse(w, "virtual directory can only be added to root router under proxy mode")
 			return
 		}
 		targetProxyEndpoint = dynamicProxyRouter.Root
-	} else if eptype == "host" {
+	case "host":
 		endpointID, err := utils.PostPara(r, "endpoint")
 		if err != nil {
 			utils.SendErrorResponse(w, "endpoint not defined")
@@ -142,7 +144,7 @@ func ReverseProxyAddVdir(w http.ResponseWriter, r *http.Request) {
 		}
 
 		targetProxyEndpoint = loadedEndpoint
-	} else {
+	default:
 		utils.SendErrorResponse(w, "invalid proxy type given")
 		return
 	}
@@ -165,7 +167,9 @@ func ReverseProxyAddVdir(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Save it to file
-	SaveReverseProxyConfig(activatedProxyEndpoint)
+	if err := SaveReverseProxyConfig(activatedProxyEndpoint); err != nil {
+		SystemWideLogger.PrintAndLog("Config", "Fail to write vdir rules update to config file", err)
+	}
 
 	// Update uptime monitor
 	UpdateUptimeMonitorTargets()
@@ -186,9 +190,10 @@ func ReverseProxyDeleteVdir(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var targetEndpoint *dynamicproxy.ProxyEndpoint
-	if eptype == "root" {
+	switch eptype {
+	case "root":
 		targetEndpoint = dynamicProxyRouter.Root
-	} else if eptype == "host" {
+	case "host":
 		// Proxy rule
 		matchingPath, err := utils.PostPara(r, "path")
 		if err != nil {
@@ -203,7 +208,7 @@ func ReverseProxyDeleteVdir(w http.ResponseWriter, r *http.Request) {
 		}
 
 		targetEndpoint = ept
-	} else {
+	default:
 		utils.SendErrorResponse(w, "invalid endpoint type")
 		return
 	}
@@ -265,9 +270,10 @@ func ReverseProxyEditVdir(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var targetEndpoint *dynamicproxy.ProxyEndpoint
-	if eptype == "root" {
+	switch eptype {
+	case "root":
 		targetEndpoint = dynamicProxyRouter.Root
-	} else if eptype == "host" {
+	case "host":
 		// Proxy rule
 		matchingPath, err := utils.PostPara(r, "path")
 		if err != nil {
@@ -282,7 +288,7 @@ func ReverseProxyEditVdir(w http.ResponseWriter, r *http.Request) {
 		}
 
 		targetEndpoint = ept
-	} else {
+	default:
 		utils.SendErrorResponse(w, "invalid endpoint type given")
 		return
 	}
@@ -304,7 +310,9 @@ func ReverseProxyEditVdir(w http.ResponseWriter, r *http.Request) {
 		BlockStatusCode:     blockStatusCode,
 	}
 
-	targetEndpoint.RemoveVirtualDirectoryRuleByMatchingPath(vdir)
+	if err := targetEndpoint.RemoveVirtualDirectoryRuleByMatchingPath(vdir); err != nil {
+		SystemWideLogger.PrintAndLog("Config", "Failed to remove virtual directory rule", err)
+	}
 	activatedProxyEndpoint, err := targetEndpoint.AddVirtualDirectoryRule(&newVdirRule)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
@@ -312,7 +320,9 @@ func ReverseProxyEditVdir(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Save changes to file
-	SaveReverseProxyConfig(activatedProxyEndpoint)
+	if err := SaveReverseProxyConfig(activatedProxyEndpoint); err != nil {
+		SystemWideLogger.PrintAndLog("Config", "Fail to write vdir rules update to config file", err)
+	}
 
 	UpdateUptimeMonitorTargets()
 
@@ -359,7 +369,7 @@ func ReverseProxyBulkApplyVdirByForwardAuth(w http.ResponseWriter, r *http.Reque
 	// Collect the target host endpoints first so we don't mutate the map while ranging it.
 	// "add" applies to hosts using Forward Auth; "remove" applies to all other hosts.
 	targets := []*dynamicproxy.ProxyEndpoint{}
-	dynamicProxyRouter.ProxyEndpoints.Range(func(key, value interface{}) bool {
+	dynamicProxyRouter.ProxyEndpoints.Range(func(key, value any) bool {
 		ep, ok := value.(*dynamicproxy.ProxyEndpoint)
 		if !ok {
 			return true
@@ -393,7 +403,9 @@ func ReverseProxyBulkApplyVdirByForwardAuth(w http.ResponseWriter, r *http.Reque
 				failed = append(failed, ep.RootOrMatchingDomain)
 				continue
 			}
-			SaveReverseProxyConfig(activatedProxyEndpoint)
+			if err := SaveReverseProxyConfig(activatedProxyEndpoint); err != nil {
+				SystemWideLogger.PrintAndLog("Config", "Fail to write vdir rules update to config file", err)
+			}
 			created = append(created, ep.RootOrMatchingDomain)
 		case dynamicproxy.BulkVdirRemove:
 			// Re-fetch right before deletion: if the vdir was edited concurrently and
@@ -407,7 +419,9 @@ func ReverseProxyBulkApplyVdirByForwardAuth(w http.ResponseWriter, r *http.Reque
 				failed = append(failed, ep.RootOrMatchingDomain)
 				continue
 			}
-			SaveReverseProxyConfig(ep)
+			if err := SaveReverseProxyConfig(ep); err != nil {
+				SystemWideLogger.PrintAndLog("Config", "Fail to write vdir rules update to config file", err)
+			}
 			removed = append(removed, ep.RootOrMatchingDomain)
 		case dynamicproxy.BulkVdirSkip:
 			skipped = append(skipped, ep.RootOrMatchingDomain)
@@ -422,7 +436,7 @@ func ReverseProxyBulkApplyVdirByForwardAuth(w http.ResponseWriter, r *http.Reque
 		UpdateUptimeMonitorTargets()
 	}
 
-	js, _ := json.Marshal(map[string]interface{}{
+	js, _ := json.Marshal(map[string]any{
 		"action":    action,
 		"created":   created,
 		"removed":   removed,

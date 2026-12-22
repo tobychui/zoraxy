@@ -260,13 +260,13 @@ func (m *Manager) HandleRebuildPlugin(w http.ResponseWriter, r *http.Request) {
 	err = m.RebuildPlugin(pluginID)
 	if err != nil {
 		// Send detailed error with build output
-		response := map[string]interface{}{
+		response := map[string]any{
 			"error":        err.Error(),
 			"build_output": err.Error(), // The error already contains the build output
 		}
 		js, _ := json.Marshal(response)
 		w.Header().Set("Content-Type", "application/json")
-		w.Write(js)
+		_, _ = w.Write(js)
 		return
 	}
 

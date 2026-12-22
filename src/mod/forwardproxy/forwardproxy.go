@@ -78,7 +78,9 @@ func (h *Handler) Stop() error {
 
 // Update the port number of the forward proxy
 func (h *Handler) UpdatePort(newPort int) error {
-	h.Stop()
+	if err := h.Stop(); err != nil {
+		h.logger.PrintAndLog("Forward Proxy", "Unable to stop forward proxy server", err)
+	}
 	h.Port = newPort
 	return h.Start()
 }
@@ -101,7 +103,9 @@ func (h *Handler) HandlePort(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		h.logger.PrintAndLog("Forward Proxy", "HTTP Forward Proxy port updated to :"+strconv.Itoa(h.Port), nil)
-		h.db.Write("fwdproxy", "port", port)
+		if err := h.db.Write("fwdproxy", "port", port); err != nil {
+			h.logger.PrintAndLog("Forward Proxy", "Unable to save forward proxy port", err)
+		}
 		utils.SendOK(w)
 	}
 }
@@ -131,7 +135,9 @@ func (h *Handler) HandleToogle(w http.ResponseWriter, r *http.Request) {
 			}
 			h.logger.PrintAndLog("Forward Proxy", "HTTP Forward Proxy Stopped", nil)
 		}
-		h.db.Write("fwdproxy", "enabled", enabled)
+		if err := h.db.Write("fwdproxy", "enabled", enabled); err != nil {
+			h.logger.PrintAndLog("Forward Proxy", "Unable to save forward proxy enabled state", err)
+		}
 		utils.SendOK(w)
 	}
 }

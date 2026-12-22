@@ -88,10 +88,11 @@ type Collector struct {
 	rtdataStopChan chan bool
 	autoSaveTicker *time.Ticker
 	autSaveStop    chan bool
-	DailySummary   *DailySummary
+	DailySummary   *DailySummary // Use GetCurrentDailySummary for concurrent reads
 	Option         *CollectorOption
-	summaryKey     string     // Date key (2006_01_02) that DailySummary belongs to
-	summaryMu      sync.Mutex // Guards DailySummary swaps together with summaryKey
+	summaryKey     string       // Date key (2006_01_02) that DailySummary belongs to
+	summaryMu      sync.Mutex   // Serializes saves and resets of the daily summary
+	summaryRefMu   sync.RWMutex // Guards only the summary pointer, not database writes
 	// incr is the per-request map-increment strategy, chosen once at startup
 	// based on Option.MaxEntriesPerStatMap. See newIncrFn.
 	incr incrFn
@@ -126,7 +127,7 @@ func unboundedIncr(m *sync.Map, _ *boundedCounter, key string) {
 }
 
 func NewStatisticCollector(option CollectorOption) (*Collector, error) {
-	option.Database.NewTable("stats")
+	_ = option.Database.NewTable("stats")
 
 	// Create the collector object
 	thisCollector := Collector{
@@ -191,14 +192,16 @@ func (c *Collector) SaveSummaryOfDay() {
 	defer c.summaryMu.Unlock()
 
 	todayKey := summaryKeyOf(time.Now())
+	summary := c.GetCurrentDailySummary()
 	if c.summaryKey != todayKey {
 		// Day rolled over, persist the finished day and start a new summary
-		c.writeSummary(c.summaryKey, c.DailySummary)
-		c.DailySummary = NewDailySummary()
+		c.writeSummary(c.summaryKey, summary)
+		summary = NewDailySummary()
+		c.setCurrentDailySummary(summary)
 		c.summaryKey = todayKey
 	}
 
-	c.writeSummary(c.summaryKey, c.DailySummary)
+	c.writeSummary(c.summaryKey, summary)
 }
 
 // writeSummary writes the given summary to the database under summaryKey
@@ -209,16 +212,26 @@ func (c *Collector) writeSummary(summaryKey string, summary *DailySummary) {
 		}
 	}()
 
-	saveData := DailySummaryToExport(*summary)
+	saveData := DailySummaryToExport(summary)
 	err := c.Option.Database.Write("stats", summaryKey, saveData)
 	if err != nil {
 		log.Println("[Statistic] Failed to save daily summary of "+summaryKey+": ", err)
 	}
 }
 
-// Get the daily summary up until now
+// GetCurrentDailySummary returns the current summary, not a copy.
+// The request counts must be read atomically while requests are being recorded.
 func (c *Collector) GetCurrentDailySummary() *DailySummary {
+	c.summaryRefMu.RLock()
+	defer c.summaryRefMu.RUnlock()
 	return c.DailySummary
+}
+
+// setCurrentDailySummary must be called with summaryMu held.
+func (c *Collector) setCurrentDailySummary(summary *DailySummary) {
+	c.summaryRefMu.Lock()
+	c.DailySummary = summary
+	c.summaryRefMu.Unlock()
 }
 
 // Load the summary of a day given
@@ -232,7 +245,7 @@ func (c *Collector) LoadSummaryOfDay(year int, month time.Month, day int) *Daily
 	date := time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.Local)
 	summaryKey := date.Format("2006_01_02")
 	targetSummaryExport := DailySummaryExport{}
-	c.Option.Database.Read("stats", summaryKey, &targetSummaryExport)
+	_ = c.Option.Database.Read("stats", summaryKey, &targetSummaryExport)
 	targetSummary := DailySummaryExportToSummary(targetSummaryExport)
 	return &targetSummary
 }
@@ -241,7 +254,7 @@ func (c *Collector) LoadSummaryOfDay(year int, month time.Month, day int) *Daily
 func (c *Collector) ResetSummaryOfDay() {
 	c.summaryMu.Lock()
 	defer c.summaryMu.Unlock()
-	c.DailySummary = NewDailySummary()
+	c.setCurrentDailySummary(NewDailySummary())
 	c.summaryKey = summaryKeyOf(time.Now())
 }
 
@@ -274,7 +287,7 @@ func (c *Collector) RecordRequest(ri RequestInfo) {
 		}()
 
 		// Capture the summary once so a midnight rollover cannot split one request across two days
-		d := c.DailySummary
+		d := c.GetCurrentDailySummary()
 
 		atomic.AddInt64(&d.TotalRequest, 1)
 		if ri.Succ {
@@ -435,27 +448,27 @@ func NewDailySummary() *DailySummary {
 }
 
 func PrintDailySummary(summary *DailySummary) {
-	summary.ForwardTypes.Range(func(key, value interface{}) bool {
+	summary.ForwardTypes.Range(func(key, value any) bool {
 		println(key.(string), value.(int))
 		return true
 	})
-	summary.RequestOrigin.Range(func(key, value interface{}) bool {
+	summary.RequestOrigin.Range(func(key, value any) bool {
 		println(key.(string), value.(int))
 		return true
 	})
-	summary.RequestClientIp.Range(func(key, value interface{}) bool {
+	summary.RequestClientIp.Range(func(key, value any) bool {
 		println(key.(string), value.(int))
 		return true
 	})
-	summary.Referer.Range(func(key, value interface{}) bool {
+	summary.Referer.Range(func(key, value any) bool {
 		println(key.(string), value.(int))
 		return true
 	})
-	summary.UserAgent.Range(func(key, value interface{}) bool {
+	summary.UserAgent.Range(func(key, value any) bool {
 		println(key.(string), value.(int))
 		return true
 	})
-	summary.RequestURL.Range(func(key, value interface{}) bool {
+	summary.RequestURL.Range(func(key, value any) bool {
 		println(key.(string), value.(int))
 		return true
 	})

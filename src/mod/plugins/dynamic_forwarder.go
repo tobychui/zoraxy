@@ -150,7 +150,7 @@ func (p *Plugin) HandleDynamicRoute(w http.ResponseWriter, r *http.Request, clie
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.WriteHeader(status)
-		w.Write([]byte(http.StatusText(status)))
+		_, _ = w.Write([]byte(http.StatusText(status)))
 		return true, &Denial{Status: status, Plugin: sanitizeDenyReason(p.Spec.ID), Reason: sanitizeDenyReason(resp.Header.Get("X-Zoraxy-Deny-Reason"))}
 	}
 
@@ -159,7 +159,7 @@ func (p *Plugin) HandleDynamicRoute(w http.ResponseWriter, r *http.Request, clie
 		return false, nil
 	}
 
-	p.dynamicRouteProxy.ServeHTTP(w, r, &dpcore.ResponseRewriteRuleSet{
+	_, _ = p.dynamicRouteProxy.ServeHTTP(w, r, &dpcore.ResponseRewriteRuleSet{
 		UseTLS:       false,
 		OriginalHost: r.Host,
 		ProxyDomain:  "127.0.0.1:" + strconv.Itoa(p.AssignedPort),
@@ -415,7 +415,7 @@ func sniff(r *http.Request, sniffURL string, payload []byte, requestID string) (
 	if resp.ContentLength >= 0 && resp.ContentLength <= sniffDrainMax {
 		_, _ = io.Copy(io.Discard, resp.Body)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	return resp, nil
 }
 

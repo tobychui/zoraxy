@@ -9,7 +9,11 @@ import (
 
 func TestNewBoltDatabase(t *testing.T) {
 	dbfile := "test.db"
-	defer os.Remove(dbfile)
+	defer func() {
+		if err := os.Remove(dbfile); err != nil {
+			t.Errorf("Failed to remove test database: %v", err)
+		}
+	}()
 
 	db, err := dbbolt.NewBoltDatabase(dbfile)
 	if err != nil {
@@ -24,7 +28,11 @@ func TestNewBoltDatabase(t *testing.T) {
 
 func TestNewTable(t *testing.T) {
 	dbfile := "test.db"
-	defer os.Remove(dbfile)
+	defer func() {
+		if err := os.Remove(dbfile); err != nil {
+			t.Errorf("Failed to remove test database: %v", err)
+		}
+	}()
 
 	db, err := dbbolt.NewBoltDatabase(dbfile)
 	if err != nil {
@@ -40,7 +48,11 @@ func TestNewTable(t *testing.T) {
 
 func TestTableExists(t *testing.T) {
 	dbfile := "test.db"
-	defer os.Remove(dbfile)
+	defer func() {
+		if err := os.Remove(dbfile); err != nil {
+			t.Errorf("Failed to remove test database: %v", err)
+		}
+	}()
 
 	db, err := dbbolt.NewBoltDatabase(dbfile)
 	if err != nil {

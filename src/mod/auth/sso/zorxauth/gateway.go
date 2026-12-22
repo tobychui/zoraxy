@@ -66,7 +66,7 @@ func NewGatewayServer(router *AuthRouter) *GatewayServer {
 		w.Header().Set("Content-Type", "image/png")
 		w.Header().Set("Cache-Control", "public, max-age=86400")
 		w.WriteHeader(http.StatusOK)
-		w.Write(faviconPNG)
+		_, _ = w.Write(faviconPNG)
 	})
 	// Branding assets. Each serves the administrator's upload when one exists,
 	// otherwise the go:embed default. See customization.go.
@@ -258,7 +258,7 @@ func (gs *GatewayServer) handleAuthPage(w http.ResponseWriter, r *http.Request) 
 			// so they can choose to logout and switch to an account that has access.
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.WriteHeader(http.StatusOK)
-			w.Write(noAccessHTML)
+			_, _ = w.Write(noAccessHTML)
 			return
 		}
 	}
@@ -266,7 +266,7 @@ func (gs *GatewayServer) handleAuthPage(w http.ResponseWriter, r *http.Request) 
 	// Serve the authentication page with the administrator's branding applied
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	w.Write(gs.router.RenderAuthPage())
+	_, _ = w.Write(gs.router.RenderAuthPage())
 }
 
 // resolveRedirect validates a redirect target and logs it when it is rejected
@@ -282,7 +282,7 @@ func (gs *GatewayServer) resolveRedirect(r *http.Request, redirectURL string) (*
 func writeInvalidRedirect(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusBadRequest)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]any{
 		"success": false,
 		"error":   "Invalid redirect target",
 	})
@@ -291,7 +291,7 @@ func writeInvalidRedirect(w http.ResponseWriter) {
 // writeLoginSuccess tells the login page where to go after a completed login.
 // A session_id is only issued when the user continues to a protected host.
 func (gs *GatewayServer) writeLoginSuccess(w http.ResponseWriter, user *User, target *loginTarget, isDirectLogin bool, rememberMe bool) {
-	response := map[string]interface{}{"success": true}
+	response := map[string]any{"success": true}
 	if isDirectLogin {
 		// User accessed the gateway domain directly with no redirect target,
 		// send them to the user-management panel
@@ -307,7 +307,7 @@ func (gs *GatewayServer) writeLoginSuccess(w http.ResponseWriter, user *User, ta
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(response)
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 // handleLogin processes login requests
@@ -319,7 +319,7 @@ func (gs *GatewayServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusMethodNotAllowed)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   "Method not allowed",
 		})
@@ -333,7 +333,7 @@ func (gs *GatewayServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 		if gs.router.getLoginAttemptCount(clientIP) >= int64(gs.router.Options.RateLimitPerIp) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusTooManyRequests)
-			json.NewEncoder(w).Encode(map[string]interface{}{
+			_ = json.NewEncoder(w).Encode(map[string]any{
 				"success": false,
 				"error":   "Too many login attempts. Please try again later.",
 			})
@@ -346,7 +346,16 @@ func (gs *GatewayServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 	username := r.FormValue("username")
 	password := r.FormValue("password")
 
-	if !gs.router.ValidateUsername(username, password) {
+	// A login blocked by the password login policy is handled like a wrong password,
+	// see loginFailedMessage
+	passwordValid := gs.router.ValidateUsername(username, password)
+	u, err := gs.router.getUserByUsernameOrEmail(username)
+	policyBlocked := err == nil && !gs.router.isPasswordLoginAllowed(u)
+	if policyBlocked && gs.router.Logger != nil {
+		gs.router.Logger.PrintAndLog("zorxauth", fmt.Sprintf("Password login for user %q rejected by the password login policy", u.Username), nil)
+	}
+
+	if !passwordValid || err != nil || policyBlocked {
 		// --- Exponential backoff on failed credential check ---
 		if gs.router.Options.UseExpotentialBackoff {
 			failures := gs.router.incrementLoginFailure(clientIP)
@@ -360,9 +369,9 @@ func (gs *GatewayServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
-			"error":   "Invalid username or password",
+			"error":   loginFailedMessage,
 		})
 		return
 	}
@@ -387,21 +396,10 @@ func (gs *GatewayServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	u, err := gs.router.getUserByUsernameOrEmail(username)
-	if err != nil {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]interface{}{
-			"success": false,
-			"error":   "Internal server error",
-		})
-		return
-	}
-
 	if !gs.router.ValidateUserAccessToHost(u.Username, target.host) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   "Access to the requested host is not allowed for this user",
 		})
@@ -409,13 +407,7 @@ func (gs *GatewayServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// User can access this host
-	rememberMe := false
-	if r.FormValue("remember_me") == "on" || strings.EqualFold(r.FormValue("remember_me"), "true") {
-		rememberMe = true
-	}
-	if r.FormValue("rememberMe") == "on" || strings.EqualFold(r.FormValue("rememberMe"), "true") {
-		rememberMe = true
-	}
+	rememberMe := r.FormValue("rememberMe") == "on" || strings.EqualFold(r.FormValue("rememberMe"), "true")
 
 	// If 2FA is enabled for this user, pause here and issue a short-lived pending
 	// TOTP session so the client can supply the authenticator code.
@@ -433,7 +425,7 @@ func (gs *GatewayServer) handleLogin(w http.ResponseWriter, r *http.Request) {
 		})
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success":      false,
 			"require_totp": true,
 			"totp_token":   totpToken,
@@ -488,7 +480,7 @@ func (gs *GatewayServer) handleNoAccessPage(w http.ResponseWriter, r *http.Reque
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusForbidden)
-	w.Write(noAccessHTML)
+	_, _ = w.Write(noAccessHTML)
 }
 
 // handleLogout processes logout requests.
@@ -507,16 +499,16 @@ func (gs *GatewayServer) handleLogout(w http.ResponseWriter, r *http.Request) {
 			// If user is not authenticated show error
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.WriteHeader(http.StatusUnauthorized)
-			w.Write([]byte("Unauthorized"))
+			_, _ = w.Write([]byte("Unauthorized"))
 			return
 		}
 
 		// Replace template placeholder with actual username
-		pageContent := strings.Replace(string(logoutHTML), "{{username}}", username, -1)
+		pageContent := strings.ReplaceAll(string(logoutHTML), "{{username}}", username)
 
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(pageContent))
+		_, _ = w.Write([]byte(pageContent))
 		return
 	}
 
@@ -532,7 +524,7 @@ func (gs *GatewayServer) handleLogout(w http.ResponseWriter, r *http.Request) {
 		// No valid session to logout from
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   "No active session",
 		})
@@ -564,7 +556,7 @@ func (gs *GatewayServer) handleLogout(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]any{
 		"success": true,
 	})
 }
@@ -572,7 +564,7 @@ func (gs *GatewayServer) handleLogout(w http.ResponseWriter, r *http.Request) {
 func (gs *GatewayServer) ServeGatewayDisabled(w http.ResponseWriter, r *http.Request) bool {
 	if !gs.router.Options.EnableAuthGateway {
 		w.WriteHeader(http.StatusServiceUnavailable)
-		w.Write([]byte("Authentication gateway is disabled"))
+		_, _ = w.Write([]byte("Authentication gateway is disabled"))
 		return true
 	}
 	return false
@@ -589,7 +581,7 @@ func (gs *GatewayServer) handleTOTPVerify(w http.ResponseWriter, r *http.Request
 	if r.Method != http.MethodPost {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusMethodNotAllowed)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   "Method not allowed",
 		})
@@ -602,7 +594,7 @@ func (gs *GatewayServer) handleTOTPVerify(w http.ResponseWriter, r *http.Request
 	if totpToken == "" || totpCode == "" {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   "totp_token and totp_code are required",
 		})
@@ -614,7 +606,7 @@ func (gs *GatewayServer) handleTOTPVerify(w http.ResponseWriter, r *http.Request
 	if !exists {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   "Invalid or expired TOTP session; please log in again",
 		})
@@ -626,7 +618,7 @@ func (gs *GatewayServer) handleTOTPVerify(w http.ResponseWriter, r *http.Request
 		gs.router.pendingTOTPSessions.Delete(totpToken)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   "TOTP session expired; please log in again",
 		})
@@ -641,9 +633,20 @@ func (gs *GatewayServer) handleTOTPVerify(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   "Internal server error",
+		})
+		return
+	}
+
+	// The policy may have changed, or 2FA been disabled, since the password was accepted
+	if !gs.router.isPasswordLoginAllowed(u) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnauthorized)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"success": false,
+			"error":   "Password login is no longer available for this account; please sign in with a passkey",
 		})
 		return
 	}
@@ -651,7 +654,7 @@ func (gs *GatewayServer) handleTOTPVerify(w http.ResponseWriter, r *http.Request
 	if !validateTOTPCode(totpCode, u.TOTPSecret) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   "Invalid authenticator code",
 		})

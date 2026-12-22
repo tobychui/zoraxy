@@ -253,7 +253,9 @@ func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email
 	// setup how to receive challenge
 	if useDNS {
 		if !a.Database.TableExists("acme") {
-			a.Database.NewTable("acme")
+			if err := a.Database.NewTable("acme"); err != nil {
+				a.Logf("Failed to create acme table", err)
+			}
 			return false, errors.New("DNS Provider and DNS Credential configuration required for ACME Provider (Error -1)")
 		}
 
@@ -332,7 +334,9 @@ func (a *ACMEHandler) ObtainCert(domains []string, certificateName string, email
 		// IF KID and HmacEncoded is overidden
 
 		if !a.Database.TableExists("acme") {
-			a.Database.NewTable("acme")
+			if err := a.Database.NewTable("acme"); err != nil {
+				a.Logf("Failed to create acme table", err)
+			}
 			return false, errors.New("kid and HmacEncoded configuration required for ACME Provider (Error -1)")
 		}
 
@@ -691,7 +695,7 @@ func IsPortInUse(port int) bool {
 	if err != nil {
 		return true // Port is in use
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 	return false // Port is not in use
 }
 

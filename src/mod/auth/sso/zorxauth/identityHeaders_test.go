@@ -15,6 +15,8 @@ func spoofedRequest() *http.Request {
 	r.Header.Add("Remote-User-Id", "spoofed-1")
 	r.Header.Add("Remote-User-Id", "spoofed-2")
 	r.Header["Remote_user_id"] = []string{"spoofed-underscore"}
+	r.Header["Remote.User"] = []string{"spoofed-dot"}
+	r.Header.Set("Connection", "Remote-User, Remote-User-Id")
 	r.Header.Set("Remote-Groups", "admins")
 	r.Header.Set("Remote-Group-Id", "spoofed-group")
 	r.Header.Set("Remote-Group-Name", "admins")
@@ -43,7 +45,7 @@ func TestSetAuthHeadersReplacesClientIdentity(t *testing.T) {
 		}
 	}
 	// No email and no group: these must be absent rather than passed through
-	for _, name := range []string{"Remote-Email", "Remote-Groups", "Remote-Group-Id", "Remote-Group-Name", "Remote_user_id"} {
+	for _, name := range []string{"Remote-Email", "Remote-Groups", "Remote-Group-Id", "Remote-Group-Name", "Remote_user_id", "Remote.User", "Connection"} {
 		if got := r.Header.Values(name); len(got) != 0 {
 			t.Errorf("%s should be absent, got %q", name, got)
 		}

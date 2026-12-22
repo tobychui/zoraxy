@@ -62,13 +62,17 @@ func NewAuthenticationAgent(sessionName string, key []byte, sysdb *db.Database, 
 }
 
 func GetSessionKey(sysdb *db.Database, logger *logger.Logger) (string, error) {
-	sysdb.NewTable("auth")
+	if err := sysdb.NewTable("auth"); err != nil {
+		logger.PrintAndLog("auth", "Failed to create auth table", err)
+	}
 	sessionKey := ""
 	if !sysdb.KeyExists("auth", "sessionkey") {
 		key := make([]byte, 32)
 		rand.Read(key)
 		sessionKey = string(key)
-		sysdb.Write("auth", "sessionkey", sessionKey)
+		if err := sysdb.Write("auth", "sessionkey", sessionKey); err != nil {
+			logger.PrintAndLog("auth", "Failed to write authentication session key to database", err)
+		}
 		logger.PrintAndLog("auth", "New authentication session key generated", nil)
 	} else {
 		logger.PrintAndLog("auth", "Authentication session key loaded from database", nil)
@@ -174,7 +178,9 @@ func (a *AuthAgent) LoginUserByRequest(w http.ResponseWriter, r *http.Request, u
 	} else {
 		session.Options = newSessionOptions(r, 3600*1) // One hour
 	}
-	session.Save(r, w)
+	if err := session.Save(r, w); err != nil {
+		a.Logger.PrintAndLog("auth", "Failed to save login session", err)
+	}
 }
 
 func newSessionOptions(r *http.Request, maxAge int) *sessions.Options {
@@ -387,8 +393,12 @@ func (a *AuthAgent) UnregisterUser(username string) error {
 	}
 
 	// OK! Remove the user from the database
-	a.Database.Delete("auth", "passhash/"+username)
-	a.Database.Delete("auth", "email/"+username)
+	if err := a.Database.Delete("auth", "passhash/"+username); err != nil {
+		a.Logger.PrintAndLog("auth", "Failed to delete password hash for user "+username, err)
+	}
+	if err := a.Database.Delete("auth", "email/"+username); err != nil {
+		a.Logger.PrintAndLog("auth", "Failed to delete email for user "+username, err)
+	}
 	return nil
 }
 
@@ -444,7 +454,9 @@ func (a *AuthAgent) UpdateSessionExpireTime(w http.ResponseWriter, r *http.Reque
 		} else {
 			session.Options = newSessionOptions(r, 3600*1) // One hour
 		}
-		session.Save(r, w)
+		if err := session.Save(r, w); err != nil {
+			a.Logger.PrintAndLog("auth", "Failed to update session expire time", err)
+		}
 		return true
 	} else {
 		return false

@@ -95,7 +95,7 @@ func (m *Manager) ServeErrorPage(w http.ResponseWriter, action Action, statusCod
 	content, _ := m.Resolve(action, statusCode)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(statusCode)
-	w.Write(RenderPlaceholders(content, statusCode))
+	_, _ = w.Write(RenderPlaceholders(content, statusCode))
 }
 
 // Resolve the template to serve for an action and status code

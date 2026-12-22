@@ -143,7 +143,7 @@ func (s *SessionStore) cleanupExpiredSessions() {
 		select {
 		case <-ticker.C:
 			now := time.Now()
-			s.sessions.Range(func(key, value interface{}) bool {
+			s.sessions.Range(func(key, value any) bool {
 				expiryTime, ok := value.(time.Time)
 				if !ok || now.After(expiryTime) {
 					s.sessions.Delete(key)
@@ -194,7 +194,7 @@ func VerifyCloudflareToken(token, secretKey, remoteIP string) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("failed to verify token: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -231,7 +231,7 @@ func VerifyGoogleRecaptchaToken(token, secretKey, remoteIP string, version strin
 	if err != nil {
 		return false, fmt.Errorf("failed to verify token: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -459,7 +459,7 @@ func RenderChallenge(w http.ResponseWriter, r *http.Request, config *Config, dom
 		return
 	}
 
-	w.Write(buf.Bytes())
+	_, _ = w.Write(buf.Bytes())
 }
 
 // HandleVerification processes CAPTCHA verification requests. clientIP is
@@ -504,7 +504,7 @@ func HandleVerification(w http.ResponseWriter, r *http.Request, config *Config, 
 	if token == "" {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   "CAPTCHA token missing",
 		})
@@ -541,7 +541,7 @@ func HandleVerification(w http.ResponseWriter, r *http.Request, config *Config, 
 		if verifyErr != nil {
 			errorMsg = verifyErr.Error()
 		}
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   errorMsg,
 		})
@@ -576,7 +576,7 @@ func HandleVerification(w http.ResponseWriter, r *http.Request, config *Config, 
 	// Return success response
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]any{
 		"success": true,
 	})
 

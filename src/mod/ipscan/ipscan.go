@@ -155,7 +155,7 @@ func (host *DiscoveredHost) CheckPort(protocol string, port int, detected *bool)
 	// try to connect to the specified port on the host
 	conn, err := net.DialTimeout("tcp", net.JoinHostPort(host.IP, strconv.Itoa(port)), 1*time.Second)
 	if err == nil {
-		conn.Close()
+		_ = conn.Close()
 		*detected = true
 	}
 }
@@ -167,7 +167,7 @@ func (host *DiscoveredHost) ScanPorts(startPort, endPort int) []int {
 		target := net.JoinHostPort(host.IP, fmt.Sprintf("%d", port))
 		conn, err := net.DialTimeout("tcp", target, time.Millisecond*500)
 		if err == nil {
-			conn.Close()
+			_ = conn.Close()
 			openPorts = append(openPorts, port)
 		}
 	}

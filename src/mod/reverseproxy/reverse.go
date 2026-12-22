@@ -52,9 +52,9 @@ type ReverseProxy struct {
 	Verbal bool
 }
 
-type requestCanceler interface {
-	CancelRequest(req *http.Request)
-}
+// type requestCanceler interface {
+// 	CancelRequest(req *http.Request)
+// }
 
 // NewReverseProxy returns a new ReverseProxy that routes
 // URLs to the scheme, host, and base path provided in target. If the
@@ -135,7 +135,7 @@ func (p *ReverseProxy) copyResponse(dst io.Writer, src io.Reader) {
 		}
 	}
 
-	io.Copy(dst, src)
+	_, _ = io.Copy(dst, src)
 }
 
 type writeFlusher interface {
@@ -178,7 +178,7 @@ func (m *maxLatencyWriter) stop() {
 	m.done <- true
 }
 
-func (p *ReverseProxy) logf(format string, args ...interface{}) {
+func (p *ReverseProxy) logf(format string, args ...any) {
 	if p.ErrorLog != nil {
 		p.ErrorLog.Printf(format, args...)
 	} else {
@@ -295,7 +295,7 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request) erro
 
 	p.copyResponse(rw, res.Body)
 	// close now, instead of defer, to populate res.Trailer
-	res.Body.Close()
+	_ = res.Body.Close()
 	copyHeader(rw.Header(), res.Trailer)
 
 	return nil
@@ -360,14 +360,14 @@ func (p *ReverseProxy) ProxyHTTPS(rw http.ResponseWriter, req *http.Request) err
 	}
 
 	go func() {
-		io.Copy(clientConn, proxyConn)
-		clientConn.Close()
-		proxyConn.Close()
+		_, _ = io.Copy(clientConn, proxyConn)
+		_ = clientConn.Close()
+		_ = proxyConn.Close()
 	}()
 
-	io.Copy(proxyConn, clientConn)
-	proxyConn.Close()
-	clientConn.Close()
+	_, _ = io.Copy(proxyConn, clientConn)
+	_ = proxyConn.Close()
+	_ = clientConn.Close()
 
 	return nil
 }

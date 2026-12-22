@@ -16,9 +16,9 @@ func (m *Manager) HandleRoute(w http.ResponseWriter, r *http.Request, tags []str
 	}
 
 	// For each tag, check if the request path matches the static capture path                    //Wait group for the goroutines
-	var staticRoutehandlers []*Plugin          // The handler for the request, can be multiple plugins
-	var longestPrefixAcrossAlltags string = "" // The longest prefix across all tags
-	var dynamicRouteHandlers []*Plugin         // The handler for the dynamic routes
+	var staticRoutehandlers []*Plugin  // The handler for the request, can be multiple plugins
+	longestPrefixAcrossAlltags := ""   // The longest prefix across all tags
+	var dynamicRouteHandlers []*Plugin // The handler for the dynamic routes
 	for _, tag := range tags {
 		// Get the radix tree for the tag
 		tree, ok := m.tagPluginMap.Load(tag)

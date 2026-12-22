@@ -158,7 +158,7 @@ func (ar *AuthRouter) GetGroupPolicyByID(id string) (*GroupPolicy, error) {
 // ListGroupPolicies returns all group policies sorted by name
 func (ar *AuthRouter) ListGroupPolicies() []*GroupPolicy {
 	var result []*GroupPolicy
-	ar.groupPolicies.Range(func(key, value interface{}) bool {
+	ar.groupPolicies.Range(func(key, value any) bool {
 		gp, ok := value.(*GroupPolicy)
 		if !ok {
 			return true

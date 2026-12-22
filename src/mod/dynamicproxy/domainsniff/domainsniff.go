@@ -10,10 +10,12 @@ package domainsniff
 */
 import (
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -28,48 +30,65 @@ func DomainReachableWithError(domain string) error {
 		return err
 	}
 
-	conn.Close()
+	_ = conn.Close()
 	return nil
 }
 
-// Check if a domain have TLS but it is self-signed or expired
+// Check if a domain have TLS but its certificate is not trusted
+// (self-signed, expired or hostname mismatch)
 // Return false if sniff error
-func DomainIsSelfSigned(domain string) bool {
-	// Extract the domain from URl in case the user input the full URL
-	host, port, err := net.SplitHostPort(domain)
-	if err != nil {
-		host = domain
-	} else {
-		domain = host + ":" + port
-	}
-	if !strings.Contains(domain, ":") {
-		domain = domain + ":443"
-	}
+func DomainIsSelfSigned(target string) bool {
+	host, port := splitTarget(target)
+	addr := net.JoinHostPort(host, port)
 
-	// Get the certificate
-	conn, err := net.Dial("tcp", domain)
-	if err != nil {
-		return false
-	}
-	defer conn.Close()
-
-	// Connect with TLS using secure verify
-	tlsConn := tls.Client(conn, nil)
-	err = tlsConn.Handshake()
-	if err == nil {
-		// This is a valid certificate
-		fmt.Println()
-		return false
-	}
-
-	// Connect with TLS using insecure skip verify
-	config := &tls.Config{
+	// Fetch the certificate chain without verification, then verify it against
+	// the system roots ourselves. This keeps one connection and tells a trusted
+	// certificate apart from a self-signed / expired / mismatched one.
+	dialer := &net.Dialer{Timeout: 5 * time.Second}
+	conn, err := tls.DialWithDialer(dialer, "tcp", addr, &tls.Config{
+		ServerName:         host,
 		InsecureSkipVerify: true,
+	})
+	if err != nil {
+		return false
 	}
-	tlsConn = tls.Client(conn, config)
-	err = tlsConn.Handshake()
-	// If the handshake is successful, this is a self-signed certificate
-	return err == nil
+	defer func() { _ = conn.Close() }()
+
+	certs := conn.ConnectionState().PeerCertificates
+	if len(certs) == 0 {
+		return false
+	}
+
+	roots, err := x509.SystemCertPool()
+	if err != nil {
+		return false
+	}
+	intermediates := x509.NewCertPool()
+	for _, cert := range certs[1:] {
+		intermediates.AddCert(cert)
+	}
+	_, err = certs[0].Verify(x509.VerifyOptions{
+		DNSName:       host,
+		Roots:         roots,
+		Intermediates: intermediates,
+	})
+	return err != nil
+}
+
+// splitTarget turns a domain, host:port or full URL into a host and port,
+// defaulting to port 443.
+func splitTarget(target string) (string, string) {
+	if u, err := url.Parse(target); err == nil && u.Hostname() != "" {
+		port := u.Port()
+		if port == "" {
+			port = "443"
+		}
+		return u.Hostname(), port
+	}
+	if host, port, err := net.SplitHostPort(target); err == nil {
+		return host, port
+	}
+	return strings.Trim(target, "[]"), "443"
 }
 
 // Check if domain reachable

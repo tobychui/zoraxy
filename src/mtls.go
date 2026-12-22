@@ -25,7 +25,7 @@ type mtlsCAEntry struct {
 // List the stored client CAs, together with the proxy rules that use each of them
 func handleMTLSListCA(w http.ResponseWriter, r *http.Request) {
 	usedBy := map[string][]string{}
-	dynamicProxyRouter.ProxyEndpoints.Range(func(_, value interface{}) bool {
+	dynamicProxyRouter.ProxyEndpoints.Range(func(_, value any) bool {
 		ept, ok := value.(*dynamicproxy.ProxyEndpoint)
 		if !ok || ept.TlsOptions == nil || ept.TlsOptions.MTLSMode == "" || ept.TlsOptions.MTLSMode == mtls.ModeOff {
 			return true
@@ -85,7 +85,7 @@ func handleMTLSRemoveCA(w http.ResponseWriter, r *http.Request) {
 	}
 
 	inUse := []string{}
-	dynamicProxyRouter.ProxyEndpoints.Range(func(_, value interface{}) bool {
+	dynamicProxyRouter.ProxyEndpoints.Range(func(_, value any) bool {
 		ept, ok := value.(*dynamicproxy.ProxyEndpoint)
 		if !ok || ept.TlsOptions == nil || ept.TlsOptions.MTLSMode == "" || ept.TlsOptions.MTLSMode == mtls.ModeOff {
 			return true
@@ -166,7 +166,9 @@ func handleMTLSSetHostConfig(w http.ResponseWriter, r *http.Request) {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
-	dynamicProxyRouter.AddProxyRouteToRuntime(readyRoutingRule)
+	if err := dynamicProxyRouter.AddProxyRouteToRuntime(readyRoutingRule); err != nil {
+		SystemWideLogger.PrintAndLog("mtls", "Failed to add route to runtime", err)
+	}
 
 	if err := SaveReverseProxyConfig(ept); err != nil {
 		utils.SendErrorResponse(w, "Failed to save mTLS config: "+err.Error())

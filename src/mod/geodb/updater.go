@@ -105,14 +105,20 @@ func newUpdater(store *Store) *Updater {
 		return thisUpdater
 	}
 
-	store.sysdb.NewTable(geodbUpdaterTable)
+	if err := store.sysdb.NewTable(geodbUpdaterTable); err != nil {
+		store.log("Failed to create geodb updater table", err)
+	}
 
 	lastUpdateTime := int64(0)
-	store.sysdb.Read(geodbUpdaterTable, geodbLastUpdateKey, &lastUpdateTime)
+	if err := store.sysdb.Read(geodbUpdaterTable, geodbLastUpdateKey, &lastUpdateTime); err != nil {
+		store.log("Failed to read geodb last update time from database", err)
+	}
 	thisUpdater.lastUpdateTime.Store(lastUpdateTime)
 
 	autoUpdate := false
-	store.sysdb.Read(geodbUpdaterTable, geodbAutoUpdateKey, &autoUpdate)
+	if err := store.sysdb.Read(geodbUpdaterTable, geodbAutoUpdateKey, &autoUpdate); err != nil {
+		store.log("Failed to read geodb auto update setting from database", err)
+	}
 	if autoUpdate {
 		thisUpdater.startScheduler()
 	}
@@ -208,7 +214,9 @@ func (u *Updater) UpdateNow() error {
 	u.lastUpdateError.Store("")
 	u.lastUpdateTime.Store(time.Now().Unix())
 	if u.store.sysdb != nil {
-		u.store.sysdb.Write(geodbUpdaterTable, geodbLastUpdateKey, u.lastUpdateTime.Load())
+		if err := u.store.sysdb.Write(geodbUpdaterTable, geodbLastUpdateKey, u.lastUpdateTime.Load()); err != nil {
+			u.store.log("Failed to write geodb last update time to database", err)
+		}
 	}
 	u.store.log("GeoIP database updated and reloaded", nil)
 	return nil
@@ -335,7 +343,7 @@ func downloadAndValidateGeoDBCsv(url string, savepath string) error {
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return errors.New("unexpected response from update server: " + resp.Status)
@@ -364,7 +372,7 @@ func downloadAndValidateGeoDBCsv(url string, savepath string) error {
 	}
 
 	if err = os.Rename(tmpFilepath, savepath); err != nil {
-		os.Remove(tmpFilepath)
+		_ = os.Remove(tmpFilepath)
 		return err
 	}
 
