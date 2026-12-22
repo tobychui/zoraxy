@@ -47,6 +47,14 @@ func (c *ProxyRelayInstance) connCopy(conn1 net.Conn, conn2 net.Conn, wg *sync.W
 	c.LogMsg("[←] close the connect at local:["+conn1.LocalAddr().String()+"] and remote:["+conn1.RemoteAddr().String()+"]", nil)
 }
 
+// isIPv4Pair reports whether both addresses can be written as IPv4 in a PROXY
+// header. This includes IPv4-mapped IPv6 addresses, which is how a dual-stack
+// listener may report its IPv4 clients. A header carries a single address
+// family, so any other pair has to be written as IPv6.
+func isIPv4Pair(src, dst net.IP) bool {
+	return src.To4() != nil && dst.To4() != nil
+}
+
 func WriteProxyProtocolHeader(dst net.Conn, src net.Conn, version ProxyProtocolVersion) error {
 	clientAddr, ok1 := src.RemoteAddr().(*net.TCPAddr)
 	proxyAddr, ok2 := src.LocalAddr().(*net.TCPAddr)
@@ -54,10 +62,15 @@ func WriteProxyProtocolHeader(dst net.Conn, src net.Conn, version ProxyProtocolV
 		return errors.New("invalid TCP address for proxy protocol")
 	}
 
+	transport := proxyproto.TCPv6
+	if isIPv4Pair(clientAddr.IP, proxyAddr.IP) {
+		transport = proxyproto.TCPv4
+	}
+
 	header := proxyproto.Header{
 		Version:           byte(convertProxyProtocolVersionToInt(version)),
 		Command:           proxyproto.PROXY,
-		TransportProtocol: proxyproto.TCPv4,
+		TransportProtocol: transport,
 		SourceAddr:        clientAddr,
 		DestinationAddr:   proxyAddr,
 	}

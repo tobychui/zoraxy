@@ -134,10 +134,15 @@ func (c *ProxyRelayInstance) CloseAllUDPConnections() {
 
 // Write Proxy Protocol v2 header to UDP connection
 func WriteProxyProtocolHeaderUDP(conn *net.UDPConn, srcAddr, dstAddr *net.UDPAddr) error {
+	transport := proxyproto.UDPv6
+	if isIPv4Pair(srcAddr.IP, dstAddr.IP) {
+		transport = proxyproto.UDPv4
+	}
+
 	header := proxyproto.Header{
 		Version:           byte(convertProxyProtocolVersionToInt(ProxyProtocolV2)),
 		Command:           proxyproto.PROXY,
-		TransportProtocol: proxyproto.UDPv4,
+		TransportProtocol: transport,
 		SourceAddr:        srcAddr,
 		DestinationAddr:   dstAddr,
 	}
@@ -220,7 +225,9 @@ func (c *ProxyRelayInstance) ForwardUDP(address1, address2 string, stopChan chan
 
 			// Send Proxy Protocol header if enabled
 			if c.ProxyProtocolVersion == ProxyProtocolV2 {
-				_ = WriteProxyProtocolHeaderUDP(conn.ServerConn, cliaddr, targetAddr)
+				if err := WriteProxyProtocolHeaderUDP(conn.ServerConn, cliaddr, targetAddr); err != nil {
+					c.LogMsg("[UDP] Write proxy protocol header failed for client "+saddr, err)
+				}
 			}
 		} else {
 			c.LogMsg("[UDP] Found connection for client "+saddr, nil)
