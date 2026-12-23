@@ -27,6 +27,7 @@ import (
 	"imuslab.com/zoraxy/mod/dynamicproxy/redirection"
 	"imuslab.com/zoraxy/mod/forwardproxy"
 	"imuslab.com/zoraxy/mod/geodb"
+	"imuslab.com/zoraxy/mod/info/accesslog"
 	"imuslab.com/zoraxy/mod/info/logger"
 	"imuslab.com/zoraxy/mod/info/logviewer"
 	"imuslab.com/zoraxy/mod/mdns"
@@ -197,4 +198,5 @@ var (
 	DockerUXOptimizer *dockerux.UXOptimizer // Docker user experience optimizer, community contribution only
 	SystemWideLogger  *logger.Logger        // Logger for Zoraxy
 	LogViewer         *logviewer.Viewer     // Log viewer HTTP handlers
+	AccessLog         *accesslog.Log        // Reader of the JSON access log
 )

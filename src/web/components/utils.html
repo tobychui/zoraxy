@@ -135,9 +135,9 @@
           <br />
           <small
             >Requests are written to access.log and system messages to
-            system.log in the log folder, one JSON object per line, for log
-            analysis tools. Enable log rotation or set the days to keep to limit
-            their size.</small
+            system.log in the log folder, one JSON object per line. The Access
+            Log Viewer and log analysis tools read them. Enable log rotation or
+            set the days to keep to limit their size.</small
           >
         </div>
         <div class="field">
@@ -238,7 +238,10 @@
 
     <!-- Log Viewer -->
     <h3>System Log Viewer</h3>
-    <p>View and download Zoraxy log</p>
+    <p>
+      View and download the old text log (deprecated). The JSON access log has
+      its own page, Access Log Viewer.
+    </p>
     <a class="ui basic button" href="snippet/logview.html" target="_blank"
       ><i class="ui blue file icon"></i> Open Log Viewer</a
     >
