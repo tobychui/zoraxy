@@ -1,0 +1,39 @@
+# CrowdSec parser for the Zoraxy JSON access log (access.log)
+name: zoraxy-json-logs
+description: "Parse the Zoraxy JSON access log"
+filter: |
+  evt.Parsed.program == 'zoraxy' && evt.Parsed.message startsWith '{' &&
+  UnmarshalJSON(evt.Parsed.message, evt.Unmarshaled, 'zoraxy') in ['', nil] &&
+  evt.Unmarshaled.zoraxy.client_ip != nil && evt.Unmarshaled.zoraxy.method != nil
+onsuccess: next_stage
+statics:
+  - target: evt.StrTime
+    expression: evt.Unmarshaled.zoraxy.timestamp
+  - meta: log_type
+    value: http_access-log
+  - meta: service
+    value: http
+  - parsed: remote_addr
+    expression: evt.Unmarshaled.zoraxy.client_ip
+  - parsed: request
+    expression: evt.Unmarshaled.zoraxy.path
+  - parsed: verb
+    expression: evt.Unmarshaled.zoraxy.method
+  - parsed: status
+    expression: evt.Unmarshaled.zoraxy.status
+  - parsed: http_user_agent
+    expression: evt.Unmarshaled.zoraxy.user_agent
+  - parsed: target_server
+    expression: evt.Unmarshaled.zoraxy.host
+  - meta: source_ip
+    expression: evt.Unmarshaled.zoraxy.client_ip
+  - meta: http_path
+    expression: evt.Unmarshaled.zoraxy.path
+  - meta: http_verb
+    expression: evt.Unmarshaled.zoraxy.method
+  - meta: http_status
+    expression: evt.Unmarshaled.zoraxy.status
+  - meta: http_user_agent
+    expression: evt.Unmarshaled.zoraxy.user_agent
+  - meta: target_fqdn
+    expression: evt.Unmarshaled.zoraxy.host

@@ -1,0 +1,5 @@
+filenames:
+  # The log folder of your Zoraxy
+  - /opt/zoraxy/log/access.log
+labels:
+  type: zoraxy
