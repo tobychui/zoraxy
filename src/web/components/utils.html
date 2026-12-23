@@ -215,7 +215,7 @@
     <div class="ui divider"></div>
   </div>
   <div class="ui bottom attached tab segment utilitiesTabs" data-tab="utiltab3">
-    <h3>IP Address to CIDR</h3>
+    <h3>IPv4 Address to CIDR</h3>
     <p>
       No experience with CIDR notations? Here are some tools you can use to make
       setting up easier.
@@ -254,6 +254,52 @@
         </button>
       </div>
       <p>Results: <span id="ipRangeOutput">N/A</span></p>
+    </div>
+    <div class="ui divider"></div>
+    <h3>IPv6 Address to CIDR</h3>
+    <p>
+      Same tools for IPv6. Both full and shortened addresses (e.g. 2001:db8::1)
+      are accepted.
+    </p>
+    <div class="ui basic segment">
+      <h5><i class="chevron down icon"></i> IPv6 Range to CIDR Conversion</h5>
+      <div class="ui message">
+        <i class="info circle icon"></i> The result is the smallest single CIDR
+        that contains both addresses, so it can also cover addresses before or
+        after the given range.
+      </div>
+      <div class="ui input" style="width: 100%; max-width: 340px">
+        <input type="text" placeholder="Start IPv6" id="startIpv6Input" />
+      </div>
+      <div class="ui input" style="width: 100%; max-width: 340px">
+        <input type="text" placeholder="End IPv6" id="endIpv6Input" />
+      </div>
+      <br />
+      <button
+        style="margin-top: 0.6em"
+        class="ui basic button"
+        onclick="convertToIPv6CIDR()"
+      >
+        Convert
+      </button>
+      <p style="overflow-wrap: anywhere">
+        Results: <span id="ipv6CidrOutput">N/A</span>
+      </p>
+    </div>
+
+    <div class="ui basic segment">
+      <h5>
+        <i class="chevron down icon"></i> IPv6 CIDR to IP Range Conversion
+      </h5>
+      <div class="ui action input" style="width: 100%; max-width: 420px">
+        <input type="text" placeholder="IPv6 CIDR" id="ipv6CidrInput" />
+        <button class="ui basic button" onclick="convertToIPv6Range()">
+          Convert
+        </button>
+      </div>
+      <p style="overflow-wrap: anywhere">
+        Results: <span id="ipv6RangeOutput">N/A</span>
+      </p>
     </div>
     <div class="ui divider"></div>
     <h3>Geo-IP Lookup</h3>
@@ -919,6 +965,110 @@
     }
 
     return ipStart + "/" + cidr;
+  }
+
+  //IPv6 Range to CIDR Conversion
+  function convertToIPv6CIDR() {
+    const start = parseIPv6(document.getElementById("startIpv6Input").value);
+    const end = parseIPv6(document.getElementById("endIpv6Input").value);
+    const output = document.getElementById("ipv6CidrOutput");
+    if (start === null || end === null) {
+      output.textContent = `Invalid ${start === null ? "start" : "end"} IPv6 address`;
+      return;
+    }
+    const firstDiff = start.findIndex((group, i) => group !== end[i]);
+    if (firstDiff >= 0 && start[firstDiff] > end[firstDiff]) {
+      output.textContent = "Start IP must not be after end IP";
+      return;
+    }
+
+    //The prefix length is the number of leading bits both addresses share
+    const prefix =
+      firstDiff < 0
+        ? 128
+        : firstDiff * 16 +
+          Math.clz32(start[firstDiff] ^ end[firstDiff]) -
+          16;
+    const range = ipv6PrefixToRange(start, prefix);
+    output.innerHTML = `CIDR: ${range[0]}/${prefix} <br> (Cover range: ${range[0]} to ${range[1]})`;
+  }
+
+  //IPv6 CIDR to IP Range Conversion
+  function convertToIPv6Range() {
+    const parts = document.getElementById("ipv6CidrInput").value.split("/");
+    const output = document.getElementById("ipv6RangeOutput");
+    const groups = parseIPv6(parts[0]);
+    const prefix = (parts[1] || "").trim();
+    if (
+      parts.length !== 2 ||
+      groups === null ||
+      !/^\d{1,3}$/.test(prefix) ||
+      Number(prefix) > 128
+    ) {
+      output.textContent = "Invalid IPv6 CIDR (e.g. 2001:db8::/32)";
+      return;
+    }
+    const range = ipv6PrefixToRange(groups, Number(prefix));
+    output.innerHTML = `Start IP: ${range[0]}<br>End IP: ${range[1]}`;
+  }
+
+  //Parse an IPv6 address into its eight 16-bit groups, return null if invalid
+  function parseIPv6(ip) {
+    ip = ip.trim();
+    //Rewrite a dotted IPv4 tail (e.g. ::ffff:192.0.2.1) as two hex groups
+    const v4Tail = ip.match(/^(.*:)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if (v4Tail) {
+      const bytes = v4Tail.slice(2).map(Number);
+      if (bytes.some((b) => b > 255)) return null;
+      const high = (bytes[0] << 8) | bytes[1];
+      const low = (bytes[2] << 8) | bytes[3];
+      ip = v4Tail[1] + high.toString(16) + ":" + low.toString(16);
+    }
+
+    const halves = ip.split("::");
+    if (halves.length > 2) return null;
+    const [head, tail] = [halves[0], halves[1] || ""].map((half) =>
+      half === "" ? [] : half.split(":"),
+    );
+    const missing = 8 - head.length - tail.length;
+    if (halves.length === 2 ? missing < 1 : missing !== 0) return null;
+
+    const groups = [...head, ...Array(missing).fill("0"), ...tail];
+    if (!groups.every((group) => /^[0-9a-f]{1,4}$/i.test(group))) return null;
+    return groups.map((group) => parseInt(group, 16));
+  }
+
+  //Get the first and last address of the network containing the given address
+  function ipv6PrefixToRange(groups, prefix) {
+    const hostMasks = groups.map((_, i) => {
+      const networkBits = Math.min(Math.max(prefix - i * 16, 0), 16);
+      return 0xffff >> networkBits;
+    });
+    return [
+      formatIPv6(groups.map((group, i) => group & ~hostMasks[i])),
+      formatIPv6(groups.map((group, i) => group | hostMasks[i])),
+    ];
+  }
+
+  //Format eight 16-bit groups, shortening the longest run of zeros to ::
+  function formatIPv6(groups) {
+    let bestStart = 0;
+    let bestLength = 0;
+    for (let i = 0; i < 8; i++) {
+      let length = 0;
+      while (i + length < 8 && groups[i + length] === 0) length++;
+      if (length > bestLength) {
+        bestStart = i;
+        bestLength = length;
+      }
+    }
+    const hex = groups.map((group) => group.toString(16));
+    if (bestLength < 2) return hex.join(":");
+    return (
+      hex.slice(0, bestStart).join(":") +
+      "::" +
+      hex.slice(bestStart + bestLength).join(":")
+    );
   }
 
   function ip2long(argIP) {
