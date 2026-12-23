@@ -2,6 +2,7 @@ package logger
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -77,6 +78,48 @@ func TestAccessLogPrivacy(t *testing.T) {
 	}
 }
 
+func TestSystemLog(t *testing.T) {
+	l := newJSONTestLogger(t, LogConfig{MaxSize: "0", AccessLog: true})
+	l.Log("cert-renew", "first\nsecond \"quoted\"", errors.New("no answer"), false)
+	entry := readLastEntry(t, l, "system.log")
+	if entry["level"] != "error" || entry["source"] != "cert-renew" || entry["message"] != "first\nsecond \"quoted\"" || entry["error"] != "no answer" {
+		t.Errorf("got %v", entry)
+	}
+	if _, err := time.Parse(time.RFC3339, entry["timestamp"]); err != nil {
+		t.Error(err)
+	}
+	l.Log("internal", "started", nil, false)
+	if entry := readLastEntry(t, l, "system.log"); entry["level"] != "info" || entry["error"] != "" {
+		t.Errorf("got %v", entry)
+	}
+}
+
+func TestTextLogOff(t *testing.T) {
+	size := func(l *Logger) int64 {
+		info, err := os.Stat(l.CurrentLogFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info.Size()
+	}
+	l := newJSONTestLogger(t, LogConfig{MaxSize: "0", AccessLog: true, TextLogOff: true})
+	l.Log("internal", "message", nil, false)
+	logTestRequest(l, "/", "203.0.113.77")
+	time.Sleep(100 * time.Millisecond) // The text log is written asynchronously
+	if size(l) != 0 {
+		t.Error("the text log is still written")
+	}
+	readLastEntry(t, l, "access.log")
+	readLastEntry(t, l, "system.log")
+
+	// Without the JSON logs the text log stays on
+	l = newJSONTestLogger(t, LogConfig{MaxSize: "0", TextLogOff: true})
+	l.Log("internal", "message", nil, false)
+	if size(l) == 0 {
+		t.Error("nothing is logged")
+	}
+}
+
 func TestUnknownHostIsOptional(t *testing.T) {
 	for _, enabled := range []bool{false, true} {
 		l := newJSONTestLogger(t, LogConfig{MaxSize: "0", AccessLog: true, LogUnknownHosts: enabled})
@@ -93,17 +136,18 @@ func TestUnknownHostIsOptional(t *testing.T) {
 func TestRetention(t *testing.T) {
 	l := newJSONTestLogger(t, LogConfig{MaxSize: "0", AccessLog: true, RetentionDays: 7})
 	now := time.Now()
-	archive := func(days int, extension string) string {
-		return filepath.Join(l.LogFolder, "access."+now.AddDate(0, 0, -days).Add(time.Minute).Format(archiveTime)+extension)
+	archive := func(name string, days int, extension string) string {
+		return filepath.Join(l.LogFolder, name+"."+now.AddDate(0, 0, -days).Add(time.Minute).Format(archiveTime)+extension)
 	}
-	keep := []string{archive(7, ".log"), filepath.Join(l.LogFolder, "zr_2020-1.20200101-000000.log"), filepath.Join(l.LogFolder, "access.20201399-000000.log")}
-	remove := []string{archive(8, ".log"), archive(30, ".log.gz")}
+	keep := []string{archive("access", 7, ".log"), archive("system", 2, ".log.gz"), filepath.Join(l.LogFolder, "zr_2020-1.20200101-000000.log"), filepath.Join(l.LogFolder, "access.20201399-000000.log")}
+	remove := []string{archive("access", 8, ".log"), archive("access", 30, ".log.gz"), archive("system", 8, ".log")}
 	for _, name := range append(append([]string{}, keep...), remove...) {
 		if err := os.WriteFile(name, []byte("{}\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
 	l.access.maintain()
+	l.system.maintain()
 	for _, name := range keep {
 		if _, err := os.Stat(name); err != nil {
 			t.Errorf("removed too early: %v", err)
@@ -148,6 +192,8 @@ func TestLogConfigValidation(t *testing.T) {
 	l := newJSONTestLogger(t, LogConfig{MaxSize: "0"})
 	for body, ok := range map[string]bool{
 		`{"maxSize":"0","maxBackups":1}`:                                       true,
+		`{"maxSize":"0","maxBackups":1,"accessLog":true,"textLogOff":true}`:    true,
+		`{"maxSize":"0","maxBackups":1,"textLogOff":true}`:                     false,
 		`{"maxSize":"0","maxBackups":1,"retentionDays":-1}`:                    false,
 		`{"maxSize":"0","maxBackups":1,"retentionDays":9999999999}`:            false,
 		`{"maxSize":"0","maxBackups":1,"accessLog":true,"retentionDays":3650}`: true,

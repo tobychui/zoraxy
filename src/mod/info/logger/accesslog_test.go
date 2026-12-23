@@ -330,9 +330,9 @@ func TestAccessLogCleanup(t *testing.T) {
 	} {
 		writeTestFile(t, filepath.Join(folder, name), now)
 	}
-	cleanupAccessLogArchives(folder, 0) // Keeps all of them
+	cleanupAccessLogArchives(folder, accessLogName, 0) // Keeps all of them
 	assertFileExists(t, filepath.Join(folder, "access.20260101-000000.log.gz"))
-	cleanupAccessLogArchives(folder, 2)
+	cleanupAccessLogArchives(folder, accessLogName, 2)
 	assertFileMissing(t, filepath.Join(folder, "access.20260101-000000.log.gz"))
 	for _, name := range []string{"access.20260201-000000.log", "access.20260301-000000.log.gz", "access.log", "access.old.log", "zr_2026-1.log"} {
 		assertFileExists(t, filepath.Join(folder, name))

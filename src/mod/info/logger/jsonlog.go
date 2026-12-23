@@ -1,10 +1,10 @@
 package logger
 
 /*
-	JSON Access Log Options
+	JSON Log Options
 
-	What the access log leaves out and how long it is kept. The text log
-	(zr_YYYY-M.log) is not changed by any of them.
+	Retention, privacy and system messages of the JSON logs. The text log
+	(zr_YYYY-M.log) is deprecated and is not changed by any of them.
 */
 
 import (
@@ -18,9 +18,36 @@ import (
 )
 
 const (
+	systemLogName    = "system"
 	maxRetentionDays = 3650
 	archiveTime      = "20060102-150405"
 )
+
+// systemLogEntry is a line of the system log
+type systemLogEntry struct {
+	Timestamp string `json:"timestamp"` // RFC 3339 with UTC offset
+	Level     string `json:"level"`     // info or error
+	Source    string `json:"source"`    // Part of Zoraxy that wrote the message
+	Message   string `json:"message"`
+	Error     string `json:"error"` // Empty if the level is info
+}
+
+func (l *Logger) logSystemEntry(source string, message string, originalError error) {
+	if l.system == nil || !l.system.enabled.Load() {
+		return
+	}
+	entry := systemLogEntry{
+		Timestamp: time.Now().Format("2006-01-02T15:04:05.000-07:00"),
+		Level:     "info",
+		Source:    source,
+		Message:   message,
+	}
+	if originalError != nil {
+		entry.Level = "error"
+		entry.Error = originalError.Error()
+	}
+	l.system.write(&entry)
+}
 
 // LogUnknownHost adds a request for a host without proxy rule to the access log, if that is
 // turned on. The text log never had these requests.
@@ -29,6 +56,11 @@ func (l *Logger) LogUnknownHost(r *http.Request, statusCode int, clientIP string
 		return
 	}
 	markLogged(r, "root-notfound", statusCode, "", clientIP)
+}
+
+// isTextLogOff reports whether the text log is turned off, see LogConfig.TextLogOff
+func (l *Logger) isTextLogOff() bool {
+	return l.textLogOff != nil && l.textLogOff.Load()
 }
 
 func (a *accessLog) setOptions(config *LogConfig) {
@@ -72,22 +104,22 @@ func (a *accessLog) maintain() {
 			log.Println("Access log rotation error:", err)
 		}
 	}
-	removeExpiredArchives(filepath.Dir(a.filename), a.retention, time.Now())
+	removeExpiredArchives(filepath.Dir(a.filename), a.name, a.retention, time.Now())
 }
 
 // removeExpiredArchives removes the archives that were closed more than the given number
 // of days ago. 0 keeps all of them.
-func removeExpiredArchives(folder string, days int, now time.Time) {
+func removeExpiredArchives(folder string, name string, days int, now time.Time) {
 	if days <= 0 {
 		return
 	}
-	archives, err := filepath.Glob(filepath.Join(folder, accessLogName+".????????-??????.log*"))
+	archives, err := filepath.Glob(filepath.Join(folder, name+".????????-??????.log*"))
 	if err != nil {
 		return
 	}
 	limit := now.AddDate(0, 0, -days)
 	for _, archive := range archives {
-		stamp, _, _ := strings.Cut(strings.TrimPrefix(filepath.Base(archive), accessLogName+"."), ".")
+		stamp, _, _ := strings.Cut(strings.TrimPrefix(filepath.Base(archive), name+"."), ".")
 		closed, err := time.ParseInLocation(archiveTime, stamp, time.Local)
 		if err != nil || !closed.Before(limit) {
 			continue

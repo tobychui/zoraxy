@@ -17,13 +17,16 @@ type LogConfig struct {
 	MaxSize    string `json:"maxSize"`    // Maximum size as string (e.g., "200M", "10K")
 	MaxBackups int    `json:"maxBackups"` // Maximum number of backup files to keep
 	Compress   bool   `json:"compress"`   // Whether to compress rotated logs
-	AccessLog  bool   `json:"accessLog"`  // Whether to also write requests to the JSON access log
+	AccessLog  bool   `json:"accessLog"`  // Whether to also write requests and system messages as JSON
 
-	// Options of the JSON access log, they do not change the text log
-	RetentionDays   int  `json:"retentionDays"`   // Days to keep the archives, 0 for no limit
+	// Options of the JSON logs, they do not change the text log
+	RetentionDays   int  `json:"retentionDays"`   // Days to keep archived JSON logs, 0 for no limit
 	AnonymizeIP     bool `json:"anonymizeIP"`     // Whether to cut client addresses to their network
 	StripQuery      bool `json:"stripQuery"`      // Whether to leave out query strings
 	LogUnknownHosts bool `json:"logUnknownHosts"` // Whether to log requests for unknown hosts answered with the not found page
+
+	// Deprecated: the text log will be removed. This turns it off now, it needs AccessLog
+	TextLogOff bool `json:"textLogOff"`
 }
 
 // LoadLogConfig loads the log configuration from the config file
@@ -107,7 +110,13 @@ func (l *Logger) ApplyLogConfig(config *LogConfig) error {
 
 	l.SetRotateOption(rotateOption)
 	l.access.setOptions(config)
-	return l.setAccessLog(config.AccessLog, *rotateOption)
+	l.system.setOptions(config)
+	err = l.setAccessLog(config.AccessLog, *rotateOption)
+	// Keep the text log if there would be no log at all
+	if l.textLogOff != nil {
+		l.textLogOff.Store(config.TextLogOff && config.AccessLog && err == nil)
+	}
+	return err
 }
 
 // HandleGetLogConfig handles GET /api/logger/config
@@ -157,6 +166,10 @@ func HandleUpdateLogConfig(configPath string, logger *Logger) http.HandlerFunc {
 			utils.SendErrorResponse(w, "retentionDays must be between 0 and "+strconv.Itoa(maxRetentionDays))
 			return
 		}
+		if config.TextLogOff && !config.AccessLog {
+			utils.SendErrorResponse(w, "the text log can only be turned off if the JSON logs are on")
+			return
+		}
 
 		// Save config
 		if err := SaveLogConfig(configPath, &config); err != nil {
@@ -171,8 +184,8 @@ func HandleUpdateLogConfig(configPath string, logger *Logger) http.HandlerFunc {
 		}
 
 		// Pretty print config as key: value pairs
-		configStr := fmt.Sprintf("enabled=%t, maxSize=%s, maxBackups=%d, compress=%t, accessLog=%t, retentionDays=%d, anonymizeIP=%t, stripQuery=%t, logUnknownHosts=%t",
-			config.Enabled, config.MaxSize, config.MaxBackups, config.Compress, config.AccessLog, config.RetentionDays, config.AnonymizeIP, config.StripQuery, config.LogUnknownHosts)
+		configStr := fmt.Sprintf("enabled=%t, maxSize=%s, maxBackups=%d, compress=%t, accessLog=%t, retentionDays=%d, anonymizeIP=%t, stripQuery=%t, logUnknownHosts=%t, textLogOff=%t",
+			config.Enabled, config.MaxSize, config.MaxBackups, config.Compress, config.AccessLog, config.RetentionDays, config.AnonymizeIP, config.StripQuery, config.LogUnknownHosts, config.TextLogOff)
 		logger.PrintAndLog("logger", "Updated log rotation setting: "+configStr, nil)
 		utils.SendOK(w)
 	}

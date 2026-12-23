@@ -130,19 +130,18 @@
         <div class="field">
           <div class="ui checkbox">
             <input type="checkbox" id="logAccessLogEnabled" name="accessLog" />
-            <label>Enable JSON Access Log</label>
+            <label>Enable JSON Logs</label>
           </div>
           <br />
           <small
-            >When enabled, requests are also written to access.log in the log
-            folder, one JSON object per line, for log analysis tools. It adds
-            bytes sent, response times, referrer, HTTP version and user name.
-            Enable log rotation or set the days to keep to limit its
-            size.</small
+            >Requests are written to access.log and system messages to
+            system.log in the log folder, one JSON object per line, for log
+            analysis tools. Enable log rotation or set the days to keep to limit
+            their size.</small
           >
         </div>
         <div class="field">
-          <label>Days to Keep the JSON Access Log</label>
+          <label>Days to Keep JSON Logs</label>
           <input
             type="number"
             id="logRetentionDays"
@@ -160,7 +159,7 @@
         <div class="field">
           <div class="ui checkbox">
             <input type="checkbox" id="logAnonymizeIP" name="anonymizeIP" />
-            <label>Shorten Client Addresses in the JSON Access Log</label>
+            <label>Shorten Client Addresses in JSON Logs</label>
           </div>
           <br />
           <small
@@ -172,7 +171,7 @@
         <div class="field">
           <div class="ui checkbox">
             <input type="checkbox" id="logStripQuery" name="stripQuery" />
-            <label>Leave Out Query Strings in the JSON Access Log</label>
+            <label>Leave Out Query Strings in JSON Logs</label>
           </div>
           <br />
           <small
@@ -187,13 +186,25 @@
               id="logUnknownHosts"
               name="logUnknownHosts"
             />
-            <label>Add Requests for Unknown Hosts to the JSON Access Log</label>
+            <label>Log Requests for Unknown Hosts in JSON Logs</label>
           </div>
           <br />
           <small
             >Adds requests that no proxy rule matches when the default site is
             the 404 page, e.g. to block scanners. This can be a lot of
             requests.</small
+          >
+        </div>
+        <div class="field">
+          <div class="ui checkbox">
+            <input type="checkbox" id="logTextLogOff" name="textLogOff" />
+            <label>Turn Off the Old Text Log</label>
+          </div>
+          <br />
+          <small
+            >The text log (zr_*.log) is deprecated and will be removed. Turn it
+            off once nothing else reads it. It has full addresses and query
+            strings, whatever is set above.</small
           >
         </div>
         <button class="ui basic button" type="submit">
@@ -988,6 +999,7 @@
       $("#logAnonymizeIP").prop("checked", data.anonymizeIP);
       $("#logStripQuery").prop("checked", data.stripQuery);
       $("#logUnknownHosts").prop("checked", data.logUnknownHosts);
+      $("#logTextLogOff").prop("checked", data.textLogOff);
       // Re-initialize checkboxes after setting values
       $(".ui.checkbox").checkbox();
     }).fail(function (xhr, status, error) {
@@ -1006,6 +1018,7 @@
       anonymizeIP: $("#logAnonymizeIP").is(":checked"),
       stripQuery: $("#logStripQuery").is(":checked"),
       logUnknownHosts: $("#logUnknownHosts").is(":checked"),
+      textLogOff: $("#logTextLogOff").is(":checked"),
     };
 
     // Validate maxSize format

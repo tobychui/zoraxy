@@ -20,6 +20,9 @@ import (
 // (X-Forwarded-For, X-Real-IP, etc.) cannot be used to spoof the logged source IP.
 func (l *Logger) LogHTTPRequest(r *http.Request, reqclass string, statusCode int, downstreamHostname string, upstreamHostname string, clientIP string) {
 	markLogged(r, reqclass, statusCode, upstreamHostname, clientIP)
+	if l.isTextLogOff() {
+		return
+	}
 	go func() {
 		l.ValidateAndUpdateLogFilepath()
 		if l.logger == nil || l.file == nil {

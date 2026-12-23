@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -28,7 +29,9 @@ type Logger struct {
 	logRotateTicker *time.Ticker
 	logger          *log.Logger
 	file            *os.File
-	access          *accessLog // Optional JSON access log, see accesslog.go. Nil if not logging to file
+	access          *accessLog   // Optional JSON access log, see accesslog.go. Nil if not logging to file
+	system          *accessLog   // System messages as JSON, turned on together with the access log
+	textLogOff      *atomic.Bool // The text log is no longer written, see LogConfig.TextLogOff
 }
 
 // Create a new logger that log to files
@@ -41,7 +44,10 @@ func NewLogger(logFilePrefix string, logFolder string) (*Logger, error) {
 	thisLogger := Logger{
 		Prefix:    logFilePrefix,
 		LogFolder: logFolder,
-		access:    &accessLog{},
+		access:    &accessLog{name: accessLogName},
+		system:    &accessLog{name: systemLogName},
+
+		textLogOff: &atomic.Bool{},
 	}
 
 	// Create the log file if not exists
@@ -62,6 +68,7 @@ func NewLogger(logFilePrefix string, logFolder string) (*Logger, error) {
 				log.Println("Log rotation error: ", err.Error())
 			}
 			thisLogger.access.maintain()
+			thisLogger.system.maintain()
 		}
 	}()
 
@@ -111,7 +118,11 @@ func (l *Logger) Println(v ...any) {
 }
 
 func (l *Logger) Log(title string, errorMessage string, originalError error, copyToSTDOUT bool) {
-	l.ValidateAndUpdateLogFilepath()
+	l.logSystemEntry(title, errorMessage, originalError)
+	textLogOff := l.isTextLogOff()
+	if !textLogOff {
+		l.ValidateAndUpdateLogFilepath()
+	}
 	logLine := "[" + time.Now().Format("2006-01-02 15:04:05.000000") + "] [" + toSingleLine(title) + "] "
 	if originalError == nil {
 		logLine += "[system:info] " + toSingleLine(errorMessage)
@@ -124,7 +135,7 @@ func (l *Logger) Log(title string, errorMessage string, originalError error, cop
 		fmt.Println(logLine)
 	}
 
-	if l.logger != nil {
+	if l.logger != nil && !textLogOff {
 		l.logger.Println(logLine)
 	}
 }

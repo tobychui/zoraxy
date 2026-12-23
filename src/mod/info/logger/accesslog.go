@@ -13,6 +13,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"net"
 	"net/http"
@@ -55,8 +56,9 @@ type accessLogEntry struct {
 	Log file
 */
 
-// accessLog is the file the access log is written to
+// accessLog is a file with one JSON object per line, used for access.log and system.log
 type accessLog struct {
+	name    string // Filename without extension
 	enabled atomic.Bool
 
 	// What to leave out of an entry, see jsonlog.go
@@ -79,7 +81,10 @@ type accessLog struct {
 
 // setAccessLog turns the access log on or off and applies the rotation options
 func (l *Logger) setAccessLog(enabled bool, rotate RotateOption) error {
-	a := l.access
+	return errors.Join(l.access.set(l.LogFolder, enabled, rotate), l.system.set(l.LogFolder, enabled, rotate))
+}
+
+func (a *accessLog) set(folder string, enabled bool, rotate RotateOption) error {
 	if a == nil {
 		// Logging to file is disabled
 		return nil
@@ -91,7 +96,7 @@ func (l *Logger) setAccessLog(enabled bool, rotate RotateOption) error {
 		a.close()
 		return nil
 	}
-	a.filename = filepath.Join(l.LogFolder, accessLogName+".log")
+	a.filename = filepath.Join(folder, a.name+".log")
 	a.enabled.Store(true) // Also if the file cannot be opened now, write tries it again
 	if a.file == nil {
 		return a.open()
@@ -101,13 +106,15 @@ func (l *Logger) setAccessLog(enabled bool, rotate RotateOption) error {
 
 // closeAccessLog stops the access log and waits for the archives being compressed
 func (l *Logger) closeAccessLog() {
-	if l.access == nil {
-		return
+	for _, a := range []*accessLog{l.access, l.system} {
+		if a == nil {
+			continue
+		}
+		a.mu.Lock()
+		a.close()
+		a.mu.Unlock()
+		a.archives.Wait()
 	}
-	l.access.mu.Lock()
-	l.access.close()
-	l.access.mu.Unlock()
-	l.access.archives.Wait()
 }
 
 func (a *accessLog) open() error {
@@ -137,7 +144,7 @@ func (a *accessLog) close() {
 }
 
 // write appends an entry to the file
-func (a *accessLog) write(entry *accessLogEntry) {
+func (a *accessLog) write(entry any) {
 	var line bytes.Buffer
 	encoder := json.NewEncoder(&line) // Escapes control characters, replaces invalid UTF-8 and ends with a line break
 	encoder.SetEscapeHTML(false)
@@ -185,7 +192,7 @@ func (a *accessLog) reportWriteError(err error) {
 // rotateFile renames the current file and starts a new one. The caller holds the lock.
 func (a *accessLog) rotateFile() error {
 	folder := filepath.Dir(a.filename)
-	archive := filepath.Join(folder, accessLogName+"."+time.Now().Format("20060102-150405")+".log")
+	archive := filepath.Join(folder, a.name+"."+time.Now().Format("20060102-150405")+".log")
 	for _, existing := range []string{archive, archive + ".gz"} {
 		if _, err := os.Lstat(existing); err == nil {
 			// Already rotated within this second, continue with the current file
@@ -220,16 +227,16 @@ func (a *accessLog) rotateFile() error {
 			}
 		}
 		if rotate.Enabled {
-			cleanupAccessLogArchives(folder, rotate.MaxBackups)
+			cleanupAccessLogArchives(folder, a.name, rotate.MaxBackups)
 		}
-		removeExpiredArchives(folder, retention, time.Now())
+		removeExpiredArchives(folder, a.name, retention, time.Now())
 	}()
 	return nil
 }
 
 // cleanupAccessLogArchives removes the oldest archives, maxBackups <= 0 keeps all of them
-func cleanupAccessLogArchives(folder string, maxBackups int) {
-	archives, err := filepath.Glob(filepath.Join(folder, accessLogName+".????????-??????.log*"))
+func cleanupAccessLogArchives(folder string, name string, maxBackups int) {
+	archives, err := filepath.Glob(filepath.Join(folder, name+".????????-??????.log*"))
 	if err != nil || maxBackups <= 0 || len(archives) <= maxBackups {
 		return
 	}
