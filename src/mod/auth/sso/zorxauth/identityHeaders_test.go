@@ -3,8 +3,12 @@ package zorxauth
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"imuslab.com/zoraxy/mod/info/logger"
 )
 
 // spoofedRequest returns a request carrying client supplied identity headers
@@ -183,5 +187,31 @@ func TestValidateIdentityHeaderNames(t *testing.T) {
 		if strings.ContainsAny(err.Error(), "\"\\") {
 			t.Errorf("%s: error message is not JSON safe: %s", name, err.Error())
 		}
+	}
+}
+
+func TestSetAuthHeadersSetsAccessLogUser(t *testing.T) {
+	folder := t.TempDir()
+	l, err := logger.NewLogger("zr", folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	if err := l.ApplyLogConfig(&logger.LogConfig{MaxSize: "10M", AccessLog: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	ar := &AuthRouter{Options: getDefaultOptions()}
+	_, r, done := l.TrackRequest(httptest.NewRecorder(), spoofedRequest())
+	ar.setAuthHeaders(r, &User{ID: "user-uuid", Username: "alice"})
+	l.LogHTTPRequest(r, "host-http", http.StatusOK, "app.example.com", "", "192.0.2.1")
+	done()
+
+	line, err := os.ReadFile(filepath.Join(folder, "access.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(line), `"remote_user":"alice"`) {
+		t.Errorf("access log should have the authenticated user, got %s", line)
 	}
 }

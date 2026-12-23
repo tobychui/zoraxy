@@ -28,6 +28,7 @@ import (
 	"regexp"
 	"strings"
 
+	"imuslab.com/zoraxy/mod/info/logger"
 	"imuslab.com/zoraxy/mod/utils"
 )
 
@@ -160,6 +161,7 @@ func (ar *AuthRouter) setAuthHeaders(r *http.Request, user *User) {
 	ar.StripIdentityHeaders(r)
 	names := ar.identityHeaderNames()
 
+	logger.SetRemoteUser(r, user.Username)
 	r.Header.Set("X-Auth-Method", "zoraxy_sso")
 	r.Header.Set("Remote-User", headerSafeValue(user.Username)) // Authelia compatibility
 	r.Header.Set("Remote-Name", headerSafeValue(user.Username)) // Authelia compatibility

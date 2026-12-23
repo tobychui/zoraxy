@@ -78,7 +78,7 @@
   <div class="ui bottom attached tab segment utilitiesTabs" data-tab="utiltab2">
     <!-- Log Settings -->
     <h3>Log Settings</h3>
-    <p>Configure log rotation settings for the system logger</p>
+    <p>Configure log rotation and access log settings for the system logger</p>
     <div class="ui basic segment">
       <form id="log-settings-form" class="ui form">
         <div class="field">
@@ -125,6 +125,19 @@
           <small
             >When enabled, rotated log files will be compressed using ZIP
             format.</small
+          >
+        </div>
+        <div class="field">
+          <div class="ui checkbox">
+            <input type="checkbox" id="logAccessLogEnabled" name="accessLog" />
+            <label>Enable JSON Access Log</label>
+          </div>
+          <br />
+          <small
+            >When enabled, requests are also written to access.log in the log
+            folder, one JSON object per line, for log analysis tools. It adds
+            bytes sent, response times, referrer, HTTP version and user name.
+            Enable log rotation to limit its size.</small
           >
         </div>
         <button class="ui basic button" type="submit">
@@ -914,6 +927,7 @@
       $("#logMaxSize").val(data.maxSize);
       $("#logMaxBackups").val(data.maxBackups || 16);
       $("#logCompressionEnabled").prop("checked", data.compress);
+      $("#logAccessLogEnabled").prop("checked", data.accessLog);
       // Re-initialize checkboxes after setting values
       $(".ui.checkbox").checkbox();
     }).fail(function (xhr, status, error) {
@@ -927,6 +941,7 @@
       maxSize: $("#logMaxSize").val().trim(),
       maxBackups: parseInt($("#logMaxBackups").val()) || 16,
       compress: $("#logCompressionEnabled").is(":checked"),
+      accessLog: $("#logAccessLogEnabled").is(":checked"),
     };
 
     // Validate maxSize format

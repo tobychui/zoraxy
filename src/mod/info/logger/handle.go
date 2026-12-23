@@ -10,12 +10,13 @@ import (
 	"imuslab.com/zoraxy/mod/utils"
 )
 
-// LogConfig represents the log rotation configuration
+// LogConfig represents the log rotation and access log configuration
 type LogConfig struct {
 	Enabled    bool   `json:"enabled"`    // Whether log rotation is enabled
 	MaxSize    string `json:"maxSize"`    // Maximum size as string (e.g., "200M", "10K")
 	MaxBackups int    `json:"maxBackups"` // Maximum number of backup files to keep
 	Compress   bool   `json:"compress"`   // Whether to compress rotated logs
+	AccessLog  bool   `json:"accessLog"`  // Whether to also write requests to the JSON access log
 }
 
 // LoadLogConfig loads the log configuration from the config file
@@ -98,7 +99,7 @@ func (l *Logger) ApplyLogConfig(config *LogConfig) error {
 	}
 
 	l.SetRotateOption(rotateOption)
-	return nil
+	return l.setAccessLog(config.AccessLog, *rotateOption)
 }
 
 // HandleGetLogConfig handles GET /api/logger/config
@@ -157,7 +158,7 @@ func HandleUpdateLogConfig(configPath string, logger *Logger) http.HandlerFunc {
 		}
 
 		// Pretty print config as key: value pairs
-		configStr := fmt.Sprintf("enabled=%t, maxSize=%s, maxBackups=%d, compress=%t", config.Enabled, config.MaxSize, config.MaxBackups, config.Compress)
+		configStr := fmt.Sprintf("enabled=%t, maxSize=%s, maxBackups=%d, compress=%t, accessLog=%t", config.Enabled, config.MaxSize, config.MaxBackups, config.Compress, config.AccessLog)
 		logger.PrintAndLog("logger", "Updated log rotation setting: "+configStr, nil)
 		utils.SendOK(w)
 	}

@@ -6,6 +6,7 @@ import (
 	"regexp"
 
 	"imuslab.com/zoraxy/mod/auth"
+	"imuslab.com/zoraxy/mod/info/logger"
 	"imuslab.com/zoraxy/mod/netutils"
 	"imuslab.com/zoraxy/mod/pathmatch"
 	"imuslab.com/zoraxy/mod/utils"
@@ -194,6 +195,7 @@ func handleBasicAuth(w http.ResponseWriter, r *http.Request, pe *ProxyEndpoint) 
 
 			// Set the X-Remote-User header, replacing any alternative spelling of it
 			setBasicAuthIdentityHeaders(r, u)
+			logger.SetRemoteUser(r, u)
 			break
 		}
 	}

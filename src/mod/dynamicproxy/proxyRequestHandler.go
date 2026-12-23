@@ -16,6 +16,7 @@ import (
 	"imuslab.com/zoraxy/mod/dynamicproxy/errorpage"
 	"imuslab.com/zoraxy/mod/dynamicproxy/loadbalance"
 	"imuslab.com/zoraxy/mod/dynamicproxy/rewrite"
+	"imuslab.com/zoraxy/mod/info/logger"
 	"imuslab.com/zoraxy/mod/netutils"
 	"imuslab.com/zoraxy/mod/plugins"
 	"imuslab.com/zoraxy/mod/statistic"
@@ -497,6 +498,7 @@ func (router *Router) logRequestWithResponseInfoAs(r *http.Request, succ bool, s
 	// e.g. Redirection matching rule
 	if endpoint == nil || endpoint.shouldLogRequest(succ) {
 		// log the http request to file
+		logger.SetUpstreamTime(r, upstreamLatency)
 		router.Option.Logger.LogHTTPRequest(r, logClass, statusCode, originalHostname, upstreamHostname, clientIP)
 	}
 

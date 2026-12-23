@@ -31,6 +31,9 @@ import (
 */
 
 func (h *ProxyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w, r, done := h.Parent.Option.Logger.TrackRequest(w, r)
+	defer done()
+
 	/*
 		Special Routing Rules, bypass most of the limitations
 	*/

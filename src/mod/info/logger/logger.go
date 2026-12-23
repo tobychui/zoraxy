@@ -28,6 +28,7 @@ type Logger struct {
 	logRotateTicker *time.Ticker
 	logger          *log.Logger
 	file            *os.File
+	access          *accessLog // Optional JSON access log, see accesslog.go. Nil if not logging to file
 }
 
 // Create a new logger that log to files
@@ -40,6 +41,7 @@ func NewLogger(logFilePrefix string, logFolder string) (*Logger, error) {
 	thisLogger := Logger{
 		Prefix:    logFilePrefix,
 		LogFolder: logFolder,
+		access:    &accessLog{},
 	}
 
 	// Create the log file if not exists
@@ -169,6 +171,7 @@ func (l *Logger) ValidateAndUpdateLogFilepath() {
 }
 
 func (l *Logger) Close() {
+	l.closeAccessLog()
 	if l.file != nil {
 		if err := l.file.Close(); err != nil {
 			log.Println("Error closing log file:", err)
