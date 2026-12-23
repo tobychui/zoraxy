@@ -376,6 +376,7 @@ func RegisterAuthAPIs(requireAuth bool, targetMux *http.ServeMux) {
 			utils.SendErrorResponse(w, "Root management account already exists")
 		}
 	})
+	targetMux.HandleFunc("/api/auth/changeUsername", authAgent.HandleChangeUsername)
 	targetMux.HandleFunc("/api/auth/changePassword", func(w http.ResponseWriter, r *http.Request) {
 		username, err := authAgent.GetUserName(w, r)
 		if err != nil {
