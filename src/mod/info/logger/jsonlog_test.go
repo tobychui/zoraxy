@@ -131,6 +131,46 @@ func TestDailyFileWithRetention(t *testing.T) {
 	}
 }
 
+// The first check after a start does not wait for a request or for the hourly timer
+func TestRetentionAtStartup(t *testing.T) {
+	for _, enabled := range []bool{true, false} {
+		folder := t.TempDir()
+		now := time.Now()
+		write := func(name string, age int) string {
+			file := filepath.Join(folder, name)
+			if err := os.WriteFile(file, []byte("{}\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			modified := now.AddDate(0, 0, -age)
+			if err := os.Chtimes(file, modified, modified); err != nil {
+				t.Fatal(err)
+			}
+			return file
+		}
+		expired := write("access."+now.AddDate(0, 0, -8).Format(archiveTime)+".log.gz", 8)
+		current := write("access.log", 1)
+
+		l, err := NewLogger("zr", folder)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(l.Close)
+		if err := l.ApplyLogConfig(&LogConfig{MaxSize: "0", AccessLog: enabled, RetentionDays: 7}); err != nil {
+			t.Fatal(err)
+		}
+		l.RemoveExpiredLogs()
+		if _, err := os.Stat(expired); !os.IsNotExist(err) {
+			t.Errorf("enabled %t: the expired archive is still there", enabled)
+		}
+		if archives, _ := filepath.Glob(filepath.Join(folder, "access.*.log")); len(archives) != 1 {
+			t.Errorf("enabled %t: got archives %v", enabled, archives)
+		}
+		if info, err := os.Stat(current); err == nil && info.Size() > 0 {
+			t.Errorf("enabled %t: the old entries are still in the current file", enabled)
+		}
+	}
+}
+
 func TestLogConfigValidation(t *testing.T) {
 	l := newJSONTestLogger(t, LogConfig{MaxSize: "0"})
 	for body, ok := range map[string]bool{

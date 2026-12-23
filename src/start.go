@@ -99,6 +99,7 @@ func startupSequence() {
 			SystemWideLogger.Println("Log rotation is enabled, max log file size " + logConfig.MaxSize)
 		}
 		SystemWideLogger.Println("System wide logging is enabled")
+		l.RemoveExpiredLogs()
 	}
 
 	LogViewer = logviewer.NewLogViewer(&logviewer.ViewerOption{

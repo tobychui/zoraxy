@@ -46,7 +46,14 @@ func (a *accessLog) dayIsOver(today string) bool {
 	return a.retention > 0 && a.size > 0 && a.day != today
 }
 
+// RemoveExpiredLogs runs the retention check now instead of at the next full hour. Call it
+// once at startup, so that a server that restarts often does not keep its archives.
+func (l *Logger) RemoveExpiredLogs() {
+	l.access.maintain()
+}
+
 // maintain archives the last day and removes expired archives, also if nothing is logged
+// or if the access log is turned off
 func (a *accessLog) maintain() {
 	if a == nil {
 		return
@@ -60,8 +67,26 @@ func (a *accessLog) maintain() {
 		if err := a.rotateFile(); err != nil {
 			log.Println("Access log rotation error:", err)
 		}
+	} else if !a.enabled.Load() {
+		a.archiveLeftover()
 	}
 	removeExpiredArchives(filepath.Dir(a.filename), a.retention, time.Now())
+}
+
+// archiveLeftover archives the file that is left when the access log is turned off. Its last
+// entry is as old as the file, so that is the time in the name. The caller holds the lock.
+func (a *accessLog) archiveLeftover() {
+	info, err := os.Stat(a.filename)
+	if err != nil || info.Size() == 0 || dayOf(info.ModTime()) == dayOf(time.Now()) {
+		return
+	}
+	archive := filepath.Join(filepath.Dir(a.filename), accessLogName+"."+info.ModTime().Format(archiveTime)+".log")
+	if _, err := os.Lstat(archive); err == nil {
+		return
+	}
+	if err := os.Rename(a.filename, archive); err != nil {
+		log.Println("Unable to archive access log:", err)
+	}
 }
 
 // removeExpiredArchives removes the archives that were closed more than the given number

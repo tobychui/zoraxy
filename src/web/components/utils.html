@@ -152,8 +152,10 @@
             value="0"
           />
           <small
-            >Starts a new file every day and deletes archives older than this,
-            e.g. 14 for two weeks. Set to 0 for no time limit. If log rotation
+            >Starts a new file every day and deletes each archive this many days
+            after it was closed, e.g. 14 for two weeks. The name shows when the
+            archive was closed, usually the day after its entries, so they are
+            kept up to a day longer. Set to 0 for no time limit. If log rotation
             is on, the maximum number of backup files still applies.</small
           >
         </div>

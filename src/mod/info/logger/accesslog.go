@@ -84,11 +84,11 @@ func (l *Logger) setAccessLog(enabled bool, rotate RotateOption) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.rotate = rotate
+	a.filename = filepath.Join(l.LogFolder, accessLogName+".log")
 	if !enabled {
 		a.close()
 		return nil
 	}
-	a.filename = filepath.Join(l.LogFolder, accessLogName+".log")
 	a.enabled.Store(true) // Also if the file cannot be opened now, write tries it again
 	if a.file == nil {
 		return a.open()
