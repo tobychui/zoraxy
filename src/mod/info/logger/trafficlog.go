@@ -19,7 +19,7 @@ import (
 // aware resolver) instead of being derived here, so that untrusted proxy headers
 // (X-Forwarded-For, X-Real-IP, etc.) cannot be used to spoof the logged source IP.
 func (l *Logger) LogHTTPRequest(r *http.Request, reqclass string, statusCode int, downstreamHostname string, upstreamHostname string, clientIP string) {
-	markLogged(r, statusCode, clientIP)
+	markLogged(r, reqclass, statusCode, upstreamHostname, clientIP)
 	go func() {
 		l.ValidateAndUpdateLogFilepath()
 		if l.logger == nil || l.file == nil {

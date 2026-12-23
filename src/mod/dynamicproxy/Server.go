@@ -307,5 +307,8 @@ func (h *ProxyHandler) handleRootRouting(w http.ResponseWriter, r *http.Request)
 
 // Serve 404 page with template if exists
 func (h *ProxyHandler) serve404PageWithTemplate(w http.ResponseWriter, r *http.Request) {
+	if h.Parent.Root.shouldLogRequest(false) {
+		h.Parent.Option.Logger.LogUnknownHost(r, http.StatusNotFound, h.Parent.GetClientIPForEndpoint(r, h.Parent.Root))
+	}
 	h.Parent.errorPages().ServeErrorPage(w, errorpage.ActionNotFound, http.StatusNotFound)
 }

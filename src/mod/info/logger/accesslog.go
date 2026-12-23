@@ -47,6 +47,8 @@ type accessLogEntry struct {
 	RemoteUser   string `json:"remote_user"`   // Only set after a successful login
 	RequestTime  string `json:"request_time"`  // Seconds, from the request header to the end of the response
 	UpstreamTime string `json:"upstream_time"` // Seconds until the upstream sent its response header
+	Type         string `json:"type"`          // What handled the request, the same as [router:] in the traffic log
+	Upstream     string `json:"upstream"`      // Host the request was sent to
 }
 
 /*
@@ -58,8 +60,9 @@ type accessLog struct {
 	enabled atomic.Bool
 
 	// What to leave out of an entry, see jsonlog.go
-	anonymizeIP atomic.Bool
-	stripQuery  atomic.Bool
+	anonymizeIP     atomic.Bool
+	stripQuery      atomic.Bool
+	logUnknownHosts atomic.Bool
 
 	mu          sync.Mutex // Protects the fields below
 	filename    string
@@ -318,11 +321,13 @@ func SetUpstreamTime(r *http.Request, latency time.Duration) {
 
 // markLogged is called for every request written to the traffic log. A request can be
 // written there more than once, the first call is the one that handled it.
-func markLogged(r *http.Request, statusCode int, clientIP string) {
+func markLogged(r *http.Request, reqclass string, statusCode int, upstreamHostname string, clientIP string) {
 	if t := getTrackedRequest(r); t != nil && !t.logged {
 		t.logged = true
 		t.entry.Status = statusCode
 		t.entry.ClientIP = clientIP
+		t.entry.Type = reqclass
+		t.entry.Upstream = upstreamHostname
 	}
 }
 

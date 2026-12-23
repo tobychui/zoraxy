@@ -123,6 +123,8 @@ func TestAccessLogEntry(t *testing.T) {
 		"user_agent":    "agent \"quoted\"\nsecond line \x1b[31m \ufffd <b>",
 		"remote_user":   "alice",
 		"upstream_time": "0.002",
+		"type":          "host-http",
+		"upstream":      "",
 	}
 	for key, value := range want {
 		if got[key] != value {

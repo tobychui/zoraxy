@@ -9,6 +9,7 @@ package logger
 
 import (
 	"log"
+	"net/http"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -21,12 +22,22 @@ const (
 	archiveTime      = "20060102-150405"
 )
 
+// LogUnknownHost adds a request for a host without proxy rule to the access log, if that is
+// turned on. The text log never had these requests.
+func (l *Logger) LogUnknownHost(r *http.Request, statusCode int, clientIP string) {
+	if l == nil || l.access == nil || !l.access.logUnknownHosts.Load() {
+		return
+	}
+	markLogged(r, "root-notfound", statusCode, "", clientIP)
+}
+
 func (a *accessLog) setOptions(config *LogConfig) {
 	if a == nil {
 		return
 	}
 	a.anonymizeIP.Store(config.AnonymizeIP)
 	a.stripQuery.Store(config.StripQuery)
+	a.logUnknownHosts.Store(config.LogUnknownHosts)
 	a.mu.Lock()
 	a.retention = config.RetentionDays
 	a.mu.Unlock()

@@ -65,7 +65,7 @@ func TestAccessLogPrivacy(t *testing.T) {
 	l := newJSONTestLogger(t, LogConfig{MaxSize: "0", AccessLog: true})
 	logTestRequest(l, "/search?q=name", "203.0.113.77")
 	entry := readLastEntry(t, l, "access.log")
-	if entry["client_ip"] != "203.0.113.77" || entry["path"] != "/search?q=name" {
+	if entry["client_ip"] != "203.0.113.77" || entry["path"] != "/search?q=name" || entry["type"] != "host-http" || entry["upstream"] != "upstream.example.com" {
 		t.Errorf("got %v", entry)
 	}
 	if err := l.ApplyLogConfig(&LogConfig{MaxSize: "0", AccessLog: true, AnonymizeIP: true, StripQuery: true}); err != nil {
@@ -74,6 +74,19 @@ func TestAccessLogPrivacy(t *testing.T) {
 	logTestRequest(l, "/search?q=name", "203.0.113.77")
 	if entry := readLastEntry(t, l, "access.log"); entry["client_ip"] != "203.0.113.0" || entry["path"] != "/search" {
 		t.Errorf("got %v", entry)
+	}
+}
+
+func TestUnknownHostIsOptional(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		l := newJSONTestLogger(t, LogConfig{MaxSize: "0", AccessLog: true, LogUnknownHosts: enabled})
+		_, r, done := l.TrackRequest(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/.env", nil))
+		l.LogUnknownHost(r, http.StatusNotFound, "203.0.113.77")
+		done()
+		content, _ := os.ReadFile(filepath.Join(l.LogFolder, "access.log"))
+		if logged := strings.Contains(string(content), `"type":"root-notfound"`); logged != enabled {
+			t.Errorf("enabled %t: got %q", enabled, content)
+		}
 	}
 }
 

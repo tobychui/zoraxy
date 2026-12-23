@@ -20,9 +20,10 @@ type LogConfig struct {
 	AccessLog  bool   `json:"accessLog"`  // Whether to also write requests to the JSON access log
 
 	// Options of the JSON access log, they do not change the text log
-	RetentionDays int  `json:"retentionDays"` // Days to keep the archives, 0 for no limit
-	AnonymizeIP   bool `json:"anonymizeIP"`   // Whether to cut client addresses to their network
-	StripQuery    bool `json:"stripQuery"`    // Whether to leave out query strings
+	RetentionDays   int  `json:"retentionDays"`   // Days to keep the archives, 0 for no limit
+	AnonymizeIP     bool `json:"anonymizeIP"`     // Whether to cut client addresses to their network
+	StripQuery      bool `json:"stripQuery"`      // Whether to leave out query strings
+	LogUnknownHosts bool `json:"logUnknownHosts"` // Whether to log requests for unknown hosts answered with the not found page
 }
 
 // LoadLogConfig loads the log configuration from the config file
@@ -170,8 +171,8 @@ func HandleUpdateLogConfig(configPath string, logger *Logger) http.HandlerFunc {
 		}
 
 		// Pretty print config as key: value pairs
-		configStr := fmt.Sprintf("enabled=%t, maxSize=%s, maxBackups=%d, compress=%t, accessLog=%t, retentionDays=%d, anonymizeIP=%t, stripQuery=%t",
-			config.Enabled, config.MaxSize, config.MaxBackups, config.Compress, config.AccessLog, config.RetentionDays, config.AnonymizeIP, config.StripQuery)
+		configStr := fmt.Sprintf("enabled=%t, maxSize=%s, maxBackups=%d, compress=%t, accessLog=%t, retentionDays=%d, anonymizeIP=%t, stripQuery=%t, logUnknownHosts=%t",
+			config.Enabled, config.MaxSize, config.MaxBackups, config.Compress, config.AccessLog, config.RetentionDays, config.AnonymizeIP, config.StripQuery, config.LogUnknownHosts)
 		logger.PrintAndLog("logger", "Updated log rotation setting: "+configStr, nil)
 		utils.SendOK(w)
 	}

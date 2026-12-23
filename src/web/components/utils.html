@@ -180,6 +180,22 @@
             personal data or tokens.</small
           >
         </div>
+        <div class="field">
+          <div class="ui checkbox">
+            <input
+              type="checkbox"
+              id="logUnknownHosts"
+              name="logUnknownHosts"
+            />
+            <label>Add Requests for Unknown Hosts to the JSON Access Log</label>
+          </div>
+          <br />
+          <small
+            >Adds requests that no proxy rule matches when the default site is
+            the 404 page, e.g. to block scanners. This can be a lot of
+            requests.</small
+          >
+        </div>
         <button class="ui basic button" type="submit">
           <i class="green save icon"></i> Save Settings
         </button>
@@ -971,6 +987,7 @@
       $("#logRetentionDays").val(data.retentionDays);
       $("#logAnonymizeIP").prop("checked", data.anonymizeIP);
       $("#logStripQuery").prop("checked", data.stripQuery);
+      $("#logUnknownHosts").prop("checked", data.logUnknownHosts);
       // Re-initialize checkboxes after setting values
       $(".ui.checkbox").checkbox();
     }).fail(function (xhr, status, error) {
@@ -988,6 +1005,7 @@
       retentionDays: parseInt($("#logRetentionDays").val()) || 0,
       anonymizeIP: $("#logAnonymizeIP").is(":checked"),
       stripQuery: $("#logStripQuery").is(":checked"),
+      logUnknownHosts: $("#logUnknownHosts").is(":checked"),
     };
 
     // Validate maxSize format
