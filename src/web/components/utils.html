@@ -137,7 +137,47 @@
             >When enabled, requests are also written to access.log in the log
             folder, one JSON object per line, for log analysis tools. It adds
             bytes sent, response times, referrer, HTTP version and user name.
-            Enable log rotation to limit its size.</small
+            Enable log rotation or set the days to keep to limit its
+            size.</small
+          >
+        </div>
+        <div class="field">
+          <label>Days to Keep the JSON Access Log</label>
+          <input
+            type="number"
+            id="logRetentionDays"
+            name="retentionDays"
+            min="0"
+            max="3650"
+            value="0"
+          />
+          <small
+            >Starts a new file every day and deletes archives older than this,
+            e.g. 14 for two weeks. Set to 0 for no time limit. If log rotation
+            is on, the maximum number of backup files still applies.</small
+          >
+        </div>
+        <div class="field">
+          <div class="ui checkbox">
+            <input type="checkbox" id="logAnonymizeIP" name="anonymizeIP" />
+            <label>Shorten Client Addresses in the JSON Access Log</label>
+          </div>
+          <br />
+          <small
+            >Keeps the network only, e.g. 203.0.113.0 for 203.0.113.7 (/24, or
+            /48 for IPv6). Leave this off if Fail2ban or CrowdSec read the log,
+            as they need the full address to block it.</small
+          >
+        </div>
+        <div class="field">
+          <div class="ui checkbox">
+            <input type="checkbox" id="logStripQuery" name="stripQuery" />
+            <label>Leave Out Query Strings in the JSON Access Log</label>
+          </div>
+          <br />
+          <small
+            >Logs /search instead of /search?q=name, as query strings can hold
+            personal data or tokens.</small
           >
         </div>
         <button class="ui basic button" type="submit">
@@ -928,6 +968,9 @@
       $("#logMaxBackups").val(data.maxBackups || 16);
       $("#logCompressionEnabled").prop("checked", data.compress);
       $("#logAccessLogEnabled").prop("checked", data.accessLog);
+      $("#logRetentionDays").val(data.retentionDays);
+      $("#logAnonymizeIP").prop("checked", data.anonymizeIP);
+      $("#logStripQuery").prop("checked", data.stripQuery);
       // Re-initialize checkboxes after setting values
       $(".ui.checkbox").checkbox();
     }).fail(function (xhr, status, error) {
@@ -942,6 +985,9 @@
       maxBackups: parseInt($("#logMaxBackups").val()) || 16,
       compress: $("#logCompressionEnabled").is(":checked"),
       accessLog: $("#logAccessLogEnabled").is(":checked"),
+      retentionDays: parseInt($("#logRetentionDays").val()) || 0,
+      anonymizeIP: $("#logAnonymizeIP").is(":checked"),
+      stripQuery: $("#logStripQuery").is(":checked"),
     };
 
     // Validate maxSize format

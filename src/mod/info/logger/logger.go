@@ -61,6 +61,7 @@ func NewLogger(logFilePrefix string, logFolder string) (*Logger, error) {
 			if err != nil {
 				log.Println("Log rotation error: ", err.Error())
 			}
+			thisLogger.access.maintain()
 		}
 	}()
 

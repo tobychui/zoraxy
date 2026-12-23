@@ -57,11 +57,17 @@ type accessLogEntry struct {
 type accessLog struct {
 	enabled atomic.Bool
 
+	// What to leave out of an entry, see jsonlog.go
+	anonymizeIP atomic.Bool
+	stripQuery  atomic.Bool
+
 	mu          sync.Mutex // Protects the fields below
 	filename    string
 	file        *os.File // Nil if turned off or if the file cannot be opened
 	size        int64
+	day         string // Day of the last entry
 	rotate      RotateOption
+	retention   int // Days to keep the archives, 0 for no limit
 	writeFailed bool
 
 	archiveMu sync.Mutex     // One archive at a time
@@ -113,6 +119,7 @@ func (a *accessLog) open() error {
 	}
 	a.file = f
 	a.size = info.Size()
+	a.day = dayOf(info.ModTime())
 	return nil
 }
 
@@ -148,7 +155,9 @@ func (a *accessLog) write(entry *accessLogEntry) {
 			return
 		}
 	}
-	if a.rotate.Enabled && a.size > 0 && a.size+int64(line.Len()) > a.rotate.MaxSize {
+	today := dayOf(time.Now())
+	full := a.rotate.Enabled && a.size > 0 && a.size+int64(line.Len()) > a.rotate.MaxSize
+	if full || a.dayIsOver(today) {
 		if err := a.rotateFile(); err != nil {
 			log.Println("Access log rotation error:", err)
 		}
@@ -158,6 +167,7 @@ func (a *accessLog) write(entry *accessLogEntry) {
 	}
 	n, err := a.file.Write(line.Bytes())
 	a.size += int64(n)
+	a.day = today
 	a.reportWriteError(err)
 }
 
@@ -193,7 +203,7 @@ func (a *accessLog) rotateFile() error {
 	}
 
 	// Compressing a large file takes a while, do not keep the requests waiting for it
-	rotate := a.rotate
+	rotate, retention := a.rotate, a.retention
 	a.archives.Add(1)
 	go func() {
 		defer a.archives.Done()
@@ -206,7 +216,10 @@ func (a *accessLog) rotateFile() error {
 				_ = os.Remove(archive)
 			}
 		}
-		cleanupAccessLogArchives(folder, rotate.MaxBackups)
+		if rotate.Enabled {
+			cleanupAccessLogArchives(folder, rotate.MaxBackups)
+		}
+		removeExpiredArchives(folder, retention, time.Now())
 	}()
 	return nil
 }
@@ -278,6 +291,12 @@ func (l *Logger) TrackRequest(w http.ResponseWriter, r *http.Request) (writer ht
 		now := time.Now()
 		t.entry.Timestamp = now.Format("2006-01-02T15:04:05.000-07:00")
 		t.entry.RequestTime = formatSeconds(now.Sub(start))
+		if l.access.anonymizeIP.Load() {
+			t.entry.ClientIP = anonymizeIP(t.entry.ClientIP)
+		}
+		if l.access.stripQuery.Load() {
+			t.entry.Path, _, _ = strings.Cut(t.entry.Path, "?")
+		}
 		l.access.write(&t.entry)
 	}
 }

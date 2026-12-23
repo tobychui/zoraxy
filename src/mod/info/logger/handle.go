@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 
 	"imuslab.com/zoraxy/mod/utils"
 )
@@ -17,6 +18,11 @@ type LogConfig struct {
 	MaxBackups int    `json:"maxBackups"` // Maximum number of backup files to keep
 	Compress   bool   `json:"compress"`   // Whether to compress rotated logs
 	AccessLog  bool   `json:"accessLog"`  // Whether to also write requests to the JSON access log
+
+	// Options of the JSON access log, they do not change the text log
+	RetentionDays int  `json:"retentionDays"` // Days to keep the archives, 0 for no limit
+	AnonymizeIP   bool `json:"anonymizeIP"`   // Whether to cut client addresses to their network
+	StripQuery    bool `json:"stripQuery"`    // Whether to leave out query strings
 }
 
 // LoadLogConfig loads the log configuration from the config file
@@ -99,6 +105,7 @@ func (l *Logger) ApplyLogConfig(config *LogConfig) error {
 	}
 
 	l.SetRotateOption(rotateOption)
+	l.access.setOptions(config)
 	return l.setAccessLog(config.AccessLog, *rotateOption)
 }
 
@@ -145,6 +152,11 @@ func HandleUpdateLogConfig(configPath string, logger *Logger) http.HandlerFunc {
 			return
 		}
 
+		if config.RetentionDays < 0 || config.RetentionDays > maxRetentionDays {
+			utils.SendErrorResponse(w, "retentionDays must be between 0 and "+strconv.Itoa(maxRetentionDays))
+			return
+		}
+
 		// Save config
 		if err := SaveLogConfig(configPath, &config); err != nil {
 			utils.SendErrorResponse(w, "Failed to save config: "+err.Error())
@@ -158,7 +170,8 @@ func HandleUpdateLogConfig(configPath string, logger *Logger) http.HandlerFunc {
 		}
 
 		// Pretty print config as key: value pairs
-		configStr := fmt.Sprintf("enabled=%t, maxSize=%s, maxBackups=%d, compress=%t, accessLog=%t", config.Enabled, config.MaxSize, config.MaxBackups, config.Compress, config.AccessLog)
+		configStr := fmt.Sprintf("enabled=%t, maxSize=%s, maxBackups=%d, compress=%t, accessLog=%t, retentionDays=%d, anonymizeIP=%t, stripQuery=%t",
+			config.Enabled, config.MaxSize, config.MaxBackups, config.Compress, config.AccessLog, config.RetentionDays, config.AnonymizeIP, config.StripQuery)
 		logger.PrintAndLog("logger", "Updated log rotation setting: "+configStr, nil)
 		utils.SendOK(w)
 	}
