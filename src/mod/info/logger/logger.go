@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -29,7 +30,9 @@ type Logger struct {
 	logRotateTicker *time.Ticker
 	logger          *log.Logger
 	file            *os.File
-	fileMu          sync.Mutex // Guards CurrentLogFile, logger and file
+	fileMu          sync.Mutex  // Guards CurrentLogFile, logger and file
+	maintenanceMu   sync.Mutex  // Serializes log rotation and retention cleanup, lock this before fileMu
+	anonymizeIP     atomic.Bool // Log the network instead of the full client IP, see SetClientIPAnonymization
 }
 
 // Create a new logger that log to files

@@ -103,6 +103,8 @@ func (l *Logger) RotateLog() error {
 		return nil
 	}
 
+	l.maintenanceMu.Lock()
+	defer l.maintenanceMu.Unlock()
 	l.fileMu.Lock()
 	defer l.fileMu.Unlock()
 
