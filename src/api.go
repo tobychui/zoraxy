@@ -149,6 +149,8 @@ func RegisterZorxAuthUserManagementAPIs(authRouter *auth.RouterDef) {
 	registerAPIRoute(authRouter, "/api/sso/zorxauth/users/delete", zorxAuthRouter.HandleUserDelete)
 	registerAPIRoute(authRouter, "/api/sso/zorxauth/users/logoutAll", zorxAuthRouter.HandleLogoutAllUsers)
 	registerAPIRoute(authRouter, "/api/sso/zorxauth/users/disable2fa", zorxAuthRouter.HandleDisableUserTOTP)
+	registerAPIRoute(authRouter, "/api/sso/zorxauth/users/passkeys/list", zorxAuthRouter.HandleUserPasskeyList)
+	registerAPIRoute(authRouter, "/api/sso/zorxauth/users/passkeys/remove", zorxAuthRouter.HandleUserPasskeyRemove)
 
 	// Group Policy management
 	registerAPIRoute(authRouter, "/api/sso/zorxauth/grouppolicy/list", zorxAuthRouter.HandleGroupPolicyList)
