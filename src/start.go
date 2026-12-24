@@ -40,6 +40,7 @@ import (
 	"imuslab.com/zoraxy/mod/pathrule"
 	"imuslab.com/zoraxy/mod/plugins"
 	"imuslab.com/zoraxy/mod/plugins/zoraxy_plugin"
+	"imuslab.com/zoraxy/mod/retention"
 	"imuslab.com/zoraxy/mod/sshprox"
 	"imuslab.com/zoraxy/mod/statistic"
 	"imuslab.com/zoraxy/mod/statistic/analytic"
@@ -69,10 +70,14 @@ func startupSequence() {
 
 	if !*enableLog {
 		// Disable file logging, use fmt logger instead
+		l.Close()
 		l, err = logger.NewFmtLogger()
 		if err != nil {
 			panic(err)
 		}
+		// Log files of previous runs are still subject to the data retention policy
+		l.Prefix = LOG_PREFIX
+		l.LogFolder = *path_logFile
 		SystemWideLogger = l
 		SystemWideLogger.Println("System wide logging is disabled, all logs will be printed to STDOUT only")
 	} else {
@@ -227,6 +232,13 @@ func startupSequence() {
 		panic(err)
 	}
 	statisticCollector.SetAutoSave(STATISTIC_AUTO_SAVE_INTERVAL)
+
+	// Apply the data retention policy to the statistics and logs
+	retentionManager = retention.NewManager(&retention.Options{
+		ConfigFile: CONF_DATA_RETENTION,
+		Statistics: statisticCollector,
+		Logger:     SystemWideLogger,
+	})
 
 	// Start the static web server
 	staticWebServer = webserv.NewWebServer(&webserv.WebServerOptions{
@@ -505,6 +517,11 @@ func ShutdownSeq() {
 	SystemWideLogger.Println("Closing Netstats Listener")
 	if netstatBuffers != nil {
 		netstatBuffers.Close()
+	}
+
+	if retentionManager != nil {
+		SystemWideLogger.Println("Stopping data retention cleanup")
+		retentionManager.Close()
 	}
 
 	SystemWideLogger.Println("Closing Statistic Collector")

@@ -487,6 +487,7 @@ func initAPIs(targetMux *http.ServeMux) {
 	registerAPIRoute(authRouter, "/api/log/errors", LogViewer.HandleLogErrorSummary)
 	registerAPIRoute(authRouter, "/api/log/rotate/trigger", SystemWideLogger.HandleDebugTriggerLogRotation)
 	registerAPIRoute(authRouter, "/api/logger/config", handleLoggerConfig)
+	registerAPIRoute(authRouter, "/api/logger/retention", retentionManager.HandlePolicy)
 
 	// Debug
 	registerAPIRoute(authRouter, "/api/info/pprof", pprof.Index)
