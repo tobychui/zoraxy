@@ -404,16 +404,13 @@ var tourSteps = {
     tourStepFactory({
       title: "🔓 Ignore TLS Validation Error",
       desc: `Some open source projects like Proxmox or NextCloud use self-signed certificate to serve its web UI. If you are proxying services like that, enable this option. `,
-      element: "#rules #advanceProxyRules .field[tourstep='skipTLSValidation']",
-      scrollto: "#rules #advanceProxyRules",
+      element: "#rules [setting='skipTLSValidation']",
+      scrollto: "#rules #newRuleSettings",
       pos: "bottomright",
       ignoreVisiableCheck: true,
       callback: function () {
-        $("#advanceProxyRules").accordion();
-        if (!$("#rules #advanceProxyRules .content").is(":visible")) {
-          //Open up the advance config menu
-          $("#rules #advanceProxyRules .title")[0].click();
-        }
+        //Open the setting category with this option
+        showNewRuleCategory("general");
       },
     }),
     tourStepFactory({

@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"net"
 	"net/http"
 	"path/filepath"
 	"regexp"
@@ -440,6 +439,17 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 
 	// Disable logging?
 	disableLog, _ := utils.PostBool(r, "disableLog")
+	disableErrorRequestLogging, _ := utils.PostBool(r, "dErrorLogging")
+	disableSuccRequestLogging, _ := utils.PostBool(r, "dSuccLogging")
+
+	// Disable statistic collection
+	disableStatisticCollection, _ := utils.PostBool(r, "dStatisticCollection")
+	disableErrorStatistic, _ := utils.PostBool(r, "dErrorStatistic")
+	disableSuccStatistic, _ := utils.PostBool(r, "dSuccStatistic")
+
+	// Compatibility options of the upstream connection
+	disableChunkedEncoding, _ := utils.PostBool(r, "dChunkedEnc")
+	forceHTTP11, _ := utils.PostBool(r, "forceHTTP11")
 
 	// Enable TLS validation?
 	skipTlsValidation, _ := utils.PostBool(r, "tlsval")
@@ -454,8 +464,19 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Require basic auth?
-	requireBasicAuth, _ := utils.PostBool(r, "bauth")
+	// Authentication provider, "bauth" is used if it is not given
+	authMethod := dynamicproxy.AuthMethodNone
+	if requireBasicAuth, _ := utils.PostBool(r, "bauth"); requireBasicAuth {
+		authMethod = dynamicproxy.AuthMethodBasic
+	}
+	if authProviderStr, _ := utils.PostPara(r, "authprovider"); authProviderStr != "" {
+		authProviderType, err := strconv.Atoi(authProviderStr)
+		if err != nil || authProviderType < int(dynamicproxy.AuthMethodNone) || authProviderType > int(dynamicproxy.AuthMethodZorxAuth) {
+			utils.SendErrorResponse(w, "invalid auth provider type")
+			return
+		}
+		authMethod = dynamicproxy.AuthMethod(authProviderType)
+	}
 
 	// Use sticky session?
 	useStickySession, _ := utils.PostBool(r, "stickysess")
@@ -494,31 +515,26 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 	// Bypass WebSocket Origin Check
 	bypassWebsocketOriginCheck, _ := utils.PostBool(r, "bpwsorg")
 
-	// Prase the basic auth to correct structure
+	// Parse the basic auth to correct structure
 	cred, _ := utils.PostPara(r, "cred")
 	basicAuthCredentials := []*dynamicproxy.BasicAuthCredentials{}
-	if requireBasicAuth {
-		preProcessCredentials := []*dynamicproxy.BasicAuthUnhashedCredentials{}
-		err = json.Unmarshal([]byte(cred), &preProcessCredentials)
-		if err != nil {
-			utils.SendErrorResponse(w, "invalid user credentials")
-			return
-		}
-
-		// Check if there are empty password credentials
-		for _, credObj := range preProcessCredentials {
-			if strings.TrimSpace(credObj.Password) == "" {
-				utils.SendErrorResponse(w, credObj.Username+" has empty password")
+	if authMethod == dynamicproxy.AuthMethodBasic {
+		// Users without a password reuse the one in this proxy rule
+		templateUsers := []*dynamicproxy.BasicAuthCredentials{}
+		if credTemplate, _ := utils.PostPara(r, "credTemplate"); credTemplate != "" {
+			templateRule, err := dynamicProxyRouter.LoadProxy(credTemplate)
+			if err != nil {
+				utils.SendErrorResponse(w, "proxy rule to copy the credentials from not found")
 				return
 			}
+			if templateRule.AuthenticationProvider != nil {
+				templateUsers = templateRule.AuthenticationProvider.BasicAuthCredentials
+			}
 		}
-
-		// Convert and hash the passwords
-		for _, credObj := range preProcessCredentials {
-			basicAuthCredentials = append(basicAuthCredentials, &dynamicproxy.BasicAuthCredentials{
-				Username:     credObj.Username,
-				PasswordHash: auth.Hash(credObj.Password),
-			})
+		basicAuthCredentials, err = parseNewRuleCredentials(cred, templateUsers)
+		if err != nil {
+			utils.SendErrorResponse(w, err.Error())
+			return
 		}
 	}
 
@@ -568,6 +584,11 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 	if value, err := utils.PostBool(r, "enableTimeoutRefreshOnActivity"); err == nil {
 		enableTimeoutRefreshOnActivity = value
 	}
+	// Raw byte forwarding is on for new rules unless explicitly turned off
+	enableWebsocketRawForwarding := true
+	if value, err := utils.PostBool(r, "enableWebsocketRawForwarding"); err == nil {
+		enableWebsocketRawForwarding = value
+	}
 
 	var proxyEndpointCreated *dynamicproxy.ProxyEndpoint
 	switch eptype {
@@ -584,7 +605,7 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 		if strings.Contains(rootOrMatchingDomain, ",") {
 			matchingDomains := strings.Split(rootOrMatchingDomain, ",")
 			if len(matchingDomains) > 1 {
-				rootOrMatchingDomain = matchingDomains[0]
+				rootOrMatchingDomain = strings.TrimSpace(matchingDomains[0])
 				for _, aliasHostname := range matchingDomains[1:] {
 					// Filter out any space
 					aliasHostnames = append(aliasHostnames, strings.TrimSpace(aliasHostname))
@@ -592,15 +613,109 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		// Generate a default authenticaion provider
-		authMethod := dynamicproxy.AuthMethodNone
-		if requireBasicAuth {
-			authMethod = dynamicproxy.AuthMethodBasic
+		// Adding a rule with a hostname in use would replace or shadow the existing rule
+		for _, hostname := range append([]string{rootOrMatchingDomain}, aliasHostnames...) {
+			if hostname == "" {
+				continue
+			}
+			if existingRule := dynamicProxyRouter.GetProxyEndpointUsingHostname(hostname); existingRule != nil {
+				errMsg := hostname + " is already used by another proxy rule"
+				if !strings.EqualFold(existingRule.RootOrMatchingDomain, hostname) {
+					errMsg += " (" + existingRule.RootOrMatchingDomain + ")"
+				}
+				utils.SendErrorResponse(w, errMsg)
+				return
+			}
 		}
+
+		// Primary upstream
+		primaryUpstream := loadbalance.Upstream{
+			OriginIpOrDomain:         endpoint,
+			RequireTLS:               useTLS,
+			SkipCertValidations:      skipTlsValidation,
+			SkipWebSocketOriginCheck: bypassWebsocketOriginCheck,
+			Weight:                   1,
+		}
+		if weight, err := utils.PostInt(r, "weight"); err == nil && weight >= 0 {
+			primaryUpstream.Weight = weight
+		}
+		if maxConn, err := utils.PostInt(r, "maxconn"); err == nil && maxConn >= 0 {
+			primaryUpstream.MaxConn = maxConn
+		}
+		if respTimeout, err := utils.PostInt(r, "respt"); err == nil && respTimeout >= 0 {
+			primaryUpstream.RespTimeout = int64(respTimeout)
+		}
+		primaryUpstream.DisableKeepAlive, _ = utils.PostBool(r, "nokeepalive")
+
+		// Structured options, sent as JSON. Use the default value for those not given
+		activeOrigins := []*loadbalance.Upstream{&primaryUpstream}
+		inactiveOrigins := []*loadbalance.Upstream{}
+		if upstreamsJSON, _ := utils.PostPara(r, "upstreams"); upstreamsJSON != "" {
+			extraOrigins, disabledOrigins, err := parseNewRuleUpstreams(upstreamsJSON, endpoint)
+			if err != nil {
+				utils.SendErrorResponse(w, err.Error())
+				return
+			}
+			activeOrigins = append(activeOrigins, extraOrigins...)
+			inactiveOrigins = disabledOrigins
+		}
+
+		listeningPorts := []string{}
+		if portsJSON, _ := utils.PostPara(r, "listeningPorts"); portsJSON != "" {
+			listeningPorts, err = parseListeningPorts(portsJSON)
+			if err != nil {
+				utils.SendErrorResponse(w, err.Error())
+				return
+			}
+		}
+
+		virtualDirectories := []*dynamicproxy.VirtualDirectoryEndpoint{}
+		if vdirsJSON, _ := utils.PostPara(r, "vdirs"); vdirsJSON != "" {
+			virtualDirectories, err = parseNewRuleVdirs(vdirsJSON)
+			if err != nil {
+				utils.SendErrorResponse(w, err.Error())
+				return
+			}
+		}
+
+		headerRewriteRules := dynamicproxy.GetDefaultHeaderRewriteRules()
+		if headersJSON, _ := utils.PostPara(r, "headerRules"); headersJSON != "" {
+			headerRewriteRules, err = parseNewRuleHeaders(headersJSON)
+			if err != nil {
+				utils.SendErrorResponse(w, err.Error())
+				return
+			}
+		}
+		enableWebsocketCustomHeaders, _ := utils.PostBool(r, "wsCustomHeaders")
+
+		tlsOptions := tlscert.GetDefaultHostSpecificTlsBehavior()
+		if tlsJSON, _ := utils.PostPara(r, "tlsConfig"); tlsJSON != "" {
+			tlsOptions, err = parseNewRuleTlsOptions(tlsJSON)
+			if err != nil {
+				utils.SendErrorResponse(w, err.Error())
+				return
+			}
+		}
+
+		// Generate the authentication provider
 		thisAuthenticationProvider := dynamicproxy.AuthenticationProvider{
 			AuthMethod:              authMethod,
 			BasicAuthCredentials:    basicAuthCredentials,
 			BasicAuthExceptionRules: []*dynamicproxy.BasicAuthExceptionRule{},
+		}
+		if rulesJSON, _ := utils.PostPara(r, "basicAuthExceptions"); rulesJSON != "" {
+			thisAuthenticationProvider.BasicAuthExceptionRules, err = parseNewRuleBasicAuthExceptions(rulesJSON)
+			if err != nil {
+				utils.SendErrorResponse(w, err.Error())
+				return
+			}
+		}
+		if rulesJSON, _ := utils.PostPara(r, "ssoExceptions"); rulesJSON != "" {
+			thisAuthenticationProvider.ZorxAuthExceptionRules, err = parseNewRuleSSOExceptions(rulesJSON)
+			if err != nil {
+				utils.SendErrorResponse(w, err.Error())
+				return
+			}
 		}
 
 		// Generate a proxy endpoint object
@@ -609,17 +724,10 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 			ProxyType:            dynamicproxy.ProxyTypeHost,
 			RootOrMatchingDomain: rootOrMatchingDomain,
 			MatchingDomainAlias:  aliasHostnames,
-			ActiveOrigins: []*loadbalance.Upstream{
-				{
-					OriginIpOrDomain:         endpoint,
-					RequireTLS:               useTLS,
-					SkipCertValidations:      skipTlsValidation,
-					SkipWebSocketOriginCheck: bypassWebsocketOriginCheck,
-					Weight:                   1,
-				},
-			},
-			InactiveOrigins:  []*loadbalance.Upstream{},
-			UseStickySession: useStickySession,
+			ActiveOrigins:        activeOrigins,
+			InactiveOrigins:      inactiveOrigins,
+			UseStickySession:     useStickySession,
+			ListeningPorts:       listeningPorts,
 
 			// TLS
 			BypassGlobalTLS:      useBypassGlobalTLS,
@@ -629,17 +737,17 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 			EnableUpgradeForwarding: enableUpgradeForwarding,
 
 			AccessFilterUUID: accessRuleID,
-			TlsOptions:       tlscert.GetDefaultHostSpecificTlsBehavior(),
+			TlsOptions:       tlsOptions,
 
 			// VDir
-			VirtualDirectories: []*dynamicproxy.VirtualDirectoryEndpoint{},
-			// Custom headers
+			VirtualDirectories: virtualDirectories,
 
 			// Auth
 			AuthenticationProvider: &thisAuthenticationProvider,
 
 			// Header Rewrite
-			HeaderRewriteRules: dynamicproxy.GetDefaultHeaderRewriteRules(),
+			HeaderRewriteRules:           headerRewriteRules,
+			EnableWebsocketCustomHeaders: enableWebsocketCustomHeaders,
 
 			// Default Site
 			DefaultSiteOption: 0,
@@ -660,8 +768,19 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 			UptimeMonitorMaxRecords: utmMaxRecords,
 			DisableAutoFallback:     false, // Default to false for new endpoints
 
+			// Upstream compatibility
+			DisableChunkedTransferEncoding: disableChunkedEncoding,
+			ForceHTTP11:                    forceHTTP11,
+
 			// Logger
-			DisableLogging: disableLog,
+			DisableLogging:             disableLog,
+			DisableErrorRequestLogging: disableErrorRequestLogging,
+			DisableSuccRequestLogging:  disableSuccRequestLogging,
+
+			// Statistic
+			DisableStatisticCollection: disableStatisticCollection,
+			DisableErrorStatistic:      disableErrorStatistic,
+			DisableSuccStatistic:       disableSuccStatistic,
 
 			// Security and Exploit Prevention
 			BlockCommonExploits: blockCommonExploits,
@@ -673,6 +792,7 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 			DisableWebSocket:               disableWebSocket,
 			WebsocketTimeout:               websocketTimeout,
 			EnableTimeoutRefreshOnActivity: enableTimeoutRefreshOnActivity,
+			EnableWebsocketRawForwarding:   enableWebsocketRawForwarding,
 		}
 
 		preparedEndpoint, err := dynamicProxyRouter.PrepareProxyRoute(&thisProxyEndpoint)
@@ -683,6 +803,9 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 
 		if err := dynamicProxyRouter.AddProxyRouteToRuntime(preparedEndpoint); err != nil {
 			SystemWideLogger.PrintAndLog("proxy-config", "Failed to add proxy route to runtime", err)
+		}
+		if len(listeningPorts) > 0 {
+			dynamicProxyRouter.UpdateSecondaryListeners()
 		}
 		proxyEndpointCreated = &thisProxyEndpoint
 	case "root":
@@ -1483,34 +1606,7 @@ func AddProxyBasicAuthExceptionPaths(w http.ResponseWriter, r *http.Request) {
 
 		// Accept CIDR, IP address, or wildcard like 192.168.0.*
 		matchingCIDR = strings.TrimSpace(matchingCIDR)
-		isValid := false
-
-		// Check if it's a valid CIDR
-		if _, _, err := net.ParseCIDR(matchingCIDR); err == nil {
-			isValid = true
-		} else if ip := net.ParseIP(matchingCIDR); ip != nil {
-			// Valid IP address
-			isValid = true
-		} else if strings.Contains(matchingCIDR, "*") {
-			// Accept wildcard like 192.168.0.*
-			parts := strings.Split(matchingCIDR, ".")
-			if len(parts) == 4 && parts[3] == "*" {
-				// Check first 3 parts are numbers 0-255
-				validParts := true
-				for i := 0; i < 3; i++ {
-					n, err := strconv.Atoi(parts[i])
-					if err != nil || n < 0 || n > 255 {
-						validParts = false
-						break
-					}
-				}
-				if validParts {
-					isValid = true
-				}
-			}
-		}
-
-		if !isValid {
+		if !isValidClientIPPattern(matchingCIDR) {
 			utils.SendErrorResponse(w, "Invalid CIDR, IP, or wildcard given")
 			return
 		}
@@ -1736,28 +1832,7 @@ func AddProxyZorxAuthExceptionRule(w http.ResponseWriter, r *http.Request) {
 		cidr = strings.TrimSpace(cidr)
 
 		// Validate the CIDR / IP / wildcard
-		isValid := false
-		if _, _, err := net.ParseCIDR(cidr); err == nil {
-			isValid = true
-		} else if ip := net.ParseIP(cidr); ip != nil {
-			isValid = true
-		} else if strings.Contains(cidr, "*") {
-			parts := strings.Split(cidr, ".")
-			if len(parts) == 4 && parts[3] == "*" {
-				validParts := true
-				for i := 0; i < 3; i++ {
-					n, err := strconv.Atoi(parts[i])
-					if err != nil || n < 0 || n > 255 {
-						validParts = false
-						break
-					}
-				}
-				if validParts {
-					isValid = true
-				}
-			}
-		}
-		if !isValid {
+		if !isValidClientIPPattern(cidr) {
 			utils.SendErrorResponse(w, "Invalid CIDR, IP, or wildcard given")
 			return
 		}
@@ -2900,40 +2975,10 @@ func HandleSetListeningPorts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Parse the ports JSON
-	var newPorts []string
-	err = json.Unmarshal([]byte(portsJSON), &newPorts)
+	newPorts, err := parseListeningPorts(portsJSON)
 	if err != nil {
-		utils.SendErrorResponse(w, "invalid ports JSON: "+err.Error())
+		utils.SendErrorResponse(w, err.Error())
 		return
-	}
-
-	// Validate each port entry
-	for _, port := range newPorts {
-		port = strings.TrimSpace(port)
-		if port == "" {
-			continue
-		}
-
-		// Check if it's a valid format (":port" or "ip:port")
-		if !strings.Contains(port, ":") {
-			utils.SendErrorResponse(w, "invalid port format: "+port+" (must be :port or ip:port)")
-			return
-		}
-
-		// Try to parse the address
-		_, portStr, err := net.SplitHostPort(port)
-		if err != nil {
-			utils.SendErrorResponse(w, "invalid address format: "+port)
-			return
-		}
-
-		// Validate port number
-		portNum, err := strconv.Atoi(portStr)
-		if err != nil || portNum < 1 || portNum > 65535 {
-			utils.SendErrorResponse(w, "invalid port number: "+portStr)
-			return
-		}
 	}
 
 	// Load the target proxy endpoint

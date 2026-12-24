@@ -303,7 +303,7 @@ type ProxyEndpoint struct {
 	DisableWebSocket               bool  // Block all WebSocket upgrade requests with an HTTP error response
 	WebsocketTimeout               int64 // Websocket connection timeout in seconds, its meaning depends on EnableTimeoutRefreshOnActivity
 	EnableTimeoutRefreshOnActivity bool  // true: idle timeout, 0 means 300 seconds. false: max connection lifetime, 0 means no limit
-	EnableWebsocketRawForwarding   bool  // Tunnel websocket bytes as-is after the handshake, keeping the original framing (disabled by default)
+	EnableWebsocketRawForwarding   bool  // Tunnel websocket bytes as-is after the handshake, keeping the original framing (enabled by default on new rules)
 
 	// Custom Headers
 	HeaderRewriteRules           *HeaderRewriteRules

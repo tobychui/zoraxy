@@ -125,11 +125,6 @@ body.darkTheme .menubar {
   display: none !important;
 }
 
-.rulesInstructions,
-.rulesInstructions span {
-  color: white !important;
-}
-
 .ui.divider {
   font-weight: 300;
 }

@@ -82,20 +82,20 @@
     }
 
     /* Allowed HTTP Methods labels, in theme colors instead of the Semantic UI ones */
-    #httprpEditModal .AllowedMethods.ui.dropdown > .ui.label {
+    .allowedMethodsPicker .AllowedMethods.ui.dropdown > .ui.label {
       background: var(--theme_background) !important;
       color: white !important;
       box-shadow: none !important;
     }
 
-    #httprpEditModal .AllowedMethods.ui.dropdown > .ui.label > .delete.icon {
+    .allowedMethodsPicker .AllowedMethods.ui.dropdown > .ui.label > .delete.icon {
       color: white !important;
       background-color: transparent !important; /* darktheme.css gives label icons a background */
     }
 
     /* Hovered, or highlighted with the keyboard for deletion */
-    #httprpEditModal .AllowedMethods.ui.dropdown > .ui.label:hover,
-    #httprpEditModal .AllowedMethods.ui.dropdown > .ui.label.active {
+    .allowedMethodsPicker .AllowedMethods.ui.dropdown > .ui.label:hover,
+    .allowedMethodsPicker .AllowedMethods.ui.dropdown > .ui.label.active {
       filter: brightness(1.15);
     }
 

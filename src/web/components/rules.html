@@ -1,11 +1,5 @@
 <!-- Proxy Create Form-->
 <style>
-  .rulesInstructions {
-    background: var(--theme_background) !important;
-    color: var(--theme_lgrey);
-    border-radius: 1em !important;
-  }
-
   .ui.form .sub.field {
     background-color: var(--theme_advance);
     border-radius: 0.6em;
@@ -21,6 +15,451 @@
       display: auto !important;
     }
   }
+
+  /* Page title and the template picker */
+  #newRuleHeader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6em 1em;
+    margin-bottom: 0.4em;
+  }
+
+  #newRuleHeader h2 {
+    margin: 0;
+  }
+
+  #newRuleTemplatePicker {
+    margin-right: 0;
+  }
+
+  #newRuleTemplatePicker > .menu {
+    width: 100%;
+  }
+
+  #newRuleTemplatePicker .scrolling.menu .item {
+    white-space: normal;
+    word-break: break-all;
+  }
+
+  #newRuleTemplatePicker .scrolling.menu .item > small {
+    display: block;
+    margin-top: 0.3em;
+    opacity: 0.6;
+  }
+
+  #newRuleTemplateInfo a,
+  #newRuleHiddenSettings a {
+    text-decoration: underline;
+  }
+
+  /* Setting editor */
+  #newRuleSettings {
+    padding: 1em;
+  }
+
+  #rules .settingToolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6em;
+    margin-bottom: 0.6em;
+  }
+
+  /* Grey pill shape toggle */
+  #rules .pillToggle {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    max-width: 100%;
+    padding: 3px;
+    border-radius: 1.3em;
+    background-color: rgba(128, 128, 128, 0.18);
+  }
+
+  #rules .pillToggle button {
+    padding: 0.45em 0.85em;
+    border: 0;
+    border-radius: 999px;
+    background-color: transparent;
+    color: var(--text_color_secondary);
+    font-family: inherit;
+    font-size: 0.9em;
+    line-height: 1.2em;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  #rules .pillToggle button:hover {
+    color: var(--text_color);
+  }
+
+  #rules .pillToggle button:focus-visible {
+    outline: 2px solid var(--theme_highlight);
+  }
+
+  #rules .pillToggle button.active {
+    background-color: var(--theme_bg_primary);
+    color: var(--text_color);
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  }
+
+  body.darkTheme #rules .pillToggle button.active {
+    background-color: var(--button_border_color);
+  }
+
+  /* One setting: description on the left, control on the right */
+  #newRuleSettings .setting {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4em 1.4em;
+    margin: 0;
+    padding: 0.8em 0.2em;
+    border-top: 1px solid var(--divider_color);
+  }
+
+  #newRuleSettings .setting.child {
+    padding-left: 1.6em;
+  }
+
+  #newRuleSettings .setting.stacked {
+    display: block;
+  }
+
+  #newRuleSettings .setting.highlight {
+    background-color: rgba(128, 128, 128, 0.18);
+  }
+
+  #newRuleSettings .settingSection {
+    margin: 1.4em 0 0.6em 0;
+    padding: 0 0.2em;
+    color: var(--text_color);
+    font-size: 1em;
+    font-weight: 600;
+  }
+
+  #newRuleSettings .settingInfo {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  #newRuleSettings .settingInfo > label {
+    display: block;
+    margin: 0 0 0.2em 0;
+    color: var(--text_color);
+    font-size: 1em;
+    font-weight: normal;
+  }
+
+  #newRuleSettings .settingInfo > small {
+    display: block;
+    line-height: 1.4em;
+    opacity: 0.75;
+  }
+
+  #newRuleSettings .settingControl {
+    flex: 0 0 auto;
+  }
+
+  #newRuleSettings .settingControl.wide {
+    flex: 0 0 250px;
+  }
+
+  #newRuleSettings .setting.stacked > .settingControl {
+    margin-top: 0.6em;
+  }
+
+  #newRuleSettings .ui.toggle.checkbox {
+    display: block;
+    min-height: 1.5rem;
+  }
+
+  #newRuleSettings .ui.toggle.checkbox label {
+    padding-left: 3.5rem;
+  }
+
+  #newRuleSettings .ui.toggle.checkbox input:checked ~ label::before {
+    background-color: #00ca52 !important;
+  }
+
+  #newRuleSettings select {
+    width: 100%;
+    height: auto;
+    padding: 0.62em 0.8em;
+    border: 1px solid var(--button_border_color);
+    border-radius: 0.28rem;
+    background-color: var(--input_color);
+    color: var(--text_color);
+  }
+
+  body.darkTheme #newRuleSettings select {
+    background-color: var(--theme_bg_active);
+  }
+
+  /* Unit of a number input */
+  #newRuleSettings .ui.labeled.input > .ui.basic.label {
+    background: transparent !important;
+    border-color: var(--button_border_color) !important;
+    color: var(--text_color_secondary) !important;
+    font-weight: normal;
+  }
+
+  /* Editors for a list of items, e.g. custom headers */
+  #newRuleSettings .settingListItem {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6em;
+    margin-bottom: 0.6em;
+    padding: 0.6em;
+    border: 1px solid var(--divider_color);
+    border-radius: 0.4em;
+    background-color: var(--theme_bg_primary);
+  }
+
+  #newRuleSettings .settingListFields {
+    display: flex;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6em 0.8em;
+    min-width: 0;
+  }
+
+  #newRuleSettings .settingListFields > .textField {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+
+  #newRuleSettings .settingListFields > .numberField {
+    flex: 1 1 130px;
+  }
+
+  #newRuleSettings .settingListFields > .selectField {
+    flex: 0 1 auto;
+  }
+
+  #newRuleSettings .settingListFields small {
+    display: block;
+    margin-bottom: 0.2em;
+    opacity: 0.75;
+  }
+
+  #newRuleSettings .settingListItem > .button {
+    flex: 0 0 auto;
+    margin: 0;
+  }
+
+  /* Overview of the new rule */
+  #newRuleOverview {
+    position: sticky;
+    top: 5em;
+    max-height: calc(100vh - 6em);
+    padding: 1em;
+    overflow-y: auto;
+    --overview_changed: #2563c9;
+  }
+
+  body.darkTheme #newRuleOverview {
+    --overview_changed: #7ea6ff;
+  }
+
+  #newRuleOverview h4 {
+    margin: 0;
+    color: var(--text_color);
+  }
+
+  #newRuleOverview ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  #newRuleOverview ul ul {
+    margin-left: 0.75em;
+    padding-left: 0.6em;
+    border-left: 1px solid var(--divider_color);
+  }
+
+  #newRuleOverview .overviewCategory,
+  #newRuleOverview .overviewRow {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1em;
+    width: 100%;
+    padding: 0.25em 0.4em;
+    border: 0;
+    border-radius: 0.3em;
+    background-color: transparent;
+    color: var(--text_color);
+    font-family: inherit;
+    font-size: 0.92em;
+    line-height: 1.35em;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  #newRuleOverview .overviewCategory {
+    justify-content: flex-start;
+    gap: 0.2em;
+    margin-top: 0.5em;
+    font-weight: 600;
+  }
+
+  #newRuleOverview .overviewCategory:hover,
+  #newRuleOverview .overviewRow:hover {
+    background-color: rgba(128, 128, 128, 0.18);
+  }
+
+  #newRuleOverview .value {
+    max-width: 60%;
+    margin-left: auto;
+    color: var(--text_color_secondary);
+    text-align: right;
+    word-break: break-word;
+  }
+
+  #newRuleOverview .overviewCategory .value {
+    font-size: 0.9em;
+    font-weight: normal;
+  }
+
+  #newRuleOverview .changed .value {
+    color: var(--overview_changed);
+    font-weight: 600;
+  }
+
+  #newRuleOverview .missing .value,
+  #newRuleJsonStatus.error {
+    color: #db2828;
+  }
+
+  #newRuleOverview .overviewItem {
+    padding: 0.15em 0.4em;
+    color: var(--text_color_secondary);
+    font-size: 0.86em;
+    word-break: break-word;
+  }
+
+  #newRuleJson {
+    display: block;
+    width: 100%;
+    height: calc(100vh - 21em);
+    min-height: 240px;
+    margin: 0.6em 0;
+    padding: 0.8em;
+    border: 1px solid var(--button_border_color);
+    border-radius: 0.4em;
+    background-color: var(--theme_bg_primary);
+    color: var(--text_color);
+    font-family: monospace;
+    font-size: 0.86em;
+    line-height: 1.45em;
+    white-space: pre;
+    resize: vertical;
+  }
+
+  #newRuleJsonStatus {
+    margin-bottom: 0.6em;
+    font-size: 0.9em;
+    word-break: break-word;
+  }
+
+  /* Info icons, they show a tooltip and open a dialog when clicked */
+  #rules .infoIcon {
+    padding: 0 0.2em;
+    border: 0;
+    background-color: transparent;
+    color: var(--text_color_secondary);
+    font-size: 1em;
+    line-height: 1em;
+    cursor: pointer;
+  }
+
+  #rules .infoIcon:hover,
+  #rules .infoIcon:focus-visible {
+    color: #4183c4;
+  }
+
+  #rules .infoIcon > .icon {
+    margin: 0;
+  }
+
+  .ui.popup.newRuleInfoPopup {
+    max-width: 320px;
+    line-height: 1.5em;
+  }
+
+  .ui.popup.newRuleInfoPopup small {
+    display: block;
+    margin-top: 0.4em;
+    opacity: 0.7;
+  }
+
+  body.darkTheme .ui.popup.newRuleInfoPopup,
+  body.darkTheme .ui.popup.newRuleInfoPopup::before {
+    border-color: var(--button_border_color);
+    background: var(--theme_bg_active);
+    color: var(--text_color);
+  }
+
+  #permissionPolicyGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 0.4em 1.2em;
+    max-height: 320px;
+    padding-right: 0.4em;
+    overflow-y: auto;
+  }
+
+  #permissionPolicyGrid > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6em;
+  }
+
+  #permissionPolicyGrid label {
+    min-width: 0;
+    font-size: 0.9em;
+    word-break: break-word;
+  }
+
+  #permissionPolicyGrid .experimental label {
+    opacity: 0.55;
+  }
+
+  #newRuleSettings #permissionPolicyGrid select {
+    flex: 0 0 7.6em;
+    width: 7.6em;
+    padding: 0.3em 0.4em;
+  }
+
+  @media (max-width: 767px) {
+    /* The overview is below the form */
+    #newRuleOverview {
+      position: static;
+      max-height: none;
+    }
+
+    #newRuleJson {
+      height: 420px;
+    }
+  }
+
+  @media (max-width: 600px) {
+    #newRuleSettings .setting.wideControl {
+      display: block;
+    }
+
+    #newRuleSettings .setting.wideControl > .settingControl {
+      margin-top: 0.6em;
+    }
+  }
 </style>
 <div class="standardContainer">
   <div class="ui stackable grid">
@@ -29,14 +468,53 @@
         class="ui basic segment"
         style="border-radius: 1em; padding: 1em !important"
       >
-        <h2>New Proxy Rule</h2>
+        <div id="newRuleHeader">
+          <h2>New Proxy Rule</h2>
+          <div
+            id="newRuleTemplatePicker"
+            class="ui floating labeled icon basic dropdown button"
+            title="Start with the settings of an existing proxy rule"
+          >
+            <i class="copy outline icon"></i>
+            Use Existing Rule as Template
+            <div class="menu">
+              <div class="ui icon search input">
+                <i class="search icon"></i>
+                <input type="text" placeholder="Search proxy rules..." />
+              </div>
+              <div class="divider"></div>
+              <div class="scrolling menu"></div>
+            </div>
+          </div>
+        </div>
         <p>
           You can add more proxy rules to support more site via domain /
           subdomains
         </p>
-        <div class="ui form">
+        <div
+          id="newRuleTemplateInfo"
+          class="ui small message"
+          style="display: none"
+        >
+          <i class="green copy outline icon"></i> Settings copied from
+          <b class="templateName"></b>. Domains and upstream addresses are not
+          copied, enter the ones of the new rule below.
+          <a style="cursor: pointer" onclick="resetNewRuleSettings()"
+            >Reset to default settings</a
+          >
+        </div>
+        <div id="newRuleForm" class="ui form">
           <div class="field" tourstep="matchingkeyword">
-            <label>Matching Keyword / Domain</label>
+            <label
+              >Matching Keyword / Domain
+              <button
+                type="button"
+                class="infoIcon"
+                info="matchingKeyword"
+                aria-label="More information"
+              >
+                <i class="info circle icon"></i></button
+            ></label>
             <input type="text" id="rootname" placeholder="mydomain.com" />
             <small
               >Support subdomain and wildcard, e.g. s1.mydomain.com or
@@ -65,357 +543,51 @@
             <div class="ui checkbox">
               <input type="checkbox" id="reqTls" />
               <label
-                >Proxy Target require TLS Connection <br /><small
+                >Proxy Target require TLS Connection
+                <button
+                  type="button"
+                  class="infoIcon"
+                  info="targetTLS"
+                  aria-label="More information"
+                >
+                  <i class="info circle icon"></i>
+                </button>
+                <br /><small
                   >(i.e. Your proxy target starts with https://)</small
                 ></label
               >
             </div>
           </div>
-          <!-- Advance configs -->
-          <div class="ui basic segment advanceoptions">
-            <div id="advanceProxyRules" class="ui fluid accordion">
-              <div class="title">
-                <i class="dropdown icon"></i>
-                Advance Settings
+          <!-- Setting editor, the settings are generated from newRuleSettings -->
+          <div id="newRuleSettings" class="ui basic segment advanceoptions">
+            <div class="settingToolbar">
+              <div
+                id="newRuleModeToggle"
+                class="pillToggle"
+                role="group"
+                aria-label="Setting mode"
+              >
+                <button type="button" mode="beginner">Beginner</button>
+                <button type="button" mode="expert">Expert</button>
               </div>
-              <div class="content">
-                <div class="field">
-                  <div class="ui checkbox">
-                    <input type="checkbox" id="useStickySessionLB" />
-                    <label
-                      >Sticky Session<br /><small
-                        >Enable stick session on upstream load balancing</small
-                      ></label
-                    >
-                  </div>
-                </div>
-                <div class="field">
-                  <div class="ui checkbox">
-                    <input type="checkbox" id="enableUtm" checked />
-                    <label
-                      >Enable uptime monitor<br /><small
-                        >Automatically check upstream status and switch to
-                        another if offline</small
-                      >
-                    </label>
-                  </div>
-                </div>
-                <div class="field">
-                  <label
-                    >Uptime monitor health-check URI
-                    <small>(optional)</small></label
-                  >
-                  <input
-                    type="text"
-                    id="utmURI"
-                    placeholder="/"
-                    autocomplete="off"
-                  />
-                  <small
-                    >Path appended to the upstream URL when the uptime monitor
-                    performs its check (e.g. <code>/identity</code> for Plex,
-                    <code>/healthz</code>). Leave empty to use
-                    <code>/</code>.</small
-                  >
-                </div>
-
-                <div class="field">
-                  <label>Tags</label>
-                  <input
-                    type="text"
-                    id="proxyTags"
-                    placeholder="e.g. mediaserver, management"
-                  />
-                  <small
-                    >Comma-separated list of tags for this proxy host.</small
-                  >
-                </div>
-                <div class="ui horizontal divider">
-                  <i class="ui green lock icon"></i>
-                  Security
-                </div>
-                <div class="field" tourstep="skipTLSValidation">
-                  <div class="ui checkbox">
-                    <input type="checkbox" id="skipTLSValidation" />
-                    <label
-                      >Ignore TLS/SSL Verification Error<br /><small
-                        >For targets that is using self-signed, expired
-                        certificate (Not Recommended)</small
-                      ></label
-                    >
-                  </div>
-                </div>
-                <div class="field">
-                  <div class="ui checkbox">
-                    <input
-                      type="checkbox"
-                      id="skipWebsocketOriginCheck"
-                      checked
-                    />
-                    <label
-                      >Skip WebSocket Origin Check<br /><small
-                        >Allow cross-origin websocket requests (Usually not a
-                        security concern)</small
-                      ></label
-                    >
-                  </div>
-                </div>
-                <div class="field">
-                  <div class="ui checkbox">
-                    <input type="checkbox" id="disableWebSocket" />
-                    <label
-                      >Disable WebSocket<br /><small
-                        >Block all WebSocket upgrade requests to this endpoint
-                        with a 403 error</small
-                      ></label
-                    >
-                  </div>
-                </div>
-                <div class="field">
-                  <label>WebSocket Timeout</label>
-                  <div class="ui fluid right labeled input">
-                    <input
-                      type="number"
-                      id="websocketTimeout"
-                      placeholder="0"
-                      min="0"
-                      value="0"
-                    />
-                    <div class="ui basic label">seconds</div>
-                  </div>
-                  <small
-                    >With "Refresh timeout on activity" on, this is the idle
-                    timeout and 0 means 300 seconds. With it off, this is the
-                    maximum connection lifetime and 0 means no limit.</small
-                  >
-                </div>
-                <div class="field">
-                  <div class="ui checkbox">
-                    <input
-                      type="checkbox"
-                      id="enableTimeoutRefreshOnActivity"
-                      checked
-                    />
-                    <label
-                      >Refresh timeout on activity<br /><small
-                        >Reset the WebSocket deadline each time a message is
-                        received (idle timeout instead of max lifetime)</small
-                      ></label
-                    >
-                  </div>
-                </div>
-                <div class="field">
-                  <div class="ui checkbox">
-                    <input type="checkbox" id="bypassGlobalTLS" />
-                    <label
-                      >Allow plain HTTP access<br /><small
-                        >Allow this subdomain to be connected without TLS
-                        (Require HTTP server enabled on port 80)</small
-                      ></label
-                    >
-                  </div>
-                </div>
-                <div class="field">
-                  <div class="ui checkbox">
-                    <input type="checkbox" id="enableConnectSupport" />
-                    <label
-                      >Enable HTTP CONNECT tunneling<br /><small
-                        >Allow CONNECT method only to this route's configured
-                        upstream. Leave disabled unless you specifically need
-                        forward-proxy tunneling.</small
-                      ></label
-                    >
-                  </div>
-                </div>
-                <br />
-                <div class="field">
-                  <label><b>Exploits Prevention</b></label>
-                  <div class="ui checkbox">
-                    <input type="checkbox" id="blockCommonExploits" />
-                    <label
-                      >Block Common Exploits<br />
-                      <small
-                        >Detect and block common exploit payloads (SQLi, XSS,
-                        path traversal, etc.)</small
-                      >
-                    </label>
-                  </div>
-                  <br /><br />
-                  <div class="ui checkbox">
-                    <input type="checkbox" id="blockAICrawlers" />
-                    <label
-                      >Block AI and Crawlers<br />
-                      <small
-                        >Block known crawlers and large-scale automated
-                        agents</small
-                      >
-                    </label>
-                  </div>
-                  <br /><br />
-                  <label>Mitigation Action</label>
-                  <div class="ui fluid selection dropdown">
-                    <input type="hidden" id="mitigationAction" value="0" />
-                    <i class="dropdown icon"></i>
-                    <div class="default text">
-                      Choose action when exploit / crawler detected
-                    </div>
-                    <div class="menu">
-                      <div class="item" data-value="0">404 Not Found</div>
-                      <div class="item" data-value="1">403 Forbidden</div>
-                      <div class="item" data-value="2">400 Bad Request</div>
-                      <div class="item" data-value="3">Drop Connection</div>
-                      <div class="disabled item" data-value="4">
-                        Captcha Challenge
-                      </div>
-                      <!-- Work in progress -->
-                    </div>
-                  </div>
-                  <small style="opacity: 0.7"
-                    >Select how the system should respond when malicious or
-                    automated traffic is detected.</small
-                  >
-                </div>
-
-                <div class="ui horizontal divider">
-                  <i class="ui red ban icon"></i>
-                  Access Control
-                </div>
-                <div class="field">
-                  <label>Access Rule</label>
-                  <div class="ui selection dropdown">
-                    <input
-                      type="hidden"
-                      id="newProxyRuleAccessFilter"
-                      value="default"
-                    />
-                    <i class="dropdown icon"></i>
-                    <div class="default text">Default</div>
-                    <div class="menu" id="newProxyRuleAccessList">
-                      <div class="item" data-value="default">
-                        <i class="ui yellow star icon"></i> Default
-                      </div>
-                    </div>
-                  </div>
-                  <small
-                    >Allow regional access control using blacklist or whitelist.
-                    Use "default" for "allow all".</small
-                  >
-                </div>
-                <div class="field">
-                  <div class="ui checkbox">
-                    <input type="checkbox" id="requireBasicAuth" />
-                    <label
-                      >Require Basic Auth<br /><small
-                        >Require client to login in order to view the
-                        page</small
-                      ></label
-                    >
-                  </div>
-                </div>
-                <div id="basicAuthCredentials" class="field">
-                  <p>
-                    Enter the username and password for allowing them to access
-                    this proxy endpoint
-                  </p>
-                  <table class="ui very basic celled table">
-                    <thead>
-                      <tr>
-                        <th>Username</th>
-                        <th>Password</th>
-                        <th>Remove</th>
-                      </tr>
-                    </thead>
-                    <tbody id="basicAuthCredentialTable">
-                      <tr>
-                        <td colspan="3">
-                          <i class="ui green circle check icon"></i> No Entered
-                          Credential
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                  <div class="three small fields credentialEntry">
-                    <div class="field">
-                      <input
-                        id="basicAuthCredUsername"
-                        type="text"
-                        placeholder="Username"
-                        autocomplete="off"
-                      />
-                    </div>
-                    <div class="field">
-                      <input
-                        id="basicAuthCredPassword"
-                        type="password"
-                        placeholder="Password"
-                        autocomplete="off"
-                      />
-                    </div>
-                    <div class="field">
-                      <button
-                        class="ui basic button"
-                        onclick="addCredentials()"
-                      >
-                        <i class="blue add icon"></i> Add Credential
-                      </button>
-                    </div>
-                  </div>
-                </div>
-                <div class="field">
-                  <div class="ui checkbox">
-                    <input type="checkbox" id="requireRateLimit" />
-                    <label
-                      >Require Rate Limit<br /><small
-                        >This proxy endpoint will be rate limited.</small
-                      ></label
-                    >
-                  </div>
-                </div>
-                <div class="field">
-                  <label>Rate Limit</label>
-                  <div class="ui fluid right labeled input">
-                    <input
-                      type="number"
-                      id="proxyRateLimit"
-                      placeholder="100"
-                      min="1"
-                      max="1000"
-                      value="100"
-                    />
-                    <div class="ui basic label">req / sec / IP</div>
-                  </div>
-                  <small
-                    >Return a 429 error code if request rate exceed the rate
-                    limit.</small
-                  >
-                </div>
-                <div class="ui horizontal divider">
-                  <i class="ui text file icon"></i>
-                  Logging
-                </div>
-                <div class="field">
-                  <div class="ui checkbox">
-                    <input type="checkbox" id="disableLog" />
-                    <label
-                      >Disable Requests Logging<br /><small
-                        >Disable requests logging for this host, recommended for
-                        high traffic sites</small
-                      >
-                    </label>
-                  </div>
-                </div>
-                <div class="field">
-                  <div class="ui checkbox">
-                    <input type="checkbox" id="disableStatisticCollection" />
-                    <label
-                      >Disable Statistic Collection<br /><small
-                        >Disable collecting statistics for this hostname but
-                        keep request logging</small
-                      >
-                    </label>
-                  </div>
-                </div>
-              </div>
+              <div
+                id="newRuleCategoryToggle"
+                class="pillToggle"
+                role="group"
+                aria-label="Setting category"
+              ></div>
+            </div>
+            <div id="newRuleSettingPages"></div>
+            <div
+              id="newRuleHiddenSettings"
+              class="ui small message"
+              style="display: none"
+            >
+              <i class="info circle icon"></i>
+              <span class="settingCount"></span> also used by this rule.
+              <a style="cursor: pointer" onclick="setNewRuleMode('expert')"
+                >Show in Expert mode</a
+              >
             </div>
           </div>
           <br />
@@ -429,172 +601,2719 @@
       </div>
     </div>
     <div class="six wide column">
-      <div class="ui basic segment rulesInstructions">
-        <div
-          class="ui fluid styled accordion"
-          id="matchingKeywordExamplesAccordion"
-          style="background-color: transparent !important"
-        >
-          <div class="title active" style="color: white">
-            <i class="dropdown icon"></i>
-            Matching Keyword Examples
-          </div>
-          <div class="content active">
-            <span style="font-size: 1.2em; font-weight: 300"
-              ><i class="ui yellow star icon"></i> Domain</span
-            ><br />
-            Example of domain matching keyword:<br />
-            <code>aroz.org</code> <br />Any access requesting aroz.org will be
-            proxy to the IP address below<br />
-            <div class="ui divider"></div>
-            <span style="font-size: 1.2em; font-weight: 300"
-              ><i class="ui yellow star icon"></i> Subdomain</span
-            ><br />
-            Example of subdomain matching keyword:<br />
-            <code>s1.aroz.org</code> <br />Any request starting with s1.aroz.org
-            will be proxy to the IP address below<br />
-            <div class="ui divider"></div>
-            <span style="font-size: 1.2em; font-weight: 300"
-              ><i class="ui yellow star icon"></i> Wildcard</span
-            ><br />
-            Example of wildcard matching keyword:<br />
-            <code>*.aroz.org</code> <br />Any request with a host name matching
-            *.aroz.org will be proxy to the IP address below. Here are some
-            examples.<br />
-            <div class="ui list">
-              <div class="item"><code>www.aroz.org</code></div>
-              <div class="item"><code>foo.bar.aroz.org</code></div>
-            </div>
-            <br />
-          </div>
-
-          <div class="title" style="color: white">
-            <i class="dropdown icon"></i>
-            Remote Target Require TLS
-          </div>
-          <div class="content">
-            <span style="font-size: 1.2em; font-weight: 300"
-              ><i class="ui green lock icon"></i> Upstream TLS Requirement</span
-            ><br />
-            <p>
-              When you enable <b>Proxy Target require TLS Connection</b>, it
-              means the <b>upstream server</b> (the target you are proxying to)
-              requires a secure (HTTPS) connection.<br />
-              <b
-                >This does not affect whether clients connect to this proxy
-                endpoint using HTTP or HTTPS.</b
-              >
-            </p>
-            <div class="ui divider"></div>
-            <span style="font-size: 1.2em; font-weight: 300"
-              ><i class="ui yellow star icon"></i> Example</span
-            ><br />
-            <code
-              >Matching Keyword: mydomain.com<br />
-              Target: example.com:443 (TLS enabled)</code
-            ><br />
-            <ul>
-              <li>
-                Client connects to <b>mydomain.com</b> (HTTP or HTTPS, depending
-                on your proxy setup)
-              </li>
-              <li>
-                Proxy forwards requests to <b>example.com:443</b> using
-                <b>HTTPS</b>
-              </li>
-            </ul>
-            <small>
-              Use this option if your upstream server only accepts secure
-              connections.<br />
-              If your upstream uses a self-signed certificate, check the
-              <b>Ignore TLS/SSL Verification Error</b> option in Advance
-              Settings.
-            </small>
-          </div>
-
-          <div class="title" style="color: white">
-            <i class="dropdown icon"></i>
-            What is Sticky Session?
-          </div>
-          <div class="content">
-            <span style="font-size: 1.2em; font-weight: 300"
-              ><i class="ui green sync icon"></i> Sticky Session (Session
-              Affinity)</span
-            ><br />
-            <p>
-              Sticky session ensures that requests from the same client are
-              always forwarded to the same upstream server. This is useful for
-              applications that store session data locally and require the
-              client to consistently connect to the same backend.<br />
-            </p>
-            <div class="ui divider"></div>
-            <span style="font-size: 1.2em; font-weight: 300"
-              ><i class="ui yellow star icon"></i> How to Add Multiple
-              Upstreams</span
-            ><br />
-            <ul>
-              <li>Go to <b>HTTP Proxy</b> in the sidebar.</li>
-              <li>Click <b>Edit</b> on your proxy rule.</li>
-              <li>
-                Use the <b>Upstreams</b> section to add more upstream endpoints
-                for load balancing.
-              </li>
-            </ul>
-            <small>
-              Sticky session will only work if you have more than one upstream
-              endpoint configured.
-            </small>
+      <!-- Overview of the new rule. The JSON view can be edited as well -->
+      <div id="newRuleOverview" class="ui basic segment advanceoptions">
+        <div class="settingToolbar">
+          <h4>Overview</h4>
+          <div
+            id="newRuleOverviewToggle"
+            class="pillToggle"
+            role="group"
+            aria-label="Overview format"
+          >
+            <button type="button" view="list">List</button>
+            <button type="button" view="json">JSON</button>
           </div>
         </div>
-        <script>
-          $("#matchingKeywordExamplesAccordion").accordion();
-        </script>
+        <div id="newRuleOverviewList" view="list"></div>
+        <div id="newRuleOverviewJson" view="json">
+          <small>
+            Edit it or paste a proxy rule here, and the form will be updated.
+            Settings that are left out use their default value.
+          </small>
+          <textarea
+            id="newRuleJson"
+            aria-label="Proxy rule in JSON"
+            spellcheck="false"
+            autocomplete="off"
+            wrap="off"
+          ></textarea>
+          <div id="newRuleJsonStatus" role="status"></div>
+          <button type="button" class="ui basic small button copyJson">
+            <i class="copy outline icon"></i> Copy
+          </button>
+        </div>
       </div>
     </div>
   </div>
 </div>
+
+<!-- Shown by the info icons: the summary in a tooltip, everything in a dialog -->
+<div id="newRuleInfo" style="display: none">
+  <div info="matchingKeyword" title="Matching Keyword / Domain">
+    <div class="summary">
+      <code>aroz.org</code> matches this domain only<br />
+      <code>s1.aroz.org</code> matches this subdomain only<br />
+      <code>*.aroz.org</code> matches all of its subdomains
+    </div>
+    <div class="details">
+      <h4>Domain</h4>
+      <p>
+        <code>aroz.org</code><br />
+        Any request to aroz.org will be proxied to the target.
+      </p>
+      <h4>Subdomain</h4>
+      <p>
+        <code>s1.aroz.org</code><br />
+        Any request to s1.aroz.org will be proxied to the target.
+      </p>
+      <h4>Wildcard</h4>
+      <p>
+        <code>*.aroz.org</code><br />
+        Any request with a hostname that matches *.aroz.org will be proxied to
+        the target, for example <code>www.aroz.org</code> and
+        <code>foo.bar.aroz.org</code>.
+      </p>
+      <h4>Alias</h4>
+      <p>
+        <code>aroz.org, www.aroz.org</code><br />
+        Use comma (,) to serve the same target on more than one hostname.
+      </p>
+    </div>
+  </div>
+  <div info="targetTLS" title="Proxy Target Require TLS">
+    <div class="summary">
+      Enable this if the target only accepts HTTPS connections. It does not
+      change how visitors connect to Zoraxy.
+    </div>
+    <div class="details">
+      <p>
+        When you enable <b>Proxy Target require TLS Connection</b>, it means the
+        <b>upstream server</b> (the target you are proxying to) requires a
+        secure (HTTPS) connection.
+        <b
+          >This does not affect whether clients connect to this proxy endpoint
+          using HTTP or HTTPS.</b
+        >
+      </p>
+      <h4>Example</h4>
+      <p>
+        Matching Keyword: <code>mydomain.com</code><br />
+        Target: <code>example.com:443</code> (TLS enabled)
+      </p>
+      <ul>
+        <li>
+          Client connects to <b>mydomain.com</b> (HTTP or HTTPS, depending on
+          your proxy setup)
+        </li>
+        <li>
+          Proxy forwards requests to <b>example.com:443</b> using <b>HTTPS</b>
+        </li>
+      </ul>
+      <p>
+        If your upstream uses a self-signed certificate, also enable
+        <b>Ignore TLS/SSL Verification Error</b> in the <b>General</b> settings.
+      </p>
+    </div>
+  </div>
+  <div info="multipleUpstreams" title="Multiple Upstreams">
+    <div class="summary">
+      Spread the traffic over more than one server that provides the same
+      service.
+    </div>
+    <div class="details">
+      <p>
+        Requests are spread over the target and all additional upstreams. An
+        upstream with a higher weight gets more of them, and one with weight 0
+        is only used if the others are offline.
+      </p>
+      <p>
+        To change the upstreams of an existing rule, go to <b>HTTP Proxy</b> in
+        the sidebar, click <b>Edit</b> on your proxy rule and use the
+        <b>Destinations</b> section.
+      </p>
+    </div>
+  </div>
+  <div info="stickySession" title="Sticky Session (Session Affinity)">
+    <div class="summary">
+      Always send the same visitor to the same upstream. Only useful with more
+      than one upstream.
+    </div>
+    <div class="details">
+      <p>
+        Sticky session ensures that requests from the same client are always
+        forwarded to the same upstream server. This is useful for applications
+        that store session data locally and require the client to consistently
+        connect to the same backend.
+      </p>
+      <p>
+        Sticky session will only work if you have more than one upstream
+        endpoint configured. Add them in <b>Additional Upstreams</b>.
+      </p>
+    </div>
+  </div>
+</div>
+<div id="newRuleInfoModal" class="ui small modal">
+  <div class="header"></div>
+  <div class="scrolling content"></div>
+  <div class="actions">
+    <button type="button" class="ui basic cancel button">Close</button>
+  </div>
+</div>
 <script>
-  //New Proxy Endpoint
+  /*
+        Setting Editor
+
+        Every setting of a new proxy rule is described once in newRuleSettings.
+        The setting editor, the overview, the values copied from a template rule and
+        the request sent to /api/proxy/add are all generated from it.
+
+        id:       DOM id of the input, also the key of its value
+        category: Page of the setting editor, see newRuleCategories
+        section:  Optional heading that groups the settings within a page
+        level:    "beginner" settings are always shown, others only in expert mode
+        type:     toggle, text, textarea, password, number, select, list or custom
+        def:      Default value, false for toggle and empty for others if not set
+        showIf:   Hide the setting if this returns false. A hidden setting is sent
+                  with its default value. It takes the values of all settings
+        param:    Parameter name in /api/proxy/add
+        toParam:  Convert the value to the one sent in param
+        info:     Show an info icon with this entry of #newRuleInfo
+
+        Proxy rule objects are used by the templates and the JSON view. They have the
+        same structure as a proxy rule config file, see ProxyEndpoint in
+        mod/dynamicproxy/typedef.go
+
+        path:     Location of the setting in a proxy rule object
+        negate:   The proxy rule has the opposite value, e.g. DisableWebSocket
+        numeric:  The options of a select are numbers in the proxy rule
+        decode:   Convert the value in a proxy rule to the one of this setting
+        encode:   Opposite of decode. It also takes the hostnames of the rule
+        fromRule: Get the value from a proxy rule, if it is not in a single path
+        toRule:   Write the value to a proxy rule, if it is not in a single path
+        newItem:  Create an item of a list, also used to check the type of its keys
+        perRule:  Do not copy this setting from a template rule
+
+        overview:  Convert the value to a string, or a list of strings, for the overview
+        emptyText: Text for an empty value in the overview, "None" if not set
+    */
+  const newRuleCategories = {
+    general: "General",
+    upstream: "Upstream",
+    websocket: "WebSocket",
+    headers: "Headers",
+    tls: "TLS / SSL",
+    security: "Security",
+    access: "Access Control",
+    logging: "Logging",
+  };
+
+  //Values of AuthenticationProvider.AuthMethod
+  const newRuleAuthMethod = {
+    none: "0",
+    basic: "1",
+    forward: "2",
+    oauth2: "3",
+    zorxauth: "4",
+  };
+
+  //Features in the Permission-Policy header, keep in sync with PermissionsPolicy
+  //in mod/dynamicproxy/permissionpolicy/permissionpolicy.go
+  const permissionPolicyFeatures = [
+    "accelerometer",
+    "ambient_light_sensor",
+    "autoplay",
+    "battery",
+    "camera",
+    "cross_origin_isolated",
+    "display_capture",
+    "document_domain",
+    "encrypted_media",
+    "execution_while_not_rendered",
+    "execution_while_out_of_viewport",
+    "fullscreen",
+    "geolocation",
+    "gyroscope",
+    "keyboard_map",
+    "magnetometer",
+    "microphone",
+    "midi",
+    "navigation_override",
+    "payment",
+    "picture_in_picture",
+    "publickey_credentials_get",
+    "screen_wake_lock",
+    "sync_xhr",
+    "usb",
+    "web_share",
+    "xr_spatial_tracking",
+  ];
+
+  //Non-standard features, shown in grey
+  const experimentalPermissionPolicyFeatures = [
+    "clipboard_read",
+    "clipboard_write",
+    "gamepad",
+    "speaker_selection",
+    "conversion_measurement",
+    "focus_without_user_activation",
+    "hid",
+    "idle_detection",
+    "interest_cohort",
+    "serial",
+    "sync_script",
+    "trust_token_redemption",
+    "unload",
+    "window_placement",
+    "vertical_scroll",
+  ];
+
+  const newRuleArrow = String.fromCharCode(8594);
+
+  function isSSOAuthMethod(authMethod) {
+    return (
+      authMethod == newRuleAuthMethod.forward ||
+      authMethod == newRuleAuthMethod.oauth2 ||
+      authMethod == newRuleAuthMethod.zorxauth
+    );
+  }
+
+  const newRuleSettings = [
+    /* ------------ General ------------ */
+    {
+      id: "skipTLSValidation",
+      category: "general",
+      level: "beginner",
+      type: "toggle",
+      label: "Ignore TLS/SSL Verification Error",
+      desc: "For targets that is using self-signed, expired certificate (Not Recommended)",
+      param: "tlsval",
+      path: "ActiveOrigins.0.SkipCertValidations",
+    },
+    {
+      id: "bypassGlobalTLS",
+      category: "general",
+      level: "beginner",
+      type: "toggle",
+      label: "Allow plain HTTP access",
+      desc: "Allow this subdomain to be connected without TLS (Require HTTP server enabled on port 80)",
+      param: "bypassGlobalTLS",
+      path: "BypassGlobalTLS",
+    },
+    {
+      id: "proxyTags",
+      category: "general",
+      type: "text",
+      label: "Tags",
+      desc: "Comma-separated list of tags for this proxy host",
+      placeholder: "e.g. mediaserver, management",
+      param: "tags",
+      path: "Tags",
+      decode: (tags) => tags.join(", "),
+      encode: (value) => splitNewRuleList(value),
+    },
+    {
+      id: "listeningPorts",
+      category: "general",
+      type: "text",
+      label: "Alternative Listening Ports",
+      desc: "Comma-separated list of additional ports this proxy rule should listen on",
+      placeholder: "e.g. :8080, 192.168.1.1:8080",
+      param: "listeningPorts",
+      toParam: (value) => JSON.stringify(splitNewRuleList(value)),
+      path: "ListeningPorts",
+      decode: (ports) => ports.join(", "),
+      encode: (value) => splitNewRuleList(value),
+    },
+    {
+      id: "enableConnectSupport",
+      category: "general",
+      type: "toggle",
+      label: "Enable HTTP CONNECT tunneling",
+      desc: "Allow CONNECT method only to this route's configured upstream. Leave disabled unless you specifically need forward-proxy tunneling.",
+      param: "enableConnectSupport",
+      path: "EnableConnectSupport",
+    },
+    {
+      id: "enableUpgradeForwarding",
+      category: "general",
+      type: "toggle",
+      label: "Enable protocol upgrade forwarding",
+      desc: "Forward non-WebSocket Upgrade requests (e.g. Tailscale / Headscale TS2021) to the upstream as a raw tunnel",
+      param: "enableUpgradeForwarding",
+      path: "EnableUpgradeForwarding",
+    },
+
+    /* ------------ Upstream ------------ */
+    {
+      id: "extraUpstreams",
+      category: "upstream",
+      section: "Load Balancing",
+      type: "list",
+      label: "Additional Upstreams",
+      desc: "More servers that share the traffic of this rule with the target above. Set weight to 0 for fallback only.",
+      info: "multipleUpstreams",
+      param: "upstreams",
+      toParam: JSON.stringify,
+      perRule: true,
+      fromRule: (rule) => [
+        ...rule.ActiveOrigins.slice(1),
+        ...rule.InactiveOrigins.map((upstream) => ({
+          ...upstream,
+          Disabled: true,
+        })),
+      ],
+      toRule: (rule, upstreams) => {
+        upstreams.forEach(({ Disabled, ...upstream }) => {
+          (Disabled ? rule.InactiveOrigins : rule.ActiveOrigins).push(upstream);
+        });
+      },
+      overview: (upstreams) =>
+        upstreams.map(
+          (upstream) =>
+            describeNewRuleTarget(
+              upstream.OriginIpOrDomain,
+              upstream.RequireTLS,
+            ) +
+            (upstream.Disabled ? " (inactive)" : ` (weight ${upstream.Weight})`),
+        ),
+      addLabel: "Add Upstream",
+      newItem: () => ({
+        OriginIpOrDomain: "",
+        RequireTLS: false,
+        SkipCertValidations: false,
+        SkipWebSocketOriginCheck: true,
+        Weight: 1,
+        MaxConn: 0,
+        RespTimeout: 0,
+        DisableKeepAlive: false,
+        Disabled: false,
+      }),
+      fields: [
+        {
+          key: "OriginIpOrDomain",
+          type: "text",
+          placeholder: "192.168.0.102:8000",
+          onChange: (item) => {
+            //Same as the target above, use the protocol in the address if given
+            let match = item.OriginIpOrDomain.trim().match(/^(https?):\/\/(.*)$/);
+            if (match) {
+              item.OriginIpOrDomain = match[2];
+              item.RequireTLS = match[1] == "https";
+            }
+          },
+        },
+        { key: "RequireTLS", type: "check", label: "Require TLS" },
+        { key: "SkipCertValidations", type: "check", label: "Skip Verification" },
+        { key: "Weight", type: "number", label: "Weight", more: true },
+        {
+          key: "MaxConn",
+          type: "number",
+          label: "Max Idle Connections",
+          more: true,
+        },
+        {
+          key: "RespTimeout",
+          type: "number",
+          label: "Response Timeout (seconds)",
+          scale: 1000,
+          more: true,
+        },
+        {
+          key: "SkipWebSocketOriginCheck",
+          type: "check",
+          label: "Skip WebSocket Origin Check",
+          more: true,
+        },
+        {
+          key: "DisableKeepAlive",
+          type: "check",
+          label: "Disable Keep-Alive",
+          more: true,
+        },
+        {
+          key: "Disabled",
+          type: "check",
+          label: "Do not activate yet",
+          more: true,
+        },
+      ],
+    },
+    {
+      id: "upstreamWeight",
+      category: "upstream",
+      section: "Load Balancing",
+      type: "number",
+      label: "Target Weight",
+      desc: "Weight of the target above, compared to the additional upstreams",
+      def: 1,
+      min: 0,
+      showIf: (values) => values.extraUpstreams.length > 0,
+      param: "weight",
+      perRule: true,
+      path: "ActiveOrigins.0.Weight",
+    },
+    {
+      id: "useStickySessionLB",
+      category: "upstream",
+      section: "Load Balancing",
+      type: "toggle",
+      label: "Sticky Session",
+      desc: "Enable stick session on upstream load balancing",
+      info: "stickySession",
+      param: "stickysess",
+      path: "UseStickySession",
+    },
+    {
+      id: "enableUtm",
+      category: "upstream",
+      section: "Uptime Monitor",
+      type: "toggle",
+      label: "Enable uptime monitor",
+      desc: "Automatically check upstream status and switch to another if offline",
+      def: true,
+      param: "enableUtm",
+      path: "DisableUptimeMonitor",
+      negate: true,
+    },
+    {
+      id: "utmURI",
+      category: "upstream",
+      section: "Uptime Monitor",
+      type: "text",
+      child: true,
+      label: "Health-check URI",
+      desc: "Path appended to the upstream URL when performing the check (e.g. <code>/identity</code> for Plex, <code>/healthz</code>). Leave empty to use <code>/</code>.",
+      placeholder: "/",
+      showIf: (values) => values.enableUtm,
+      param: "utmURI",
+      path: "UptimeMonitorURI",
+      emptyText: "/",
+    },
+    {
+      id: "utmMethod",
+      category: "upstream",
+      section: "Uptime Monitor",
+      type: "select",
+      child: true,
+      label: "Check Method",
+      def: "GET",
+      options: { GET: "GET", HEAD: "HEAD", OPTIONS: "OPTIONS" },
+      showIf: (values) => values.enableUtm,
+      param: "utmMethod",
+      path: "UptimeMonitorMethod",
+    },
+    {
+      id: "utmInterval",
+      category: "upstream",
+      section: "Uptime Monitor",
+      type: "number",
+      child: true,
+      label: "Check Interval",
+      desc: "Minimum 10 seconds. Leave empty to use the default (300 seconds).",
+      placeholder: "300",
+      unit: "seconds",
+      min: 10,
+      max: 86400,
+      showIf: (values) => values.enableUtm,
+      param: "utmInterval",
+      path: "UptimeMonitorInterval",
+      decode: (value) => value || "",
+      encode: (value) => value || 0,
+      emptyText: "300 seconds",
+    },
+    {
+      id: "utmMaxRecords",
+      category: "upstream",
+      section: "Uptime Monitor",
+      type: "number",
+      child: true,
+      label: "Records to Keep",
+      desc: "Number of check results kept per upstream. Leave empty to use the default (288).",
+      placeholder: "288",
+      min: 1,
+      max: 10000,
+      showIf: (values) => values.enableUtm,
+      param: "utmMaxRecords",
+      path: "UptimeMonitorMaxRecords",
+      decode: (value) => value || "",
+      encode: (value) => value || 0,
+      emptyText: "288",
+    },
+    {
+      id: "upstreamMaxConn",
+      category: "upstream",
+      section: "Connection to Target",
+      type: "number",
+      label: "Max Idle Connections",
+      desc: "Idle connections kept open for reuse. This does not limit concurrent requests. Set to 0 for automatic.",
+      def: 0,
+      min: 0,
+      param: "maxconn",
+      path: "ActiveOrigins.0.MaxConn",
+    },
+    {
+      id: "upstreamRespTimeout",
+      category: "upstream",
+      section: "Connection to Target",
+      type: "number",
+      label: "Response Timeout",
+      desc: "Maximum waiting time for server header response, set to 0 for default",
+      unit: "seconds",
+      def: 0,
+      min: 0,
+      param: "respt",
+      toParam: (value) => value * 1000, //Stored in ms
+      path: "ActiveOrigins.0.RespTimeout",
+      decode: (value) => value / 1000,
+      encode: (value) => value * 1000,
+    },
+    {
+      id: "upstreamDisableKeepAlive",
+      category: "upstream",
+      section: "Connection to Target",
+      type: "toggle",
+      label: "Disable Upstream Keep-Alive",
+      desc: "Open a new connection for every request. Enable this if the upstream closes connections after each response.",
+      param: "nokeepalive",
+      path: "ActiveOrigins.0.DisableKeepAlive",
+    },
+    {
+      id: "disableChunkedEncoding",
+      category: "upstream",
+      section: "Compatibility",
+      type: "toggle",
+      label: "Disable Chunked Transfer Encoding",
+      desc: "Enable this option if your upstream uses a legacy HTTP server implementation (e.g. Proxmox / opencloud)",
+      param: "dChunkedEnc",
+      path: "DisableChunkedTransferEncoding",
+    },
+    {
+      id: "forceHTTP11",
+      category: "upstream",
+      section: "Compatibility",
+      type: "toggle",
+      label: "Force HTTP/1.1",
+      desc: "Force the proxy to use HTTP/1.1 for upstream connections, disabling HTTP/2",
+      param: "forceHTTP11",
+      path: "ForceHTTP11",
+    },
+    {
+      id: "virtualDirectories",
+      category: "upstream",
+      section: "Virtual Directory",
+      type: "list",
+      label: "Virtual Directories",
+      desc: "Forward a path of this host to another target, e.g. <code>/mysite/</code>, or block access to it",
+      param: "vdirs",
+      toParam: JSON.stringify,
+      path: "VirtualDirectories",
+      overview: (vdirs) =>
+        vdirs.map(
+          (vdir) =>
+            (vdir.BlockAccess
+              ? `${vdir.MatchingPath}: Blocked with ${vdir.BlockStatusCode}`
+              : `${vdir.MatchingPath} ${newRuleArrow} ` +
+                describeNewRuleTarget(vdir.Domain, vdir.RequireTLS)) +
+            (vdir.Disabled ? " (inactive)" : ""),
+        ),
+      addLabel: "Add Virtual Directory",
+      newItem: () => ({
+        MatchingPath: "",
+        Domain: "",
+        RequireTLS: false,
+        SkipCertValidations: false,
+        Disabled: false,
+        BlockAccess: false,
+        BlockStatusCode: 0,
+      }),
+      fields: [
+        { key: "MatchingPath", type: "text", placeholder: "/mysite/" },
+        {
+          key: "BlockAccess",
+          type: "select",
+          options: [
+            { value: false, text: "Forward to" },
+            { value: true, text: "Block Access" },
+          ],
+          onChange: (item) => {
+            item.BlockStatusCode = item.BlockAccess ? 403 : 0;
+          },
+        },
+        {
+          key: "Domain",
+          type: "text",
+          placeholder: "192.168.0.103:8000",
+          showIf: (item) => !item.BlockAccess,
+        },
+        {
+          key: "BlockStatusCode",
+          type: "number",
+          label: "Response Status Code (400 - 599)",
+          showIf: (item) => item.BlockAccess,
+        },
+        {
+          key: "RequireTLS",
+          type: "check",
+          label: "Require TLS",
+          showIf: (item) => !item.BlockAccess,
+        },
+        {
+          key: "SkipCertValidations",
+          type: "check",
+          label: "Skip Verification",
+          showIf: (item) => !item.BlockAccess,
+        },
+        { key: "Disabled", type: "check", label: "Do not activate yet" },
+      ],
+    },
+
+    /* ------------ WebSocket ------------ */
+    {
+      id: "enableWebSocket",
+      category: "websocket",
+      type: "toggle",
+      label: "Enable WebSocket",
+      desc: "Allow WebSocket upgrade requests to be proxied to this endpoint. If disabled, they are blocked with a 403 error.",
+      def: true,
+      param: "disableWebSocket",
+      toParam: (value) => !value,
+      path: "DisableWebSocket",
+      negate: true,
+    },
+    {
+      id: "enableWebsocketRawForwarding",
+      category: "websocket",
+      type: "toggle",
+      label: "Raw byte forwarding",
+      desc: "Pass WebSocket data through without re-framing it. If disabled, Zoraxy reads and re-sends each message, which some upstreams reject.",
+      def: true,
+      showIf: (values) => values.enableWebSocket,
+      param: "enableWebsocketRawForwarding",
+      path: "EnableWebsocketRawForwarding",
+    },
+    {
+      id: "enableTimeoutRefreshOnActivity",
+      category: "websocket",
+      type: "toggle",
+      label: "Refresh timeout on activity",
+      desc: "Reset the WebSocket deadline each time data is received (idle timeout instead of max lifetime)",
+      def: true,
+      showIf: (values) => values.enableWebSocket,
+      param: "enableTimeoutRefreshOnActivity",
+      path: "EnableTimeoutRefreshOnActivity",
+    },
+    {
+      id: "websocketTimeout",
+      category: "websocket",
+      type: "number",
+      label: "WebSocket Timeout",
+      desc: 'With "Refresh timeout on activity" on, this is the idle timeout and 0 means 300 seconds. With it off, this is the maximum connection lifetime and 0 means no limit.',
+      unit: "seconds",
+      def: 0,
+      min: 0,
+      showIf: (values) => values.enableWebSocket,
+      param: "websocketTimeout",
+      path: "WebsocketTimeout",
+    },
+    {
+      id: "skipWebsocketOriginCheck",
+      category: "websocket",
+      type: "toggle",
+      label: "Skip WebSocket Origin Check",
+      desc: "Allow cross-origin websocket requests (Usually not a security concern)",
+      def: true,
+      showIf: (values) => values.enableWebSocket,
+      param: "bpwsorg",
+      path: "ActiveOrigins.0.SkipWebSocketOriginCheck",
+    },
+
+    /* ------------ Headers ------------ */
+    {
+      id: "customHeaders",
+      category: "headers",
+      type: "list",
+      label: "Custom Headers",
+      desc: "Add or remove headers on requests before sending to the upstream, or on responses before sending to the client",
+      path: "HeaderRewriteRules.UserDefinedHeaders",
+      overview: (headers) =>
+        headers.map(
+          (header) =>
+            (header.IsRemove
+              ? `Remove ${header.Key}`
+              : `Add ${header.Key}: ${header.Value}`) +
+            (header.Direction == 0 ? " (to upstream)" : " (to client)"),
+        ),
+      addLabel: "Add Header Rule",
+      newItem: () => ({ Direction: 0, IsRemove: false, Key: "", Value: "" }),
+      fields: [
+        {
+          key: "Direction",
+          type: "select",
+          options: [
+            { value: 0, text: "Zoraxy to Upstream" },
+            { value: 1, text: "Zoraxy to Client" },
+          ],
+        },
+        {
+          key: "IsRemove",
+          type: "select",
+          options: [
+            { value: false, text: "Add Header" },
+            { value: true, text: "Remove Header" },
+          ],
+        },
+        { key: "Key", type: "text", placeholder: "X-Custom-Header" },
+        {
+          key: "Value",
+          type: "text",
+          placeholder: "value1,value2,value3",
+          showIf: (item) => !item.IsRemove,
+        },
+      ],
+    },
+    {
+      id: "copyCustomHeadersToWS",
+      category: "headers",
+      type: "toggle",
+      label: "Use Custom Headers on WebSocket",
+      desc: "Copy custom headers from HTTP requests to WebSocket connections. Might be required by some projects like MeshCentral.",
+      param: "wsCustomHeaders",
+      path: "EnableWebsocketCustomHeaders",
+    },
+    {
+      id: "hostOverwrite",
+      category: "headers",
+      type: "text",
+      label: "Overwrite Host Header",
+      desc: "Leave empty for automatic. For HTTPS upstreams, this hostname is also used as the TLS SNI and the name the upstream certificate is verified against.",
+      placeholder: "Automatic",
+      path: "HeaderRewriteRules.RequestHostOverwrite",
+      emptyText: "Automatic",
+    },
+    {
+      id: "removeHopByHop",
+      category: "headers",
+      type: "toggle",
+      label: "Remove Hop-by-hop Headers",
+      desc: 'Remove headers like "Connection" and "Keep-Alive" from both upstream and downstream requests. This should be ON by default.',
+      def: true,
+      path: "HeaderRewriteRules.DisableHopByHopHeaderRemoval",
+      negate: true,
+    },
+    {
+      id: "removeUserAgent",
+      category: "headers",
+      type: "toggle",
+      label: "Remove User-Agent Header",
+      desc: "Remove User-Agent header from upstream before sending to downstream. This should be ON by default.",
+      def: true,
+      path: "HeaderRewriteRules.DisableUserAgentHeaderRemoval",
+      negate: true,
+    },
+    {
+      id: "hstsForNewRule",
+      category: "headers",
+      section: "Security Headers",
+      type: "toggle",
+      label: "Enable HSTS",
+      desc: "Force future attempts to access this site to only use HTTPS. The header is ignored by browsers if the site is accessed using HTTP.",
+      path: "HeaderRewriteRules.HSTSMaxAge",
+      decode: (maxAge) => maxAge > 0,
+      encode: (value) => (value ? 31536000 : 0),
+    },
+    {
+      id: "enablePermissionPolicy",
+      category: "headers",
+      section: "Security Headers",
+      type: "toggle",
+      label: "Enable Permission Policy",
+      desc: "Explicitly declare what functionality can and cannot be used on this website",
+      path: "HeaderRewriteRules.EnablePermissionPolicyHeader",
+    },
+    {
+      id: "permissionPolicy",
+      category: "headers",
+      section: "Security Headers",
+      type: "custom",
+      child: true,
+      label: "Allowed Features",
+      desc: "Grey out fields are non-standard permission policies",
+      showIf: (values) => values.enablePermissionPolicy,
+      html: `<div id="permissionPolicyGrid"></div>`,
+      get: getPermissionPolicy,
+      set: setPermissionPolicy,
+      def: {},
+      path: "HeaderRewriteRules.PermissionPolicy",
+      decode: decodePermissionPolicy,
+      overview: (policy) =>
+        Object.entries(policy).map(
+          ([feature, origins]) =>
+            `${feature.replaceAll("_", "-")}: ${origins.join(" ") || "disabled"}`,
+        ),
+      emptyText: "Allow all",
+    },
+
+    /* ------------ TLS / SSL ------------ */
+    {
+      id: "enableSNI",
+      category: "tls",
+      type: "toggle",
+      label: "Enable SNI",
+      desc: "Resolve Server Name Indication (SNI) and automatically select a certificate",
+      def: true,
+      path: "TlsOptions.DisableSNI",
+      negate: true,
+    },
+    {
+      id: "preferredCertificate",
+      category: "tls",
+      type: "select",
+      child: true,
+      label: "Certificate",
+      desc: "Certificate to serve for all hostnames of this rule",
+      options: { "": "Automatic" },
+      showIf: (values) => !values.enableSNI,
+      path: "TlsOptions.PreferredCertificate",
+      //The same certificate is used for all hostnames of the new rule
+      decode: (certs, rule) => certs[rule.RootOrMatchingDomain],
+      encode: (cert, hostnames) =>
+        Object.fromEntries(
+          cert == "" ? [] : hostnames.map((hostname) => [hostname, cert]),
+        ),
+    },
+    {
+      id: "enableLegacyCertMatching",
+      category: "tls",
+      type: "toggle",
+      label: "Enable Legacy Certificate Matching",
+      desc: "Use filename for hostname matching, faster but less accurate",
+      def: true,
+      path: "TlsOptions.DisableLegacyCertificateMatching",
+      negate: true,
+    },
+    {
+      id: "mtlsMode",
+      category: "tls",
+      section: "Client Certificate (mTLS)",
+      type: "select",
+      label: "Client Certificate",
+      desc: "Ask visitors of this host to present a client certificate issued by one of your trusted client CAs",
+      def: "off",
+      options: { off: "Off", optional: "Optional", required: "Required" },
+      path: "TlsOptions.MTLSMode",
+    },
+    {
+      id: "mtlsCAs",
+      category: "tls",
+      section: "Client Certificate (mTLS)",
+      type: "custom",
+      child: true,
+      label: "Trusted Client CAs",
+      desc: "CAs are managed in the <b>mTLS</b> tab under Security",
+      showIf: (values) => values.mtlsMode != "off",
+      html: `<div id="newRuleMtlsCAList"></div>`,
+      get: () => newRuleMtlsCAs.selected.slice(),
+      set: (cas) => {
+        newRuleMtlsCAs.selected = cas.slice();
+        renderNewRuleMtlsCAs();
+      },
+      def: [],
+      path: "TlsOptions.MTLSCAs",
+      overview: (cas) => cas.join(", "),
+    },
+    {
+      id: "mtlsBypassAuth",
+      category: "tls",
+      section: "Client Certificate (mTLS)",
+      type: "toggle",
+      child: true,
+      label: "Skip login for clients with a valid certificate",
+      desc: "Clients without a certificate still go through the authentication provider if one is set",
+      showIf: (values) => values.mtlsMode != "off",
+      path: "TlsOptions.MTLSBypassAuth",
+    },
+    {
+      id: "mtlsRequiredWarning",
+      category: "tls",
+      section: "Client Certificate (mTLS)",
+      type: "note",
+      showIf: (values) => values.mtlsMode == "required",
+      html: `<div class="ui small yellow message">
+          <i class="exclamation triangle icon"></i> Install a client certificate
+          on your device first, or you will be locked out of this host. Client
+          certificates require HTTPS, so plain HTTP access to this host is refused.
+        </div>`,
+    },
+
+    /* ------------ Security ------------ */
+    {
+      id: "blockCommonExploits",
+      category: "security",
+      level: "beginner",
+      type: "toggle",
+      label: "Block Common Exploits",
+      desc: "Detect and block common exploit payloads (SQLi, XSS, path traversal, etc.)",
+      param: "blockCommonExploits",
+      path: "BlockCommonExploits",
+    },
+    {
+      id: "blockAICrawlers",
+      category: "security",
+      type: "toggle",
+      label: "Block AI and Crawlers (Experimental)",
+      desc: "Block known crawlers and large-scale automated agents",
+      param: "blockAICrawlers",
+      path: "BlockAICrawlers",
+    },
+    {
+      id: "mitigationAction",
+      category: "security",
+      type: "select",
+      child: true,
+      label: "Mitigation Action",
+      desc: "Select how the system should respond when malicious or automated traffic is detected",
+      def: "0",
+      options: {
+        0: "404 Not Found",
+        1: "403 Forbidden",
+        2: "400 Bad Request",
+        3: "Drop Connection",
+      },
+      showIf: (values) => values.blockCommonExploits || values.blockAICrawlers,
+      param: "mitigationAction",
+      path: "MitigationAction",
+      numeric: true,
+    },
+    {
+      id: "newRuleAllowedMethods",
+      category: "security",
+      type: "custom",
+      label: "Allowed HTTP Methods",
+      desc: `Pick from the list, or type a method in the
+        <a href="https://www.iana.org/assignments/http-methods" target="_blank" rel="noopener">IANA HTTP Method Registry</a>
+        followed by a space or comma. Requests with any other method get a
+        <code>405 Method Not Allowed</code> response. Leave empty to allow all methods.`,
+      html: `<div class="allowedMethodsPicker"></div>`,
+      get: () => newRuleAllowedMethods.slice(),
+      set: setNewRuleAllowedMethods,
+      def: [],
+      param: "allowedMethods",
+      toParam: (value) => value.join(","),
+      path: "AllowedMethods",
+      overview: (methods) => methods.join(", "),
+      emptyText: "All methods",
+    },
+    {
+      id: "requireRateLimit",
+      category: "security",
+      type: "toggle",
+      label: "Require Rate Limit",
+      desc: "Return a 429 error code if request rate exceed the rate limit",
+      param: "rate",
+      path: "RequireRateLimit",
+    },
+    {
+      id: "proxyRateLimit",
+      category: "security",
+      type: "number",
+      child: true,
+      label: "Rate Limit",
+      unit: "req / sec / IP",
+      def: 100,
+      min: 1,
+      showIf: (values) => values.requireRateLimit,
+      param: "ratenum",
+      path: "RateLimit",
+      decode: (value, rule) => (rule.RequireRateLimit ? value : undefined),
+    },
+    {
+      id: "requireCaptcha",
+      category: "security",
+      type: "toggle",
+      label: "Require CAPTCHA Challenge",
+      desc: "Gate access to this endpoint with CAPTCHA verification",
+      param: "captcha",
+      path: "RequireCaptcha",
+    },
+    {
+      id: "captchaProvider",
+      category: "security",
+      type: "select",
+      child: true,
+      label: "CAPTCHA Provider",
+      def: "0",
+      options: { 0: "Cloudflare Turnstile", 1: "Google reCAPTCHA" },
+      showIf: (values) => values.requireCaptcha,
+      param: "captchaProvider",
+      path: "CaptchaConfig.Provider",
+      numeric: true,
+    },
+    {
+      id: "captchaRecaptchaVersion",
+      category: "security",
+      type: "select",
+      child: true,
+      label: "reCAPTCHA Version",
+      def: "v2",
+      options: { v2: "v2 (Checkbox)", v3: "v3 (Invisible)" },
+      showIf: (values) => values.requireCaptcha && values.captchaProvider == "1",
+      param: "captchaRecaptchaVersion",
+      path: "CaptchaConfig.RecaptchaVersion",
+    },
+    {
+      id: "captchaRecaptchaScore",
+      category: "security",
+      type: "number",
+      child: true,
+      label: "Minimum Score",
+      desc: "From 0.0 to 1.0. Higher score = stricter verification (0.5 recommended).",
+      def: 0.5,
+      min: 0,
+      max: 1,
+      step: 0.1,
+      showIf: (values) =>
+        values.requireCaptcha &&
+        values.captchaProvider == "1" &&
+        values.captchaRecaptchaVersion == "v3",
+      param: "captchaRecaptchaScore",
+      path: "CaptchaConfig.RecaptchaScore",
+    },
+    {
+      id: "captchaSiteKey",
+      category: "security",
+      type: "text",
+      child: true,
+      label: "Site Key / Public Key",
+      showIf: (values) => values.requireCaptcha,
+      param: "captchaSiteKey",
+      path: "CaptchaConfig.SiteKey",
+      emptyText: "Not set",
+    },
+    {
+      id: "captchaSecretKey",
+      category: "security",
+      type: "password",
+      child: true,
+      label: "Secret Key / Private Key",
+      showIf: (values) => values.requireCaptcha,
+      param: "captchaSecretKey",
+      path: "CaptchaConfig.SecretKey",
+      decode: (key) =>
+        key == newRuleSecretMask ? newRuleJsonSecrets.captchaSecretKey : key,
+      encode: (key) => (key == "" ? "" : newRuleSecretMask),
+      overview: (key) => (key == "" ? "" : newRuleSecretMask),
+      emptyText: "Not set",
+    },
+    {
+      id: "captchaSessionDuration",
+      category: "security",
+      type: "number",
+      child: true,
+      label: "Session Duration",
+      desc: "How long users can access after solving CAPTCHA",
+      unit: "seconds",
+      def: 3600,
+      min: 60,
+      max: 86400,
+      showIf: (values) => values.requireCaptcha,
+      param: "captchaSessionDuration",
+      path: "CaptchaConfig.SessionDuration",
+    },
+    {
+      id: "captchaPathPrefixes",
+      category: "security",
+      type: "textarea",
+      child: true,
+      label: "Protected Path Prefixes (Optional)",
+      desc: "Leave empty to protect all paths on this endpoint. One prefix per line, comma or semicolon is also supported.",
+      placeholder: "/form\n/api",
+      showIf: (values) => values.requireCaptcha,
+      param: "captchaPathPrefixes",
+      path: "CaptchaConfig.ProtectedPathPrefixes",
+      decode: (prefixes) => prefixes.join("\n"),
+      encode: (value) => splitNewRuleList(value, /[\n,;]/),
+      overview: (value) => splitNewRuleList(value, /[\n,;]/),
+      emptyText: "All paths",
+    },
+
+    /* ------------ Access Control ------------ */
+    {
+      id: "newProxyRuleAccessFilter",
+      category: "access",
+      level: "beginner",
+      type: "custom",
+      inline: true,
+      label: "Access Rule",
+      desc: 'Allow regional access control using blacklist or whitelist. Use "default" for "allow all".',
+      html: `<div class="ui fluid selection dropdown">
+          <input type="hidden" id="newProxyRuleAccessFilter" value="default" />
+          <i class="dropdown icon"></i>
+          <div class="default text">Default</div>
+          <div class="menu" id="newProxyRuleAccessList">
+            <div class="item" data-value="default">
+              <i class="ui yellow star icon"></i> Default
+            </div>
+          </div>
+        </div>`,
+      get: () => $("#newProxyRuleAccessFilter").val(),
+      set: (value) => {
+        //Use the default one if the access rule does not exist
+        let exists = $("#newProxyRuleAccessList .item")
+          .toArray()
+          .some((item) => $(item).attr("data-value") == value);
+        $("#newProxyRuleAccessFilter")
+          .parent()
+          .dropdown("set selected", exists ? value : "default");
+      },
+      def: "default",
+      param: "access",
+      path: "AccessFilterUUID",
+      overview: () =>
+        $("#newProxyRuleAccessFilter").siblings(".text").text().trim(),
+    },
+    {
+      id: "newRuleAuthProvider",
+      category: "access",
+      level: "beginner",
+      type: "select",
+      label: "Authentication Provider",
+      desc: "Require client to login in order to view the page. Forward Auth, OAuth2 and Zoraxy Auth are set up in the <b>SSO / OAuth2</b> tab.",
+      def: newRuleAuthMethod.none,
+      options: {
+        [newRuleAuthMethod.none]: "None (Anyone can access)",
+        [newRuleAuthMethod.basic]: "Basic Auth",
+        [newRuleAuthMethod.forward]: "Forward Auth",
+        [newRuleAuthMethod.oauth2]: "OAuth2",
+        [newRuleAuthMethod.zorxauth]: "Zoraxy Auth",
+      },
+      param: "authprovider",
+      path: "AuthenticationProvider.AuthMethod",
+      numeric: true,
+    },
+    {
+      id: "basicAuthCredentials",
+      category: "access",
+      level: "beginner",
+      type: "custom",
+      label: "Basic Auth Credentials",
+      desc: "Enter the username and password for allowing them to access this proxy endpoint",
+      showIf: (values) => values.newRuleAuthProvider == newRuleAuthMethod.basic,
+      html: `<table class="ui very basic unstackable celled table">
+          <thead>
+            <tr><th>Username</th><th>Password</th><th>Remove</th></tr>
+          </thead>
+          <tbody id="basicAuthCredentialTable"></tbody>
+        </table>
+        <div class="three small fields credentialEntry">
+          <div class="field">
+            <input id="basicAuthCredUsername" type="text" placeholder="Username" autocomplete="off" />
+          </div>
+          <div class="field">
+            <input id="basicAuthCredPassword" type="password" placeholder="Password" autocomplete="new-password" />
+          </div>
+          <div class="field">
+            <button type="button" class="ui basic button" onclick="addCredentials()">
+              <i class="blue add icon"></i> Add Credential
+            </button>
+          </div>
+        </div>`,
+      get: () => credentials.slice(),
+      set: (value) => {
+        credentials = value.slice();
+        updateTable();
+      },
+      def: [],
+      param: "cred",
+      toParam: JSON.stringify,
+      path: "AuthenticationProvider.BasicAuthCredentials",
+      decode: decodeNewRuleCredentials,
+      encode: encodeNewRuleCredentials,
+      newItem: () => ({
+        Username: "",
+        Password: "",
+        PasswordHash: "",
+        CopiedFrom: "",
+      }),
+      overview: (users) => users.map((user) => user.username),
+    },
+    {
+      id: "basicAuthExceptions",
+      category: "access",
+      type: "list",
+      label: "Basic Auth Exceptions",
+      desc: `Requests matching any of these paths or client addresses bypass the login. Path prefixes are case sensitive and should end with a slash.
+        Choose RFC 2396 if your upstream is Tomcat or alike, so that <code>/public/..;/admin</code> still requires a login.
+        <b>Only trust proxy headers if Zoraxy sits behind a reverse proxy you trust</b>, as any client can forge them.`,
+      showIf: (values) => values.newRuleAuthProvider == newRuleAuthMethod.basic,
+      param: "basicAuthExceptions",
+      toParam: JSON.stringify,
+      path: "AuthenticationProvider.BasicAuthExceptionRules",
+      overview: (rules) =>
+        rules.map((rule) => (rule.RuleType == 0 ? rule.PathPrefix : rule.CIDR)),
+      addLabel: "Add Exception",
+      newItem: () => ({
+        RuleType: 0,
+        PathPrefix: "",
+        CaseInsensitive: false,
+        CIDR: "",
+        UseTrustedProxy: false,
+        RFC2396PathMatching: false,
+      }),
+      fields: [
+        {
+          key: "RuleType",
+          type: "select",
+          options: [
+            { value: 0, text: "Path Prefix" },
+            { value: 1, text: "IP / CIDR" },
+          ],
+        },
+        {
+          key: "PathPrefix",
+          type: "text",
+          placeholder: "/public/api/",
+          showIf: (item) => item.RuleType == 0,
+        },
+        {
+          key: "CIDR",
+          type: "text",
+          placeholder: "192.168.1.0/24",
+          showIf: (item) => item.RuleType == 1,
+        },
+        {
+          key: "CaseInsensitive",
+          type: "check",
+          label: "Ignore case",
+          showIf: (item) => item.RuleType == 0,
+        },
+        {
+          key: "RFC2396PathMatching",
+          type: "check",
+          label: "RFC 2396 (Tomcat)",
+          showIf: (item) => item.RuleType == 0,
+        },
+        {
+          key: "UseTrustedProxy",
+          type: "check",
+          label: "Trust proxy headers",
+          showIf: (item) => item.RuleType == 1,
+        },
+      ],
+    },
+    {
+      id: "ssoExceptions",
+      category: "access",
+      type: "list",
+      label: "Auth Exceptions",
+      desc: `Requests matching any of these paths or client addresses bypass the login.
+        <b>Only trust proxy headers if Zoraxy sits behind a reverse proxy you trust</b>, as any client can forge them.`,
+      showIf: (values) => isSSOAuthMethod(values.newRuleAuthProvider),
+      param: "ssoExceptions",
+      toParam: JSON.stringify,
+      path: "AuthenticationProvider.ZorxAuthExceptionRules",
+      overview: (rules) =>
+        rules.map((rule) => (rule.RuleType == 0 ? rule.PathPattern : rule.CIDR)),
+      addLabel: "Add Exception",
+      newItem: () => ({
+        RuleType: 0,
+        PathPattern: "",
+        IsRegex: false,
+        CIDR: "",
+        UseTrustedProxy: false,
+      }),
+      fields: [
+        {
+          key: "RuleType",
+          type: "select",
+          options: [
+            { value: 0, text: "Path" },
+            { value: 1, text: "IP / CIDR" },
+          ],
+        },
+        {
+          key: "PathPattern",
+          type: "text",
+          placeholder: "/api/public/",
+          showIf: (item) => item.RuleType == 0,
+        },
+        {
+          key: "CIDR",
+          type: "text",
+          placeholder: "192.168.1.0/24",
+          showIf: (item) => item.RuleType == 1,
+        },
+        {
+          key: "IsRegex",
+          type: "check",
+          label: "Use Regex",
+          showIf: (item) => item.RuleType == 0,
+        },
+        {
+          key: "UseTrustedProxy",
+          type: "check",
+          label: "Trust proxy headers",
+          showIf: (item) => item.RuleType == 1,
+        },
+      ],
+    },
+
+    /* ------------ Logging ------------ */
+    {
+      id: "disableLog",
+      category: "logging",
+      type: "toggle",
+      label: "Disable Requests Logging",
+      desc: "Disable requests logging for this host, recommended for high traffic sites",
+      param: "disableLog",
+      path: "DisableLogging",
+    },
+    {
+      id: "disableErrorLog",
+      category: "logging",
+      type: "toggle",
+      child: true,
+      label: "Disable Error Request Logging",
+      desc: "Skip requests rejected or failed by Zoraxy (e.g. access rules, rate limit, auth)",
+      showIf: (values) => !values.disableLog,
+      param: "dErrorLogging",
+      path: "DisableErrorRequestLogging",
+    },
+    {
+      id: "disableSuccLog",
+      category: "logging",
+      type: "toggle",
+      child: true,
+      label: "Disable Success Request Logging",
+      desc: "Skip requests served by the upstream",
+      showIf: (values) => !values.disableLog,
+      param: "dSuccLogging",
+      path: "DisableSuccRequestLogging",
+    },
+    {
+      id: "disableStatisticCollection",
+      category: "logging",
+      type: "toggle",
+      label: "Disable Statistic Collection",
+      desc: "Disable collecting statistics for this hostname but keep request logging",
+      param: "dStatisticCollection",
+      path: "DisableStatisticCollection",
+    },
+    {
+      id: "disableErrorStatistic",
+      category: "logging",
+      type: "toggle",
+      child: true,
+      label: "Disable Error Statistic Collection",
+      desc: "Exclude requests rejected or failed by Zoraxy from statistics and traffic map",
+      showIf: (values) => !values.disableStatisticCollection,
+      param: "dErrorStatistic",
+      path: "DisableErrorStatistic",
+    },
+    {
+      id: "disableSuccStatistic",
+      category: "logging",
+      type: "toggle",
+      child: true,
+      label: "Disable Success Statistic Collection",
+      desc: "Exclude requests served by the upstream from statistics and traffic map",
+      showIf: (values) => !values.disableStatisticCollection,
+      param: "dSuccStatistic",
+      path: "DisableSuccStatistic",
+    },
+  ];
+
+  /* Setting editor: rendering */
+  let newRuleMode = "beginner";
+  let newRuleCategory = "general";
+  let newRuleListValues = {}; //Items of the "list" settings, by setting id
+  let isLoadingNewRule = false; //The values of all settings are being replaced
+
+  function getNewRuleSetting(id) {
+    return newRuleSettings.find((setting) => setting.id == id);
+  }
+
+  function isNewRuleSettingChanged(setting, values) {
+    return (
+      JSON.stringify(values[setting.id]) !=
+      JSON.stringify(getNewRuleSettingDefault(setting))
+    );
+  }
+
+  function getNewRuleSettingDefault(setting) {
+    if (setting.def != undefined) {
+      return setting.def;
+    }
+    return { toggle: false, list: [] }[setting.type] ?? "";
+  }
+
+  //Build the input of a setting. The labels and options here are constants, anything
+  //that comes from the user is only set with .val() or .text()
+  function buildNewRuleSettingControl(setting) {
+    let input;
+    switch (setting.type) {
+      case "toggle":
+        return $('<div class="ui toggle checkbox"></div>')
+          .append($('<input type="checkbox" />').attr("id", setting.id))
+          .append("<label></label>");
+      case "select":
+        input = $("<select></select>").attr("id", setting.id);
+        for (const [value, text] of Object.entries(setting.options)) {
+          input.append($("<option></option>").attr("value", value).text(text));
+        }
+        return input;
+      case "textarea":
+        return $('<textarea rows="3"></textarea>').attr({
+          id: setting.id,
+          placeholder: setting.placeholder,
+        });
+      case "list":
+        return $(
+          `<div class="settingListItems"></div>
+          <button type="button" class="ui basic small button">
+            <i class="green add icon"></i> ${setting.addLabel}
+          </button>`,
+        );
+      case "custom":
+        return $(setting.html);
+    }
+
+    input = $("<input />").attr({
+      id: setting.id,
+      type: setting.type,
+      placeholder: setting.placeholder,
+      min: setting.min,
+      max: setting.max,
+      step: setting.step,
+      autocomplete: setting.type == "password" ? "new-password" : "off",
+    });
+    if (setting.unit == undefined) {
+      return $('<div class="ui fluid input"></div>').append(input);
+    }
+    return $('<div class="ui fluid right labeled input"></div>')
+      .append(input)
+      .append($('<div class="ui basic label"></div>').text(setting.unit));
+  }
+
+  function renderNewRuleSettings() {
+    for (const [category, name] of Object.entries(newRuleCategories)) {
+      $("#newRuleCategoryToggle").append(
+        $('<button type="button"></button>')
+          .attr("category", category)
+          .text(name),
+      );
+
+      let page = $("<div></div>").attr("category", category);
+      let section = undefined;
+      newRuleSettings
+        .filter((setting) => setting.category == category)
+        .forEach((setting) => {
+          if (setting.section != section) {
+            section = setting.section;
+            page.append(
+              $('<div class="settingSection"></div>')
+                .attr("section", section)
+                .text(section),
+            );
+          }
+
+          let row = $("<div></div>").attr("setting", setting.id);
+          page.append(row);
+          if (setting.type == "note") {
+            row.append(setting.html);
+            return;
+          }
+
+          row.addClass("setting").toggleClass("child", setting.child == true);
+          let info = $('<div class="settingInfo"></div>').append(
+            $("<label></label>")
+              .attr(
+                "for",
+                ["list", "custom"].includes(setting.type) ? null : setting.id,
+              )
+              .text(setting.label)
+              .append(setting.info ? buildNewRuleInfoIcon(setting.info) : null),
+          );
+          if (setting.desc != undefined) {
+            info.append($("<small></small>").html(setting.desc));
+          }
+          let control = $('<div class="settingControl"></div>').append(
+            buildNewRuleSettingControl(setting),
+          );
+          row.append(info).append(control);
+
+          if (setting.type == "list" || (setting.type == "custom" && !setting.inline)) {
+            row.addClass("stacked");
+          } else if (setting.type != "toggle") {
+            row.addClass("wideControl");
+            control.addClass("wide");
+          }
+          if (setting.type == "list") {
+            control.children(".button").on("click", function () {
+              newRuleListValues[setting.id].push(setting.newItem());
+              renderNewRuleList(setting);
+              control.find(".settingListItem:last input:first").trigger("focus");
+              updateNewRuleSettingEditor();
+            });
+          }
+        });
+      $("#newRuleSettingPages").append(page);
+    }
+  }
+
+  //Render the items of a "list" setting
+  function renderNewRuleList(setting) {
+    let items = newRuleListValues[setting.id];
+    let container = $(
+      `#newRuleSettingPages [setting="${setting.id}"] .settingListItems`,
+    ).empty();
+
+    items.forEach((item, index) => {
+      let fields = $('<div class="settingListFields"></div>');
+      let row = $('<div class="settingListItem"></div>').append(fields);
+      setting.fields.forEach((field) => {
+        if (
+          (field.more && !item.showMore) ||
+          (field.showIf && !field.showIf(item))
+        ) {
+          return;
+        }
+        fields.append(buildNewRuleListField(setting, item, index, field));
+      });
+
+      if (setting.fields.some((field) => field.more)) {
+        row.append(
+          $(`<button type="button" class="ui basic mini circular icon button">
+              <i class="ellipsis horizontal icon"></i>
+            </button>`)
+            .attr("title", "More options")
+            .toggleClass("active", item.showMore == true)
+            .on("click", function () {
+              item.showMore = !item.showMore;
+              renderNewRuleList(setting);
+            }),
+        );
+      }
+      row.append(
+        $(`<button type="button" class="ui basic mini circular icon button">
+            <i class="red trash icon"></i>
+          </button>`)
+          .attr("title", "Remove")
+          .on("click", function () {
+            items.splice(index, 1);
+            renderNewRuleList(setting);
+            updateNewRuleSettingEditor();
+          }),
+      );
+      container.append(row);
+    });
+  }
+
+  function buildNewRuleListField(setting, item, index, field) {
+    let domId = `${setting.id}_${index}_${field.key}`;
+    let input;
+
+    if (field.type == "check") {
+      input = $('<input type="checkbox" />')
+        .attr("id", domId)
+        .prop("checked", item[field.key] == true)
+        .on("change", function () {
+          item[field.key] = this.checked;
+        });
+      return $('<div class="ui checkbox"></div>')
+        .append(input)
+        .append($("<label></label>").attr("for", domId).text(field.label));
+    }
+
+    if (field.type == "select") {
+      input = $("<select></select>")
+        .attr("id", domId)
+        .on("change", function () {
+          item[field.key] = field.options[this.selectedIndex].value;
+          if (field.onChange) {
+            field.onChange(item);
+          }
+          //Redraw the list, as some fields are only shown for certain options
+          renderNewRuleList(setting);
+          $("#" + domId).trigger("focus");
+        });
+      field.options.forEach((option) => {
+        input.append(
+          $("<option></option>")
+            .text(option.text)
+            .prop("selected", option.value == (item[field.key] || false)),
+        );
+      });
+      return $('<div class="selectField"></div>').append(input);
+    }
+
+    let scale = field.scale || 1;
+    input = $("<input />")
+      .attr({
+        id: domId,
+        type: field.type,
+        placeholder: field.placeholder,
+        autocomplete: "off",
+      })
+      .val(field.type == "number" ? (item[field.key] || 0) / scale : item[field.key])
+      .on("input", function () {
+        item[field.key] =
+          field.type == "number"
+            ? Math.max(0, Math.round((parseFloat(this.value) || 0) * scale))
+            : this.value;
+      });
+    if (field.onChange) {
+      input.on("change", function () {
+        //Only redraw if needed, or a click that moves the focus out of this input
+        //will not reach the button or checkbox that got replaced
+        let before = JSON.stringify(item);
+        field.onChange(item);
+        if (JSON.stringify(item) != before) {
+          renderNewRuleList(setting);
+        }
+      });
+    }
+    let inputField = $('<div class="ui fluid input"></div>').append(input);
+    if (field.type == "number") {
+      return $('<div class="numberField"></div>')
+        .append($("<small></small>").text(field.label))
+        .append(inputField);
+    }
+    return $('<div class="textField"></div>').append(inputField);
+  }
+
+  /* Setting editor: values */
+
+  function getNewRuleSettingValue(setting) {
+    let input = $("#" + setting.id);
+    switch (setting.type) {
+      case "toggle":
+        return input[0].checked;
+      case "list":
+        return newRuleListValues[setting.id].map((item) => {
+          //showMore is a state of the editor
+          let { showMore, ...value } = item;
+          return value;
+        });
+      case "custom":
+        return setting.get();
+      case "number": {
+        let value = parseFloat(input.val());
+        if (isNaN(value)) {
+          return getNewRuleSettingDefault(setting);
+        }
+        value = Math.max(value, setting.min ?? value);
+        return Math.min(value, setting.max ?? value);
+      }
+      case "text":
+        return input.val().trim();
+    }
+    return input.val();
+  }
+
+  function setNewRuleSettingValue(setting, value) {
+    let input = $("#" + setting.id);
+    if (value == undefined || (setting.type == "select" && value === "")) {
+      value = getNewRuleSettingDefault(setting);
+    }
+    switch (setting.type) {
+      case "note":
+        return;
+      case "toggle":
+        input.prop("checked", value == true);
+        return;
+      case "list":
+        newRuleListValues[setting.id] = JSON.parse(JSON.stringify(value));
+        renderNewRuleList(setting);
+        return;
+      case "custom":
+        setting.set(value);
+        return;
+      case "select":
+        //The selected option might not exist anymore, e.g. a removed certificate
+        input.val(value);
+        if (input[0].selectedIndex == -1) {
+          input.val(getNewRuleSettingDefault(setting));
+        }
+        return;
+    }
+    input.val(value);
+  }
+
+  //Get the values of all settings. Settings that do not apply to the current choices
+  //are not shown in the editor, use their default value as well
+  function getNewRuleSettingValues() {
+    let inputs = newRuleSettings.filter((setting) => setting.type != "note");
+    let values = {};
+    inputs.forEach((setting) => {
+      values[setting.id] = getNewRuleSettingValue(setting);
+    });
+
+    let results = {};
+    inputs.forEach((setting) => {
+      results[setting.id] =
+        setting.showIf && !setting.showIf(values)
+          ? getNewRuleSettingDefault(setting)
+          : values[setting.id];
+    });
+    return results;
+  }
+
+  //Set all settings, those without a value are set to default
+  function setNewRuleSettingValues(values) {
+    isLoadingNewRule = true;
+    newRuleSettings.forEach((setting) => {
+      setNewRuleSettingValue(setting, values[setting.id]);
+    });
+    isLoadingNewRule = false;
+    updateNewRuleSettingEditor();
+  }
+
+  function resetNewRuleSettings() {
+    $("#basicAuthCredUsername, #basicAuthCredPassword").val("");
+    $("#newRuleTemplateInfo").hide();
+    setNewRuleSettingValues({});
+  }
+
+  /* Setting editor: mode and category toggles */
+
+  //Show the settings that match the current mode, category and values
+  function updateNewRuleSettingEditor() {
+    if (isLoadingNewRule) {
+      return;
+    }
+    let values = getNewRuleSettingValues();
+    let isExpert = newRuleMode == "expert";
+    let hiddenCount = 0;
+    let pages = $("#newRuleSettingPages");
+
+    let categories = Object.keys(newRuleCategories).filter(
+      (category) =>
+        isExpert ||
+        newRuleSettings.some(
+          (setting) =>
+            setting.category == category && setting.level == "beginner",
+        ),
+    );
+    if (!categories.includes(newRuleCategory)) {
+      newRuleCategory = categories[0];
+    }
+
+    newRuleSettings.forEach((setting) => {
+      let applicable = !setting.showIf || setting.showIf(values);
+      let inMode = isExpert || setting.level == "beginner";
+      pages
+        .find(`[setting="${setting.id}"]`)
+        .toggle(applicable && inMode)
+        .attr("active", applicable && inMode ? "" : null);
+      if (
+        !inMode &&
+        applicable &&
+        setting.type != "note" &&
+        isNewRuleSettingChanged(setting, values)
+      ) {
+        hiddenCount++;
+      }
+    });
+
+    //Hide the headings without any setting below
+    pages.find(".settingSection").each(function () {
+      let settings = $(this).nextUntil(".settingSection", "[active]");
+      $(this).toggle(settings.length > 0);
+    });
+
+    pages.children().each(function () {
+      $(this).toggle($(this).attr("category") == newRuleCategory);
+    });
+    $("#newRuleCategoryToggle button").each(function () {
+      let category = $(this).attr("category");
+      let isActive = category == newRuleCategory;
+      $(this)
+        .toggle(categories.includes(category))
+        .toggleClass("active", isActive)
+        .attr("aria-pressed", isActive);
+    });
+    $("#newRuleModeToggle button").each(function () {
+      let isActive = $(this).attr("mode") == newRuleMode;
+      $(this).toggleClass("active", isActive).attr("aria-pressed", isActive);
+    });
+
+    //Beginner mode hides these settings, but they are still part of the new rule
+    $("#newRuleHiddenSettings .settingCount").text(
+      hiddenCount + (hiddenCount == 1 ? " expert setting is" : " expert settings are"),
+    );
+    $("#newRuleHiddenSettings").toggle(hiddenCount > 0);
+    updateNewRuleOverview();
+  }
+
+  function setNewRuleMode(mode) {
+    newRuleMode = mode == "expert" ? "expert" : "beginner";
+    localStorage.setItem("newProxyRule_mode", newRuleMode);
+    updateNewRuleSettingEditor();
+  }
+
+  function showNewRuleCategory(category) {
+    newRuleCategory = category;
+    if (category == "security") {
+      renderNewRuleAllowedMethods();
+    }
+    updateNewRuleSettingEditor();
+  }
+
+  /* Allowed HTTP methods, use the same picker as the HTTP proxy rule editor */
+  let newRuleAllowedMethods = [];
+
+  function setNewRuleAllowedMethods(methods) {
+    newRuleAllowedMethods = methods.slice();
+    renderNewRuleAllowedMethods();
+  }
+
+  function renderNewRuleAllowedMethods() {
+    if (typeof initAllowedMethodsPicker == "undefined") {
+      //httprp.html is not loaded yet, this is called again when the page is shown
+      return;
+    }
+    let picker = $("#newRuleSettings .allowedMethodsPicker");
+    initAllowedMethodsPicker(picker, newRuleAllowedMethods, function () {
+      let selected = picker.find("input[type='hidden']").val();
+      newRuleAllowedMethods = selected == "" ? [] : selected.split(",");
+      updateNewRuleSettingEditor();
+    });
+  }
+
+  /* Permission policy, only the features that are not allowed for all are kept */
+  function renderPermissionPolicyGrid() {
+    let grid = $("#permissionPolicyGrid");
+    permissionPolicyFeatures
+      .concat(experimentalPermissionPolicyFeatures)
+      .forEach((feature) => {
+        let select = $("<select></select>")
+          .attr({ id: "permissionPolicy_" + feature, feature: feature })
+          .append('<option value="*">Allow all</option>')
+          .append('<option value="self">Self only</option>')
+          .append('<option value="">Disabled</option>');
+        $("<div></div>")
+          .toggleClass(
+            "experimental",
+            experimentalPermissionPolicyFeatures.includes(feature),
+          )
+          .append(
+            $("<label></label>")
+              .attr("for", "permissionPolicy_" + feature)
+              .text(feature.replaceAll("_", "-")),
+          )
+          .append(select)
+          .appendTo(grid);
+      });
+  }
+
+  function getPermissionPolicy() {
+    let policy = {};
+    $("#permissionPolicyGrid select").each(function () {
+      let value = $(this).val();
+      if (value != "*") {
+        policy[$(this).attr("feature")] = value == "" ? [] : value.split(" ");
+      }
+    });
+    return policy;
+  }
+
+  function decodePermissionPolicy(policy) {
+    let result = {};
+    for (const [feature, origins] of Object.entries(policy)) {
+      if (origins == undefined) {
+        continue;
+      }
+      checkNewRuleValueType(`PermissionPolicy.${feature}`, origins, []);
+      origins.forEach((origin) => {
+        checkNewRuleValueType(`PermissionPolicy.${feature}`, origin, "");
+      });
+      if (origins.join(" ") != "*") {
+        result[feature] = origins;
+      }
+    }
+    return result;
+  }
+
+  function setPermissionPolicy(policy) {
+    $("#permissionPolicyGrid select").each(function () {
+      let value = (policy[$(this).attr("feature")] ?? ["*"]).join(" ");
+      $(this).find(".custom").remove();
+      $(this).val(value);
+      if (this.selectedIndex == -1) {
+        //A list of origins, set by editing the config file
+        $('<option class="custom"></option>')
+          .attr("value", value)
+          .text(value)
+          .appendTo(this);
+        $(this).val(value);
+      }
+    });
+  }
+
+  /* Trusted client CAs */
+  let newRuleMtlsCAs = { available: [], selected: [] };
+
+  function loadNewRuleMtlsCAs() {
+    $.get("/api/mtls/list", function (data) {
+      if (Array.isArray(data)) {
+        newRuleMtlsCAs.available = data;
+        renderNewRuleMtlsCAs();
+      }
+    });
+  }
+
+  function renderNewRuleMtlsCAs() {
+    let list = $("#newRuleMtlsCAList").empty();
+    //A CA in the JSON view might not exist on this server, show it so it can be removed
+    let unknown = newRuleMtlsCAs.selected
+      .filter((name) => !newRuleMtlsCAs.available.some((ca) => ca.Name == name))
+      .map((name) => ({ Name: name, NotFound: true }));
+    let cas = newRuleMtlsCAs.available.concat(unknown);
+    if (cas.length == 0) {
+      list.append(
+        "<small>No client CA added yet. Add one in Security &gt; mTLS first.</small>",
+      );
+    }
+    cas.forEach((ca, index) => {
+      let id = "newRuleMtlsCA_" + index;
+      let checkbox = $('<input type="checkbox" />')
+        .attr("id", id)
+        .prop("checked", newRuleMtlsCAs.selected.includes(ca.Name))
+        .on("change", function () {
+          newRuleMtlsCAs.selected = newRuleMtlsCAs.selected.filter(
+            (name) => name != ca.Name,
+          );
+          if (this.checked) {
+            newRuleMtlsCAs.selected.push(ca.Name);
+          }
+        });
+      $('<div class="ui checkbox" style="display: block"></div>')
+        .append(checkbox)
+        .append(
+          $("<label></label>")
+            .attr("for", id)
+            .text(
+              ca.Name +
+                (ca.Expired ? " (expired)" : "") +
+                (ca.NotFound ? " (not found)" : ""),
+            ),
+        )
+        .appendTo(list);
+    });
+  }
+
+  /* Certificates to choose from if SNI is disabled */
+  function loadNewRuleCertificates() {
+    $.get("/api/cert/list", function (data) {
+      let select = $("#preferredCertificate");
+      let selected = select.val();
+      select.children().slice(1).remove();
+      // The list is null if there is no certificate in the store
+      (Array.isArray(data) ? data : []).forEach((cert) => {
+        select.append($("<option></option>").attr("value", cert).text(cert));
+      });
+      setNewRuleSettingValue(getNewRuleSetting("preferredCertificate"), selected);
+    });
+  }
+
+  /*
+        Use an existing proxy rule as template
+    */
+  function initNewRuleTemplatePicker() {
+    $.get("/api/proxy/list?type=host", function (data) {
+      if (!Array.isArray(data)) {
+        return;
+      }
+      let picker = $("#newRuleTemplatePicker");
+      let menu = picker.find(".scrolling.menu").empty();
+      data.forEach((rule) => {
+        let origins = rule.ActiveOrigins.map((o) => o.OriginIpOrDomain);
+        $('<div class="item"></div>')
+          .attr("data-value", rule.RootOrMatchingDomain)
+          .text(rule.RootOrMatchingDomain)
+          .append($("<small></small>").text(origins.join(", ")))
+          .appendTo(menu);
+      });
+      picker.toggleClass("disabled", data.length == 0);
+      picker.dropdown({
+        fullTextSearch: "exact",
+        action: function (text, value) {
+          picker.dropdown("hide");
+          let rule = data.find((r) => r.RootOrMatchingDomain == value);
+          if (rule != undefined) {
+            applyNewRuleTemplate(rule);
+          }
+        },
+      });
+    });
+  }
+
+  function applyNewRuleTemplate(rule) {
+    //Password hashes never leave the server. It fills in the passwords of these users
+    //from the rule given in credTemplate
+    let auth = rule.AuthenticationProvider ?? {};
+    let users = (auth.BasicAuthCredentials ?? []).map((user) => ({
+      Username: user.Username,
+      CopiedFrom: rule.RootOrMatchingDomain,
+    }));
+    try {
+      loadNewRuleObject(
+        {
+          ...rule,
+          AuthenticationProvider: { ...auth, BasicAuthCredentials: users },
+        },
+        true,
+      );
+    } catch (error) {
+      msgbox("Unable to use this rule: " + error.message, false, 5000);
+      return;
+    }
+    $("#basicAuthCredUsername, #basicAuthCredPassword").val("");
+    $("#newRuleTemplateInfo .templateName").text(rule.RootOrMatchingDomain);
+    $("#newRuleTemplateInfo").show();
+    $("#rootname").trigger("focus");
+  }
+
+  /*
+        Overview of the new rule
+    */
+  const newRuleSecretMask = "********"; //Shown instead of passwords and secret keys
+  let newRuleOverviewView = "list";
+  let newRuleCollapsedCategories = []; //Categories that are collapsed in the list view
+
+  //Hostnames that are typed in, the first one is the matching domain and others are aliases
+  function getNewRuleHostnames() {
+    return splitNewRuleList($("#rootname").val());
+  }
+
+  function splitNewRuleList(value, separator = ",") {
+    return value
+      .split(separator)
+      .map((item) => item.trim())
+      .filter((item) => item != "");
+  }
+
+  function describeNewRuleTarget(address, requireTLS) {
+    return address == "" ? "" : `${requireTLS ? "https" : "http"}://${address}`;
+  }
+
+  //Convert the value of a setting to a string or a list of strings
+  function describeNewRuleSetting(setting, value) {
+    if (setting.overview) {
+      return setting.overview(value);
+    }
+    switch (setting.type) {
+      case "toggle":
+        return value ? "On" : "Off";
+      case "select":
+        return $("#" + setting.id + " option:selected").text();
+    }
+    return value === "" || setting.unit == undefined
+      ? String(value)
+      : `${value} ${setting.unit}`;
+  }
+
+  function buildNewRuleOverviewRow(label, value, options) {
+    let row = $('<button type="button" class="overviewRow"></button>')
+      .toggleClass("changed", options.changed == true)
+      .toggleClass("missing", options.missing == true)
+      .on("click", options.onClick)
+      .append($("<span></span>").text(label));
+    let entry = $("<li></li>").append(row);
+    if (Array.isArray(value) && value.length > 0) {
+      row.append($('<span class="value"></span>').text(value.length));
+      let items = $("<ul></ul>").appendTo(entry);
+      value.forEach((item) => {
+        $('<li class="overviewItem"></li>').text(item).appendTo(items);
+      });
+      return entry;
+    }
+    return entry.append(
+      row.append(
+        $('<span class="value"></span>').text(
+          value.length > 0 ? value : options.emptyText || "None",
+        ),
+      ),
+    );
+  }
+
+  function renderNewRuleOverviewList(values) {
+    let panel = $("#newRuleOverview");
+    let scrollTop = panel.scrollTop();
+    let tree = $("<ul></ul>");
+
+    //Returns the list to add the settings of this category to
+    function addCategory(category, name, changes) {
+      let isCollapsed = newRuleCollapsedCategories.includes(category);
+      let content = $("<ul></ul>").toggle(!isCollapsed);
+      let header = $('<button type="button" class="overviewCategory"></button>')
+        .attr("aria-expanded", !isCollapsed)
+        .append($('<i class="caret icon"></i>').addClass(isCollapsed ? "right" : "down"))
+        .append($("<span></span>").text(name))
+        .on("click", function () {
+          newRuleCollapsedCategories = isCollapsed
+            ? newRuleCollapsedCategories.filter((c) => c != category)
+            : newRuleCollapsedCategories.concat(category);
+          updateNewRuleOverview();
+        });
+      if (changes > 0) {
+        header.append($('<span class="value"></span>').text(changes + " changed"));
+      }
+      $("<li></li>").append(header).append(content).appendTo(tree);
+      return content;
+    }
+
+    let hostnames = getNewRuleHostnames();
+    let target = $("#proxyDomain").val().trim();
+    let content = addCategory("target", "Proxy Rule", 0);
+    content.append(
+      buildNewRuleOverviewRow("Domain", hostnames[0] ?? "", {
+        missing: hostnames.length == 0,
+        emptyText: "Not set",
+        onClick: () => $("#rootname").trigger("focus"),
+      }),
+    );
+    if (hostnames.length > 1) {
+      content.append(
+        buildNewRuleOverviewRow("Aliases", hostnames.slice(1), {
+          onClick: () => $("#rootname").trigger("focus"),
+        }),
+      );
+    }
+    content.append(
+      buildNewRuleOverviewRow(
+        "Target",
+        describeNewRuleTarget(target, $("#reqTls")[0].checked),
+        {
+          missing: target == "",
+          emptyText: "Not set",
+          onClick: () => $("#proxyDomain").trigger("focus"),
+        },
+      ),
+    );
+
+    for (const [category, name] of Object.entries(newRuleCategories)) {
+      let settings = newRuleSettings.filter(
+        (setting) =>
+          setting.category == category &&
+          setting.type != "note" &&
+          (!setting.showIf || setting.showIf(values)),
+      );
+      let changed = settings.filter((s) => isNewRuleSettingChanged(s, values));
+      let shown = settings.filter(
+        (setting) =>
+          newRuleMode == "expert" ||
+          setting.level == "beginner" ||
+          changed.includes(setting) ||
+          changed.some((child) => child.parent == setting),
+      );
+      if (shown.length == 0) {
+        continue;
+      }
+
+      let content = addCategory(category, name, changed.length);
+      let entries = {}; //By setting id, to add the child settings below
+      shown.forEach((setting) => {
+        let entry = buildNewRuleOverviewRow(
+          setting.label,
+          describeNewRuleSetting(setting, values[setting.id]),
+          {
+            changed: changed.includes(setting),
+            emptyText: setting.emptyText,
+            onClick: () => openNewRuleSetting(setting),
+          },
+        );
+        if (setting.parent == undefined) {
+          content.append(entry);
+          entries[setting.id] = entry;
+          return;
+        }
+        let parent = entries[setting.parent.id];
+        if (parent.children("ul").length == 0) {
+          parent.append("<ul></ul>");
+        }
+        parent.children("ul").append(entry);
+      });
+    }
+
+    $("#newRuleOverviewList").empty().append(tree);
+    panel.scrollTop(scrollTop);
+  }
+
+  //Show a setting in the setting editor
+  function openNewRuleSetting(setting) {
+    if (newRuleMode == "beginner" && setting.level != "beginner") {
+      setNewRuleMode("expert");
+    }
+    showNewRuleCategory(setting.category);
+    let row = $(`#newRuleSettingPages [setting="${setting.id}"]`);
+    row[0].scrollIntoView({ block: "center", behavior: "smooth" });
+    row.addClass("highlight");
+    setTimeout(() => row.removeClass("highlight"), 1500);
+  }
+
+  function updateNewRuleOverview() {
+    if (isLoadingNewRule) {
+      return;
+    }
+    let values = getNewRuleSettingValues();
+    if (newRuleOverviewView == "list") {
+      renderNewRuleOverviewList(values);
+    } else if (document.activeElement != $("#newRuleJson")[0]) {
+      //Do not change the text while the user is editing it
+      writeNewRuleJson(values);
+      setNewRuleJsonStatus("");
+    }
+  }
+
+  function setNewRuleOverviewView(view) {
+    newRuleOverviewView = view == "json" ? "json" : "list";
+    localStorage.setItem("newProxyRule_overview", newRuleOverviewView);
+    $("#newRuleOverview > [view]").each(function () {
+      $(this).toggle($(this).attr("view") == newRuleOverviewView);
+    });
+    $("#newRuleOverviewToggle button").each(function () {
+      let isActive = $(this).attr("view") == newRuleOverviewView;
+      $(this).toggleClass("active", isActive).attr("aria-pressed", isActive);
+    });
+    //Text that is not valid is discarded, and replaced with the values of the form
+    $("#newRuleJson").trigger("blur");
+    setNewRuleJsonStatus("");
+    updateNewRuleOverview();
+  }
+
+  /*
+        Proxy rule objects, used by the JSON view and the templates
+    */
+
+  function encodeNewRuleSetting(setting, value, hostnames) {
+    if (setting.encode) {
+      return setting.encode(value, hostnames);
+    }
+    if (setting.negate) {
+      return !value;
+    }
+    return setting.numeric ? Number(value) : value;
+  }
+
+  //Create the proxy rule object from the values of the form
+  function buildNewRuleObject(values) {
+    let hostnames = getNewRuleHostnames();
+    let rule = {
+      RootOrMatchingDomain: hostnames[0] ?? "",
+      MatchingDomainAlias: hostnames.slice(1),
+      ActiveOrigins: [
+        {
+          OriginIpOrDomain: $("#proxyDomain").val().trim(),
+          RequireTLS: $("#reqTls")[0].checked,
+        },
+      ],
+      InactiveOrigins: [],
+    };
+    newRuleSettings.forEach((setting) => {
+      if (setting.toRule) {
+        setting.toRule(rule, values[setting.id]);
+      } else if (setting.path) {
+        let keys = setting.path.split(".");
+        let lastKey = keys.pop();
+        let parent = keys.reduce((obj, key) => (obj[key] ??= {}), rule);
+        parent[lastKey] = encodeNewRuleSetting(
+          setting,
+          values[setting.id],
+          hostnames,
+        );
+      }
+    });
+    if (!rule.RequireCaptcha) {
+      rule.CaptchaConfig = null;
+    }
+    return rule;
+  }
+
+  //Throw an error if the value in a proxy rule object is not the same type as expected
+  function checkNewRuleValueType(name, value, expected) {
+    function getType(v) {
+      return Array.isArray(v) ? "array" : typeof v;
+    }
+    if (getType(value) != getType(expected)) {
+      let expectedType = {
+        array: "a list",
+        object: "an object",
+        boolean: "true or false",
+        number: "a number",
+        string: "a string",
+      }[getType(expected)];
+      throw new Error(`${name} should be ${expectedType}`);
+    }
+  }
+
+  //Get the value of a setting from a proxy rule object. Returns undefined if it is not
+  //set there, and throws an error if it is not valid
+  function readNewRuleSetting(setting, rule) {
+    let name = setting.path ?? setting.label;
+    let value = setting.fromRule
+      ? setting.fromRule(rule)
+      : setting.path.split(".").reduce((obj, key) => obj?.[key], rule);
+    if (value == undefined) {
+      return undefined;
+    }
+
+    checkNewRuleValueType(
+      name,
+      value,
+      encodeNewRuleSetting(setting, getNewRuleSettingDefault(setting), []),
+    );
+    if (Array.isArray(value)) {
+      value = value.map((item, index) => {
+        let itemName = `${name}[${index}]`;
+        if (setting.newItem == undefined) {
+          checkNewRuleValueType(itemName, item, "");
+          return item;
+        }
+
+        let result = setting.newItem();
+        checkNewRuleValueType(itemName, item ?? undefined, result);
+        for (const key of Object.keys(result)) {
+          if (item[key] == undefined) {
+            continue;
+          }
+          checkNewRuleValueType(`${itemName}.${key}`, item[key], result[key]);
+          let options = (setting.fields || [])
+            .find((field) => field.key == key)
+            ?.options?.map((option) => option.value);
+          if (options && !options.includes(item[key])) {
+            throw new Error(
+              `${itemName}.${key} should be ${options.join(" or ")}`,
+            );
+          }
+          result[key] = item[key];
+        }
+        return result;
+      });
+    }
+
+    if (setting.decode) {
+      return setting.decode(value, rule);
+    }
+    if (setting.negate) {
+      return !value;
+    }
+    return setting.numeric ? String(value) : value;
+  }
+
+  //Fill in the form with a proxy rule object. Nothing is changed if an error is thrown
+  function loadNewRuleObject(rule, isTemplate) {
+    ["ActiveOrigins", "InactiveOrigins", "MatchingDomainAlias"].forEach((key) =>
+      checkNewRuleValueType(key, rule[key] ?? [], []),
+    );
+    //The target on this page is the first active upstream
+    let upstreams = rule.ActiveOrigins ?? [];
+    let inactiveUpstreams = rule.InactiveOrigins ?? [];
+    if (upstreams.length == 0) {
+      upstreams = inactiveUpstreams.slice(0, 1);
+      inactiveUpstreams = inactiveUpstreams.slice(1);
+    }
+    let target = upstreams[0] ?? {};
+    rule = {
+      ...rule,
+      ActiveOrigins: [target, ...upstreams.slice(1)],
+      InactiveOrigins: inactiveUpstreams,
+    };
+
+    let hostnames = [
+      rule.RootOrMatchingDomain ?? "",
+      ...(rule.MatchingDomainAlias ?? []),
+    ];
+    hostnames.forEach((hostname) => {
+      checkNewRuleValueType("Hostname", hostname, "");
+    });
+    checkNewRuleValueType("OriginIpOrDomain", target.OriginIpOrDomain ?? "", "");
+    checkNewRuleValueType("RequireTLS", target.RequireTLS ?? false, false);
+
+    let values = {};
+    newRuleSettings.forEach((setting) => {
+      if (setting.type != "note" && !(isTemplate && setting.perRule)) {
+        values[setting.id] = readNewRuleSetting(setting, rule);
+      }
+    });
+
+    $("#reqTls").prop("checked", target.RequireTLS == true);
+    if (!isTemplate) {
+      $("#rootname").val(hostnames.filter((name) => name != "").join(", "));
+      $("#proxyDomain").val(target.OriginIpOrDomain ?? "");
+    }
+    setNewRuleSettingValues(values);
+  }
+
+  /*
+        JSON view
+    */
+  let newRuleJsonError = ""; //Reason why the text in the JSON view cannot be used
+  let newRuleJsonTimer = undefined;
+
+  //The passwords and keys that are masked in the JSON view
+  let newRuleJsonSecrets = { credentials: [], captchaSecretKey: "" };
+
+  function encodeNewRuleCredentials(users) {
+    return users.map((user) => {
+      if (user.copiedFrom) {
+        return { Username: user.username, CopiedFrom: user.copiedFrom };
+      }
+      if (user.passwordHash) {
+        return { Username: user.username, PasswordHash: user.passwordHash };
+      }
+      return {
+        Username: user.username,
+        Password: user.password == "" ? "" : newRuleSecretMask,
+      };
+    });
+  }
+
+  function decodeNewRuleCredentials(users) {
+    return users.map((user) => {
+      let result = { username: user.Username, password: "" };
+      if (user.Password != "" && user.Password != newRuleSecretMask) {
+        result.password = user.Password;
+      } else if (user.PasswordHash != "") {
+        result.passwordHash = user.PasswordHash;
+      } else if (user.CopiedFrom != "") {
+        result.copiedFrom = user.CopiedFrom;
+      } else {
+        return (
+          newRuleJsonSecrets.credentials.find(
+            (known) => known.username == user.Username,
+          ) ?? result
+        );
+      }
+      return result;
+    });
+  }
+
+  function setNewRuleJsonStatus(error, ignoredKeys = []) {
+    newRuleJsonError = error;
+    let message = error;
+    if (error == "" && ignoredKeys.length > 0) {
+      message = "Could not be applied as given: " + ignoredKeys.join(", ");
+    }
+    $("#newRuleJsonStatus")
+      .toggleClass("error", error != "")
+      .text(message)
+      .toggle(message != "");
+  }
+
+  //Replace the text in the JSON view with the values of the form
+  function writeNewRuleJson(values) {
+    newRuleJsonSecrets = {
+      credentials: credentials.slice(),
+      captchaSecretKey: $("#captchaSecretKey").val(),
+    };
+    $("#newRuleJson").val(JSON.stringify(buildNewRuleObject(values), null, 2));
+  }
+
+  //Passwords and keys are not the same as in the given JSON, as they are masked
+  function isNewRuleSecret(path) {
+    return /\.(SecretKey|Password|PasswordHash)$/.test(path);
+  }
+
+  //Get the keys in the given JSON that are not the same in the form, e.g. those that are
+  //not supported by new rules or with an option that does not exist on this server
+  function getIgnoredNewRuleKeys(given, used, unusedPaths, path = "") {
+    let isEmpty =
+      !given || (typeof given == "object" && Object.keys(given).length == 0);
+    if (
+      given === used ||
+      given === null ||
+      given === "" ||
+      (isEmpty && (used == undefined || typeof used == "object")) ||
+      //Features that are allowed for all origins are left out of the permission policy
+      (used == undefined && JSON.stringify(given) == '["*"]') ||
+      isNewRuleSecret(path) ||
+      unusedPaths.includes(path)
+    ) {
+      return [];
+    }
+    if (typeof given == "object" && typeof used == "object" && used != null) {
+      return Object.keys(given).flatMap((key) =>
+        getIgnoredNewRuleKeys(
+          given[key],
+          used[key],
+          unusedPaths,
+          path == "" ? key : `${path}.${key}`,
+        ),
+      );
+    }
+    return [path];
+  }
+
+  //Update the form with the text in the JSON view
+  function applyNewRuleJson() {
+    clearTimeout(newRuleJsonTimer);
+    newRuleJsonTimer = undefined;
+    try {
+      let rule = JSON.parse($("#newRuleJson").val());
+      checkNewRuleValueType("The JSON", rule ?? undefined, {});
+      loadNewRuleObject(rule, false);
+
+      let values = getNewRuleSettingValues();
+      let unusedPaths = newRuleSettings
+        .filter((setting) => setting.showIf && !setting.showIf(values))
+        .map((setting) => setting.path);
+      let ignoredKeys = getIgnoredNewRuleKeys(
+        rule,
+        { ProxyType: rule.ProxyType, ...buildNewRuleObject(values) },
+        unusedPaths,
+      );
+      setNewRuleJsonStatus("", ignoredKeys);
+    } catch (error) {
+      setNewRuleJsonStatus(error.message);
+    }
+  }
+
+  function initNewRuleOverview() {
+    $("#newRuleOverviewToggle").on("click", "button", function () {
+      if ($(this).attr("view") != newRuleOverviewView) {
+        setNewRuleOverviewView($(this).attr("view"));
+      }
+    });
+    $("#newRuleJson")
+      .on("input", function () {
+        clearTimeout(newRuleJsonTimer);
+        newRuleJsonTimer = setTimeout(applyNewRuleJson, 300);
+      })
+      .on("blur", function () {
+        if (newRuleJsonTimer != undefined) {
+          applyNewRuleJson();
+        }
+        if (newRuleJsonError == "") {
+          //Show the rule that is going to be created, but keep the message below
+          writeNewRuleJson(getNewRuleSettingValues());
+        }
+      });
+    $("#newRuleOverview .copyJson").on("click", function () {
+      $("#newRuleJson").trigger("focus").trigger("select");
+      document.execCommand("copy");
+      $("#newRuleJson").trigger("blur");
+      msgbox("Copied to clipboard");
+    });
+    setNewRuleOverviewView(localStorage.getItem("newProxyRule_overview"));
+  }
+
+  /*
+        Info icons
+    */
+  function buildNewRuleInfoIcon(info) {
+    return $(`<button type="button" class="infoIcon">
+        <i class="info circle icon"></i>
+      </button>`).attr({ info: info, "aria-label": "More information" });
+  }
+
+  function initNewRuleInfoIcons() {
+    $("#rules .infoIcon").each(function () {
+      let icon = $(this);
+      let info = $("#newRuleInfo").children(`[info="${icon.attr("info")}"]`);
+      icon
+        .popup({
+          html: info.find(".summary").html() + "<small>Click for details</small>",
+          variation: "newRuleInfoPopup",
+          position: "top center",
+          //There is no space or cursor for a tooltip on mobile devices
+          onShow: () =>
+            window.matchMedia("(hover: hover) and (min-width: 768px)").matches,
+        })
+        .on("click", function (event) {
+          //Do not toggle the checkbox with this icon in its label
+          event.preventDefault();
+          event.stopPropagation();
+          icon.popup("hide");
+          let modal = $("#newRuleInfoModal");
+          modal.children(".header").text(info.attr("title"));
+          modal.children(".content").html(info.find(".details").html());
+          modal.modal("show");
+        });
+    });
+  }
+
+  /*
+        New Proxy Endpoint
+    */
+
+  //Check a condition that must be met before the rule can be created. If not, show the
+  //page with the setting to fix
+  function requireNewRuleSetting(condition, category, message) {
+    if (!condition) {
+      showNewRuleCategory(category);
+      msgbox(message, false, 5000);
+    }
+    return condition;
+  }
+
+  //Build the request parameters of the settings
+  function buildNewRulePayload(values) {
+    let payload = {};
+    newRuleSettings.forEach((setting) => {
+      if (setting.param) {
+        let value = values[setting.id];
+        payload[setting.param] = setting.toParam ? setting.toParam(value) : value;
+      }
+    });
+
+    let copiedUser = values.basicAuthCredentials.find((user) => user.copiedFrom);
+    if (copiedUser) {
+      payload.credTemplate = copiedUser.copiedFrom;
+    }
+
+    let rule = buildNewRuleObject(values);
+    payload.headerRules = JSON.stringify(rule.HeaderRewriteRules);
+    payload.tlsConfig = JSON.stringify(rule.TlsOptions);
+    return payload;
+  }
+
   function newProxyEndpoint() {
+    if (newRuleJsonError != "") {
+      //The form does not have the settings in the JSON view
+      msgbox("Fix the JSON in the overview first", false, 5000);
+      return;
+    }
+
     let rootname = $("#rootname").val();
     let proxyDomain = $("#proxyDomain").val();
     let useTLS = $("#reqTls")[0].checked;
-    let skipTLSValidation = $("#skipTLSValidation")[0].checked;
-    let bypassGlobalTLS = $("#bypassGlobalTLS")[0].checked;
-    let enableConnectSupport = $("#enableConnectSupport")[0].checked;
-    let requireBasicAuth = $("#requireBasicAuth")[0].checked;
-    let proxyRateLimit = $("#proxyRateLimit").val();
-    let requireRateLimit = $("#requireRateLimit")[0].checked;
-    let skipWebSocketOriginCheck = $("#skipWebsocketOriginCheck")[0].checked;
-    let disableWebSocket = $("#disableWebSocket")[0].checked;
-    let websocketTimeout = parseInt($("#websocketTimeout").val()) || 0;
-    if (websocketTimeout < 0) websocketTimeout = 0;
-    let enableTimeoutRefreshOnActivity = $("#enableTimeoutRefreshOnActivity")[0]
-      .checked;
-    let accessRuleToUse = $("#newProxyRuleAccessFilter").val();
-    let useStickySessionLB = $("#useStickySessionLB")[0].checked;
-    let tags = $("#proxyTags").val().trim();
-    let enableUtm = $("#enableUtm")[0].checked;
-    let utmURI = $("#utmURI").val().trim();
-    let disableLog = $("#disableLog")[0].checked;
-    let disableStatisticCollection = $("#disableStatisticCollection")[0]
-      .checked;
-    let blockCommonExploits = $("#blockCommonExploits")[0].checked;
-    let blockAICrawlers = $("#blockAICrawlers")[0].checked;
-    let mitigationAction = $("#mitigationAction").val();
 
     if (rootname.trim() == "") {
-      $("#rootname").parent().addClass("error");
+      $("#rootname").trigger("focus").parent().addClass("error");
       return;
     } else {
       $("#rootname").parent().removeClass("error");
     }
 
     if (proxyDomain.trim() == "") {
-      $("#proxyDomain").parent().addClass("error");
+      $("#proxyDomain").trigger("focus").parent().addClass("error");
       return;
     } else {
       $("#proxyDomain").parent().removeClass("error");
+    }
+
+    //Add the credential that is typed in but not added to the list yet
+    if (
+      $("#newRuleAuthProvider").val() == newRuleAuthMethod.basic &&
+      $("#basicAuthCredUsername").val() != "" &&
+      $("#basicAuthCredPassword").val() != ""
+    ) {
+      addCredentials();
+    }
+
+    let values = getNewRuleSettingValues();
+    let isValid =
+      requireNewRuleSetting(
+        values.newRuleAuthProvider != newRuleAuthMethod.basic ||
+          values.basicAuthCredentials.length > 0,
+        "access",
+        "Add at least one credential for Basic Auth",
+      ) &&
+      requireNewRuleSetting(
+        !values.requireCaptcha ||
+          (values.captchaSiteKey != "" && values.captchaSecretKey != ""),
+        "security",
+        "CAPTCHA site key and secret key cannot be empty",
+      ) &&
+      requireNewRuleSetting(
+        values.mtlsMode == "off" || values.mtlsCAs.length > 0,
+        "tls",
+        "Select at least one client CA",
+      );
+    if (!isValid) {
+      return;
     }
 
     //Create the endpoint by calling add
@@ -606,27 +3325,7 @@
         rootname: rootname,
         tls: useTLS,
         ep: proxyDomain,
-        tlsval: skipTLSValidation,
-        bpwsorg: skipWebSocketOriginCheck,
-        bypassGlobalTLS: bypassGlobalTLS,
-        enableConnectSupport: enableConnectSupport,
-        bauth: requireBasicAuth,
-        rate: requireRateLimit,
-        ratenum: proxyRateLimit,
-        cred: JSON.stringify(credentials),
-        access: accessRuleToUse,
-        stickysess: useStickySessionLB,
-        tags: tags,
-        enableUtm: enableUtm,
-        utmURI: utmURI,
-        disableLog: disableLog,
-        dStatisticCollection: disableStatisticCollection,
-        blockCommonExploits: blockCommonExploits,
-        blockAICrawlers: blockAICrawlers,
-        mitigationAction: mitigationAction,
-        disableWebSocket: disableWebSocket,
-        websocketTimeout: websocketTimeout,
-        enableTimeoutRefreshOnActivity: enableTimeoutRefreshOnActivity,
+        ...buildNewRulePayload(values),
       },
       success: function (data) {
         if (data.error != undefined) {
@@ -635,14 +3334,9 @@
           //Clear old data
           $("#rootname").val("");
           $("#proxyDomain").val("");
-          $("#proxyTags").val("");
-          $("#utmURI").val("");
-          $("#blockCommonExploits").prop("checked", false);
-          $("#blockAICrawlers").prop("checked", false);
-          $("#mitigationAction").parent().dropdown("set selected", "0");
-          $("#disableStatisticCollection").prop("checked", false);
-          credentials = [];
-          updateTable();
+          $("#reqTls").prop("checked", false);
+          resetNewRuleSettings();
+          initNewRuleTemplatePicker();
           reloadUptimeList();
           //Check if it is a new subdomain and TLS enabled
           if ($("#tls").checkbox("is checked")) {
@@ -726,38 +3420,6 @@
     });
   }
 
-  function toggleBasicAuth() {
-    var basicAuthDiv = document.getElementById("basicAuthOnly");
-    if ($("#requireBasicAuth").parent().checkbox("is checked")) {
-      $("#basicAuthCredentials").removeClass("disabled");
-    } else {
-      $("#basicAuthCredentials").addClass("disabled");
-    }
-  }
-  $("#requireBasicAuth").on("change", toggleBasicAuth);
-  toggleBasicAuth();
-
-  function toggleRateLimit() {
-    if ($("#requireRateLimit").parent().checkbox("is checked")) {
-      $("#proxyRateLimit").parent().parent().removeClass("disabled");
-    } else {
-      $("#proxyRateLimit").parent().parent().addClass("disabled");
-    }
-  }
-  $("#requireRateLimit").on("change", toggleRateLimit);
-  toggleRateLimit();
-
-  function toggleStatisticCollection() {
-    if ($("#disableLog").parent().checkbox("is checked")) {
-      $("#disableStatisticCollection").parent().checkbox("set checked");
-      $("#disableStatisticCollection").parent().addClass("disabled");
-    } else {
-      $("#disableStatisticCollection").parent().removeClass("disabled");
-    }
-  }
-  $("#disableLog").on("change", toggleStatisticCollection);
-  toggleStatisticCollection();
-
   /*
         Credential Managements
 
@@ -774,14 +3436,12 @@
       return;
     }
 
-    // Create a new credential object
-    var credential = {
+    // Replace the credential if the user exists, e.g. copied from the template rule
+    credentials = credentials.filter((user) => user.username != username);
+    credentials.push({
       username: username,
       password: password,
-    };
-
-    // Add the credential to the global credentials array
-    credentials.push(credential);
+    });
 
     // Clear the input fields
     $("#basicAuthCredUsername").val("");
@@ -789,6 +3449,7 @@
 
     // Update the table body with the credentials
     updateTable();
+    updateNewRuleOverview();
   }
 
   function updateTable() {
@@ -799,28 +3460,29 @@
       tableBody.append(
         '<tr><td colspan="3"><i class="ui green circle check icon"></i> No Entered Credential</td></tr>',
       );
-    } else {
-      for (var i = 0; i < credentials.length; i++) {
-        var credential = credentials[i];
-        var username = credential.username;
-        var password = credential.password.replace(/./g, "*"); // Replace each character with '*'
-
-        var row =
-          "<tr>" +
-          "<td>" +
-          username +
-          "</td>" +
-          "<td>" +
-          password +
-          "</td>" +
-          '<td><button class="ui basic button" onclick="removeCredential(' +
-          i +
-          ');"><i class="red remove icon"></i> Remove</button></td>' +
-          "</tr>";
-
-        tableBody.append(row);
-      }
+      return;
     }
+
+    credentials.forEach(function (credential, index) {
+      let password = credential.password.replace(/./g, "*"); // Replace each character with '*'
+      if (credential.copiedFrom != undefined) {
+        password = "Same as on " + credential.copiedFrom;
+      } else if (credential.passwordHash != undefined) {
+        password = "Set by hash";
+      } else if (password == "") {
+        password = "Not set";
+      }
+      let removeButton = $(
+        '<button type="button" class="ui basic button"><i class="red remove icon"></i> Remove</button>',
+      ).on("click", function () {
+        removeCredential(index);
+      });
+      $("<tr></tr>")
+        .append($("<td></td>").text(credential.username))
+        .append($("<td></td>").text(password))
+        .append($("<td></td>").append(removeButton))
+        .appendTo(tableBody);
+    });
   }
 
   function removeCredential(index) {
@@ -829,6 +3491,7 @@
 
     // Update the table body
     updateTable();
+    updateNewRuleOverview();
   }
 
   //Update v3.0.0
@@ -890,12 +3553,14 @@
       }
     });
   }
-  initNewProxyRuleAccessDropdownList();
 
   //Bind on tab switch events
   tabSwitchEventBind["rules"] = function () {
-    //Update the access rule list
+    //Update the lists of things that can be used by the new rule
     initNewProxyRuleAccessDropdownList();
+    initNewRuleTemplatePicker();
+    loadNewRuleMtlsCAs();
+    loadNewRuleCertificates();
   };
 
   /* Docker Optimizations */
@@ -917,28 +3582,44 @@
   function addContainerItem(item) {
     $("#rootname").val(item.name);
     $("#proxyDomain").val(`${item.ip}:${item.port}`);
+    updateNewRuleOverview();
     hideSideWrapper(true);
   }
 
   /* UI Element Initialization */
-  function initAdvanceSettingsAccordion() {
-    function hasClickEvent(element) {
-      var events = $._data(element, "events");
-      return events && events.click && events.click.length > 0;
-    }
+  function initNewRuleSettingEditor() {
+    let parent = undefined;
+    newRuleSettings.forEach((setting) => {
+      if (setting.child) {
+        setting.parent = parent;
+      } else {
+        parent = setting;
+      }
+    });
+    renderNewRuleSettings();
+    renderPermissionPolicyGrid();
+    newRuleMode =
+      localStorage.getItem("newProxyRule_mode") == "expert"
+        ? "expert"
+        : "beginner";
+    resetNewRuleSettings();
+    initNewProxyRuleAccessDropdownList();
 
-    $("#advanceProxyRules").accordion();
-    if (!hasClickEvent($("#advanceProxyRules"))) {
-      // Not sure why sometime the accordion events are not binding
-      // to the DOM element. This makes sure the element is binded
-      // correctly by checking it again after 300ms
-      $("#advanceProxyRules").accordion();
-      $("#newProxyRuleAccessFilter").parent().dropdown();
-      $("#mitigationAction").parent().dropdown();
-      setTimeout(function () {
-        initAdvanceSettingsAccordion();
-      }, 300);
-    }
+    $("#newRuleModeToggle").on("click", "button", function () {
+      setNewRuleMode($(this).attr("mode"));
+    });
+    $("#newRuleCategoryToggle").on("click", "button", function () {
+      showNewRuleCategory($(this).attr("category"));
+    });
+    //Some settings are only shown for certain values of another setting
+    $("#newRuleSettingPages").on("change", function () {
+      updateNewRuleSettingEditor();
+    });
+    $("#newRuleForm").on("input change", function () {
+      updateNewRuleOverview();
+    });
+    initNewRuleOverview();
+    initNewRuleInfoIcons();
   }
-  initAdvanceSettingsAccordion();
+  initNewRuleSettingEditor();
 </script>
