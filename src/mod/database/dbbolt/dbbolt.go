@@ -161,6 +161,22 @@ func (d *Database) ListTable(tableName string) ([][][]byte, error) {
 	return results, err
 }
 
+func (d *Database) ListKeys(tableName string) ([]string, error) {
+	var keys []string
+	err := d.Db.(*bolt.DB).View(func(tx *bolt.Tx) error {
+		b := tx.Bucket([]byte(tableName))
+		if b == nil {
+			return errors.New("table not exists")
+		}
+		return b.ForEach(func(k, _ []byte) error {
+			// The conversion copies the key, k is not valid after the transaction
+			keys = append(keys, string(k))
+			return nil
+		})
+	})
+	return keys, err
+}
+
 func (d *Database) Close() {
 	_ = d.Db.(*bolt.DB).Close()
 }

@@ -22,6 +22,7 @@ type Backend interface {
 	KeyExists(tableName string, key string) bool
 	Delete(tableName string, key string) error
 	ListTable(tableName string) ([][][]byte, error)
+	ListKeys(tableName string) ([]string, error)
 	Close()
 }
 

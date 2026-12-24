@@ -90,4 +90,8 @@ func (f *fakeBackend) ListTable(tableName string) ([][][]byte, error) {
 	return [][][]byte{}, nil
 }
 
+func (f *fakeBackend) ListKeys(tableName string) ([]string, error) {
+	return []string{}, nil
+}
+
 func (f *fakeBackend) Close() {}
