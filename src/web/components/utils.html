@@ -206,6 +206,107 @@
     </div>
     <div class="ui divider"></div>
 
+    <!-- Data Retention Policy -->
+    <h3>Data Retention Policy</h3>
+    <p>
+      Limit how long Zoraxy keeps statistics and log entries, and how much
+      detail about your visitors is recorded in them
+    </p>
+    <div class="ui basic segment">
+      <form id="retention-policy-form" class="ui form">
+        <div class="field">
+          <div class="ui toggle checkbox">
+            <input type="checkbox" id="retentionEnabled" />
+            <label for="retentionEnabled">Enable Data Retention Policy</label>
+          </div>
+          <br />
+          <small id="retentionPendingNote"
+            >You will be asked to read and accept a disclaimer before you can
+            set up the policy.</small
+          >
+          <small id="retentionAcceptedNote" style="display: none"
+            ><i class="ui green circle check icon"></i> Disclaimer accepted
+            <span id="retentionAcceptedAt"></span> (<a
+              href="#"
+              style="text-decoration: underline"
+              onclick="viewRetentionDisclaimer(event)"
+              >view disclaimer and data handling details</a
+            >)</small
+          >
+        </div>
+        <div id="retentionSettings" style="display: none">
+          <div class="field">
+            <label for="retentionStatisticsDays">Keep Statistics For</label>
+            <div class="ui right labeled input">
+              <input
+                type="number"
+                id="retentionStatisticsDays"
+                min="0"
+                max="36500"
+                step="1"
+                value="0"
+              />
+              <div class="ui basic label">days</div>
+            </div>
+            <small
+              >Daily statistics older than this are deleted. Today counts as the
+              first day. Set to 0 to keep them forever.</small
+            >
+          </div>
+          <div class="field">
+            <label for="retentionLogDays">Keep Log Entries For</label>
+            <div class="ui right labeled input">
+              <input
+                type="number"
+                id="retentionLogDays"
+                min="0"
+                max="36500"
+                step="1"
+                value="0"
+              />
+              <div class="ui basic label">days</div>
+            </div>
+            <small
+              >Entries older than this are deleted from the current and all
+              rotated log files. Log rotation might remove them earlier. Set to
+              0 to keep them forever.</small
+            >
+          </div>
+          <div class="field">
+            <div class="ui checkbox">
+              <input type="checkbox" id="retentionAnonymizeIP" />
+              <label for="retentionAnonymizeIP">Anonymize Client IPs</label>
+            </div>
+            <br />
+            <small
+              >Record only the network (IPv4 /24, IPv6 /48) of new requests in
+              the statistics and request logs. Unique visitor counts, the quick
+              ban list and tools that read IPs from the log will only see the
+              network address.</small
+            >
+          </div>
+          <div class="field">
+            <div class="ui checkbox">
+              <input type="checkbox" id="retentionStripRefererQuery" />
+              <label for="retentionStripRefererQuery"
+                >Remove Query Strings from Referrers</label
+              >
+            </div>
+            <br />
+            <small
+              >Prevents session tokens and one-time links of new requests from
+              being recorded in the referrer statistics. Request logs still
+              contain the full URL of the request.</small
+            >
+          </div>
+          <button class="ui basic button" type="submit">
+            <i class="green save icon"></i> Save Policy
+          </button>
+        </div>
+      </form>
+    </div>
+    <div class="ui divider"></div>
+
     <!-- Log Viewer -->
     <h3>System Log Viewer</h3>
     <p>View and download Zoraxy log</p>
@@ -506,6 +607,264 @@
   </div>
   <br />
 </div>
+
+<!--
+  Data Retention Disclaimer, Semantic UI moves this to body level when it is opened.
+  Part 2 has to match the behavior of mod/retention, mod/info/logger/retention.go
+  and STATISTIC_AUTO_SAVE_INTERVAL in def.go
+-->
+<style>
+  .ui.modals.dimmer.retentionDisclaimerBackdrop {
+    background-color: rgba(0, 0, 0, 0.5);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+  #retentionDisclaimerModal {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 40rem !important;
+    max-width: calc(100% - 2rem);
+    height: 60rem;
+    max-height: calc(100% - 4rem);
+    margin: auto !important;
+    overflow: hidden;
+  }
+  /* Semantic UI forces display: block on the modal, so the layout needs its own element */
+  #retentionDisclaimerModal .layout {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background-color: var(--theme_bg_primary);
+    color: var(--text_color);
+  }
+  #retentionDisclaimerModal .layout > .header {
+    padding: 1.8rem 2.5rem 1.2rem 2.5rem;
+    font-size: 1.3rem;
+    font-weight: bold;
+    text-align: center;
+  }
+  #retentionDisclaimerModal .layout > .actions {
+    padding: 1rem 1.5rem;
+    text-align: right;
+  }
+  #retentionDisclaimerText {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 1.2rem 2.5rem;
+    border-top: 1px solid var(--divider_color);
+    border-bottom: 1px solid var(--divider_color);
+    line-height: 1.5;
+    outline: none;
+  }
+  #retentionDisclaimerText ol,
+  #retentionDisclaimerText ul {
+    padding-left: 1.5em;
+  }
+  #retentionDisclaimerText li {
+    margin-bottom: 0.6em;
+  }
+  #retentionDisclaimerText code {
+    word-break: break-word;
+  }
+</style>
+<div
+  id="retentionDisclaimerModal"
+  class="ui modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="retentionDisclaimerTitle"
+>
+  <div class="layout">
+    <div class="header" id="retentionDisclaimerTitle">
+      Data Retention Policy Disclaimer
+    </div>
+    <div id="retentionDisclaimerText" tabindex="0">
+      <p>
+        Please read the following carefully before you enable the data retention
+        policy. Part 1 contains the terms that you accept by clicking "Agree".
+        Part 2 describes how Zoraxy stores and removes the data that this policy
+        applies to.
+      </p>
+
+      <h3>Part 1: Disclaimer</h3>
+      <ol>
+        <li>
+          <b>No warranty.</b> Zoraxy is a community-maintained open source
+          project. This feature is provided "as is" and "as available", without
+          warranty of any kind, express or implied, as set out in the GNU Affero
+          General Public License under which Zoraxy is distributed.
+        </li>
+        <li>
+          <b>No guarantee of regulatory compliance.</b> This feature is a
+          technical aid only. The Zoraxy project, its maintainers and its
+          contributors do not represent or guarantee that this feature, or any
+          configuration of it, meets the requirements of the EU General Data
+          Protection Regulation (Regulation (EU) 2016/679), its national
+          implementations or any other law or regulation. Nothing on this page
+          constitutes legal advice.
+        </li>
+        <li>
+          <b>Limited scope.</b> The policy only applies to the statistics and
+          log files described in part 2. It does not apply to any other data
+          that is processed or stored by Zoraxy, or to copies of the data held
+          elsewhere.
+        </li>
+        <li>
+          <b>Permanent deletion.</b> Expired statistics and log entries are
+          deleted automatically and cannot be restored by Zoraxy. Make sure that
+          you are not required to keep them for longer.
+        </li>
+        <li>
+          <b>Your responsibility.</b> You, as the operator of this system,
+          remain solely responsible for choosing appropriate retention periods,
+          for verifying that the policy works as intended in your environment
+          and for complying with all laws that apply to you. We strongly
+          recommend that you engage a qualified data protection or legal
+          professional to review and verify your setup before you rely on it.
+        </li>
+        <li>
+          <b>Limitation of liability.</b> To the maximum extent permitted by
+          applicable law, the Zoraxy project, its maintainers and its
+          contributors accept no liability for any loss of data, claim, fine,
+          penalty or other damage arising from the use of, or the inability to
+          use, this feature.
+        </li>
+      </ol>
+
+      <div class="ui divider"></div>
+      <h3>Part 2: How Zoraxy Stores and Removes Data</h3>
+      <h4>Where the data is stored</h4>
+      <p>
+        The locations below are the defaults. They are relative to the working
+        directory of Zoraxy, which is <code>/opt/zoraxy/config/</code> in the
+        official Docker image, and can be changed with the start flag in
+        brackets.
+      </p>
+      <ul>
+        <li>
+          <b>Statistics.</b> System database <code>./sys.db</code>, table
+          <code>stats</code> (<code>-dbpath</code>). One record per calendar day
+          with request counts by client IP address, country, referrer, user
+          agent, requested URL and hostname, among others.
+        </li>
+        <li>
+          <b>Log files.</b> Log folder <code>./log/</code> (<code>-log</code>),
+          one file per month named <code>zr_[year]-[month].log</code>, plus
+          rotated copies ending in <code>.log</code> or <code>.log.gz</code>.
+          One line per HTTP request with the time, hostname, client IP address,
+          user agent, method, full URL including the query string and status
+          code. The same files contain system messages, such as logins to this
+          management interface with IP address and username.
+        </li>
+        <li>
+          <b>This policy.</b> <code>./conf/data_retention.json</code>
+          (<code>-conf</code>). Your retention settings and the time you
+          accepted this disclaimer.
+        </li>
+      </ul>
+
+      <h4>When the data is written</h4>
+      <ul>
+        <li>
+          Statistics of the current day are collected in memory. They are saved
+          to the database every 10 minutes and when Zoraxy shuts down.
+        </li>
+        <li>
+          Every night at midnight, server local time, the record of the past day
+          is saved for the last time and a new one is started.
+        </li>
+        <li>Log entries are written to the log file immediately.</li>
+      </ul>
+
+      <h4>When the data is removed</h4>
+      <ul>
+        <li>
+          <b>Hourly timer.</b> While the policy is enabled, Zoraxy checks once
+          per hour if a cleanup is due. The cleanup runs once per calendar day,
+          so expired data is normally removed within one hour after midnight,
+          server local time.
+        </li>
+        <li>
+          <b>Additional cleanups.</b> A cleanup also runs every time Zoraxy
+          starts and when you change the retention periods. Data that expired
+          while Zoraxy was not running is therefore removed on the next start,
+          not earlier.
+        </li>
+        <li>
+          <b>Retention period.</b> Periods are counted in calendar days and
+          today counts as the first day. With 30 days, Zoraxy keeps today and
+          the 29 days before.
+        </li>
+        <li>
+          <b>Failed cleanups.</b> If something cannot be removed, the error is
+          written to the system log and the cleanup is repeated by the next
+          hourly check.
+        </li>
+        <li>
+          <b>Log rotation.</b> If enabled, log rotation works independently of
+          this policy. It can remove old log files earlier than the retention
+          period if the maximum number of backup files is reached.
+        </li>
+      </ul>
+
+      <h4>How the data is removed</h4>
+      <ul>
+        <li>
+          <b>Statistics.</b> The complete record of each expired day is deleted
+          from the database. The database file does not get smaller. The space
+          is reused for new data, and deleted records might be recoverable from
+          the file or the storage medium until then.
+        </li>
+        <li>
+          <b>Log files.</b> Expired lines are removed one by one based on their
+          timestamp, including those in rotated and compressed files. The
+          remaining lines are written to a temporary file in the log folder,
+          which then replaces the original. Files that only contain expired
+          lines are deleted.
+        </li>
+        <li>
+          <b>Records of the cleanup.</b> The number of removed records is
+          written to the system log. Look for entries marked
+          <code>[retention]</code>.
+        </li>
+        <li>
+          <b>Privacy options.</b> If enabled, client IPs are anonymized and
+          query strings are removed from referrers before a request is recorded.
+          Existing records are not changed, they remain as they are until they
+          expire. IP addresses in system messages are not anonymized.
+        </li>
+      </ul>
+
+      <h4>What is not covered</h4>
+      <ul>
+        <li>
+          Backups, configuration exports and any other copy of the database or
+          log files
+        </li>
+        <li>
+          Console output, including container and system service logs that
+          capture it
+        </li>
+        <li>
+          Other data in the system database and configuration folder, such as
+          user accounts, login sessions and IP addresses in access rules
+        </li>
+        <li>Data stored by plugins or by the applications behind Zoraxy</li>
+      </ul>
+    </div>
+    <div class="actions">
+      <button type="button" class="ui basic cancel button">Cancel</button>
+      <button type="button" class="ui basic approve button">
+        <i class="green checkmark icon"></i> Agree
+      </button>
+    </div>
+  </div>
+</div>
+
 <script>
   $(".menu .utils.item").tab();
   // Switch tabs when clicking on the menu items
@@ -1274,6 +1633,175 @@
     e.preventDefault();
     saveLogSettings();
   });
+
+  /*
+        Data Retention Policy
+    */
+  let savedRetentionPolicy = null; //Policy currently in use by the server
+  let retentionDisclaimerAgreed = false; //The settings are only available after the user agreed
+
+  function loadRetentionPolicy() {
+    $.get("/api/logger/retention", function (data) {
+      if (data.error) {
+        console.error("Failed to load data retention policy:", data.error);
+        return;
+      }
+      savedRetentionPolicy = data;
+      $("#retentionEnabled").prop("checked", data.enabled);
+      $("#retentionStatisticsDays").val(data.statisticsRetentionDays);
+      $("#retentionLogDays").val(data.logRetentionDays);
+      $("#retentionAnonymizeIP").prop("checked", data.anonymizeIP);
+      $("#retentionStripRefererQuery").prop("checked", data.stripRefererQuery);
+
+      const acceptedAt = new Date(data.disclaimerAcceptedAt);
+      $("#retentionAcceptedAt").text(
+        isNaN(acceptedAt) ? "" : "on " + acceptedAt.toLocaleString(),
+      );
+      $("#retentionAcceptedNote").toggle(data.disclaimerAccepted);
+      setRetentionDisclaimerAgreed(data.disclaimerAccepted);
+    }).fail(function (xhr, status, error) {
+      console.error("Failed to load data retention policy:", error);
+    });
+  }
+
+  function setRetentionDisclaimerAgreed(agreed) {
+    retentionDisclaimerAgreed = agreed;
+    $("#retentionSettings").toggle(agreed);
+    $("#retentionPendingNote").toggle(!agreed);
+  }
+
+  //Open the disclaimer, without onAgree it can only be viewed
+  function openRetentionDisclaimer(onAgree) {
+    const modal = $("#retentionDisclaimerModal");
+    modal.find(".approve.button").toggle(onAgree !== undefined);
+    modal.find(".cancel.button").text(onAgree ? "Cancel" : "Close");
+    modal
+      .modal({
+        autofocus: false,
+        onApprove: onAgree || function () {},
+        onShow: function () {
+          //The backdrop is shared by all modals, only style it while this one is open
+          modal.parent().addClass("retentionDisclaimerBackdrop");
+        },
+        onHidden: function () {
+          modal.parent().removeClass("retentionDisclaimerBackdrop");
+        },
+        onVisible: function () {
+          //Allow scrolling with the keyboard
+          $("#retentionDisclaimerText").scrollTop(0).focus();
+        },
+      })
+      .modal("show");
+  }
+
+  function viewRetentionDisclaimer(event) {
+    event.preventDefault();
+    openRetentionDisclaimer();
+  }
+
+  //Read a number of days from an input, null if it is not a valid value
+  function readRetentionDays(selector) {
+    const value = $(selector).val().trim();
+    const days = parseInt(value, 10);
+    return /^\d+$/.test(value) && days <= 36500 ? days : null;
+  }
+
+  function saveRetentionPolicy() {
+    const policy = {
+      enabled: $("#retentionEnabled").is(":checked"),
+      statisticsRetentionDays: readRetentionDays("#retentionStatisticsDays"),
+      logRetentionDays: readRetentionDays("#retentionLogDays"),
+      anonymizeIP: $("#retentionAnonymizeIP").is(":checked"),
+      stripRefererQuery: $("#retentionStripRefererQuery").is(":checked"),
+      disclaimerAccepted: retentionDisclaimerAgreed,
+    };
+
+    if (
+      policy.statisticsRetentionDays === null ||
+      policy.logRetentionDays === null
+    ) {
+      msgbox("Retention time must be between 0 and 36500 days", false, 5000);
+      return;
+    }
+
+    //Ask before anything is deleted that the current policy would have kept
+    const deletions = [];
+    const isShortened = function (days, savedDays) {
+      const wasLimited = savedRetentionPolicy.enabled && savedDays > 0;
+      return policy.enabled && days > 0 && (!wasLimited || days < savedDays);
+    };
+    if (
+      isShortened(
+        policy.statisticsRetentionDays,
+        savedRetentionPolicy.statisticsRetentionDays,
+      )
+    ) {
+      deletions.push(
+        `statistics older than ${policy.statisticsRetentionDays} day(s)`,
+      );
+    }
+    if (
+      isShortened(
+        policy.logRetentionDays,
+        savedRetentionPolicy.logRetentionDays,
+      )
+    ) {
+      deletions.push(
+        `log entries older than ${policy.logRetentionDays} day(s)`,
+      );
+    }
+    if (deletions.length === 0) {
+      submitRetentionPolicy(policy);
+      return;
+    }
+    confirmBox(
+      "Permanently delete " + deletions.join(" and ") + "?",
+      function (choice) {
+        if (choice === true) {
+          submitRetentionPolicy(policy);
+        }
+      },
+    );
+  }
+
+  function submitRetentionPolicy(policy) {
+    $.cjax({
+      type: "POST",
+      url: "/api/logger/retention",
+      data: JSON.stringify(policy),
+      success: function (data) {
+        if (data.error) {
+          msgbox(data.error, false, 5000);
+          return;
+        }
+        msgbox("Data retention policy updated");
+        loadRetentionPolicy();
+      },
+      error: function (xhr, status, error) {
+        msgbox("Failed to save data retention policy: " + error, false, 5000);
+      },
+    });
+  }
+
+  $("#retentionEnabled").on("change", function () {
+    if (!this.checked || retentionDisclaimerAgreed) {
+      return;
+    }
+
+    //Stay off unless the user agrees
+    this.checked = false;
+    openRetentionDisclaimer(function () {
+      setRetentionDisclaimerAgreed(true);
+      $("#retentionEnabled").prop("checked", true);
+    });
+  });
+
+  $("#retention-policy-form").submit(function (e) {
+    e.preventDefault();
+    saveRetentionPolicy();
+  });
+
+  loadRetentionPolicy();
 
   /*
         Statistics Operations
