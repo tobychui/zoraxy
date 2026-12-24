@@ -16,6 +16,7 @@ import (
 	"github.com/gorilla/websocket"
 	"imuslab.com/zoraxy/mod/dynamicproxy/rewrite"
 	"imuslab.com/zoraxy/mod/info/logger"
+	"imuslab.com/zoraxy/mod/netutils"
 )
 
 const defaultWebsocketTimeout = 300 * time.Second
@@ -107,6 +108,15 @@ func (w *WebsocketProxy) Println(messsage string, err error) {
 		return
 	}
 	log.Println("[websocketproxy] [system:info]"+messsage, err)
+}
+
+// logCloseError logs an error from ending a connection. A connection that is already
+// closed or has run out of time is how a session normally ends, so that is not logged.
+func (w *WebsocketProxy) logCloseError(message string, err error) {
+	if err == nil || errors.Is(err, websocket.ErrCloseSent) || netutils.IsConnClosedError(err) || netutils.IsTimeoutError(err) {
+		return
+	}
+	w.Println(message, err)
 }
 
 // DefaultDirector is the default implementation of Director, which copies
@@ -267,9 +277,7 @@ func (w *WebsocketProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 		return
 	}
 	defer func() {
-		if err := connBackend.Close(); err != nil {
-			w.Println("Couldn't close backend connection", err)
-		}
+		w.logCloseError("Couldn't close backend connection", connBackend.Close())
 	}()
 
 	// Use a copy of the upgrader for this connection. The upgrader might be
@@ -305,9 +313,7 @@ func (w *WebsocketProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 		return
 	}
 	defer func() {
-		if err := connPub.Close(); err != nil {
-			w.Println("Couldn't close client connection", err)
-		}
+		w.logCloseError("Couldn't close client connection", connPub.Close())
 	}()
 
 	// Determine the connection timeout
@@ -340,9 +346,7 @@ func (w *WebsocketProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 					_ = dst.WriteControl(websocket.CloseMessage, m, time.Now().Add(closeRelayTimeout))
 				}
 				errc <- err
-				if err := dst.WriteMessage(websocket.CloseMessage, m); err != nil {
-					w.Println("Couldn't send close message", err)
-				}
+				w.logCloseError("Couldn't send close message", dst.WriteMessage(websocket.CloseMessage, m))
 				break
 			}
 

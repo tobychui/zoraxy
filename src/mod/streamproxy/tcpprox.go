@@ -12,6 +12,7 @@ import (
 	"time"
 
 	proxyproto "github.com/pires/go-proxyproto"
+	"imuslab.com/zoraxy/mod/netutils"
 )
 
 // func isValidIP(ip string) bool {
@@ -38,10 +39,11 @@ func (c *ProxyRelayInstance) connCopy(conn1 net.Conn, conn2 net.Conn, wg *sync.W
 	*accumulator += n // Add to accumulator
 	// Close both ends whether the copy ended with EOF or an error (e.g. the other
 	// direction already closed the socket), so the opposite copy returns too.
-	if err := conn1.Close(); err != nil {
+	// The slower direction always finds both ends closed, that is not a failure.
+	if err := conn1.Close(); err != nil && !netutils.IsConnClosedError(err) {
 		c.LogMsg("[x] failed to close connection", err)
 	}
-	if err := conn2.Close(); err != nil {
+	if err := conn2.Close(); err != nil && !netutils.IsConnClosedError(err) {
 		c.LogMsg("[x] failed to close connection", err)
 	}
 	c.LogMsg("[←] close the connect at local:["+conn1.LocalAddr().String()+"] and remote:["+conn1.RemoteAddr().String()+"]", nil)

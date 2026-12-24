@@ -14,6 +14,7 @@ import (
 
 	"imuslab.com/zoraxy/mod/dynamicproxy/domainsniff"
 	"imuslab.com/zoraxy/mod/dynamicproxy/permissionpolicy"
+	"imuslab.com/zoraxy/mod/netutils"
 )
 
 // Tunnel settings for generic HTTP protocol upgrades, see upgrade.go
@@ -588,17 +589,24 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 
 	// Get flush interval in real time and start copying the request
 	flushInterval := p.getFlushInterval(req, res)
-	if err := p.copyResponse(rw, res.Body, flushInterval); err != nil {
+	if err := p.copyResponse(rw, res.Body, flushInterval); err != nil && !isClientAbort(req, err) {
 		p.logf("http: proxy error: %v", err)
 	}
 
 	// close now, instead of defer, to populate res.Trailer
-	if err := res.Body.Close(); err != nil {
+	if err := res.Body.Close(); err != nil && !isClientAbort(req, err) {
 		p.logf("http: proxy error: %v", err)
 	}
 	copyTrailers(rw.Header(), res.Trailer, announcedTrailers)
 
 	return res.StatusCode, nil
+}
+
+// isClientAbort reports whether copying a response failed because the client left early, like
+// a cancelled download or a closed tab. The server cancels the request context in that case.
+// It also does so when its own write timeout cuts the response, which is a real failure.
+func isClientAbort(req *http.Request, err error) bool {
+	return errors.Is(req.Context().Err(), context.Canceled) && !netutils.IsTimeoutError(err)
 }
 
 func (p *ReverseProxy) ProxyHTTPS(rw http.ResponseWriter, req *http.Request, rrr *ResponseRewriteRuleSet) (int, error) {
@@ -702,27 +710,24 @@ func (p *ReverseProxy) ProxyHTTPS(rw http.ResponseWriter, req *http.Request, rrr
 		return http.StatusInternalServerError, err
 	}
 
+	// Both directions close both ends, so the slower one always finds them closed
+	logTunnelError := func(err error) {
+		if err != nil && !netutils.IsConnClosedError(err) {
+			p.logf("http: proxy error: %v", err)
+		}
+	}
+
 	go func() {
-		if _, err := io.Copy(clientConn, proxyConn); err != nil {
-			p.logf("http: proxy error: %v", err)
-		}
-		if err := clientConn.Close(); err != nil {
-			p.logf("http: proxy error: %v", err)
-		}
-		if err := proxyConn.Close(); err != nil {
-			p.logf("http: proxy error: %v", err)
-		}
+		_, err := io.Copy(clientConn, proxyConn)
+		logTunnelError(err)
+		logTunnelError(clientConn.Close())
+		logTunnelError(proxyConn.Close())
 	}()
 
-	if _, err := io.Copy(proxyConn, clientConn); err != nil {
-		p.logf("http: proxy error: %v", err)
-	}
-	if err := proxyConn.Close(); err != nil {
-		p.logf("http: proxy error: %v", err)
-	}
-	if err := clientConn.Close(); err != nil {
-		p.logf("http: proxy error: %v", err)
-	}
+	_, err = io.Copy(proxyConn, clientConn)
+	logTunnelError(err)
+	logTunnelError(proxyConn.Close())
+	logTunnelError(clientConn.Close())
 
 	return http.StatusOK, nil
 }

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	proxyproto "github.com/pires/go-proxyproto"
+	"imuslab.com/zoraxy/mod/netutils"
 )
 
 /*
@@ -75,7 +76,8 @@ func (c *ProxyRelayInstance) RunUDPConnectionRelay(conn *udpClientServerConn, li
 	// Release the per-client socket and remove the map entry on start
 	saddr := conn.ClientAddr.String()
 	defer func() {
-		if err := conn.ServerConn.Close(); err != nil {
+		// Stopping the rule closes this socket first, see CloseAllUDPConnections
+		if err := conn.ServerConn.Close(); err != nil && !netutils.IsConnClosedError(err) {
 			c.LogMsg("[UDP] Failed to close server connection for client "+saddr, err)
 		}
 		// Only delete if the map still points to *this* connection so we never
@@ -87,7 +89,7 @@ func (c *ProxyRelayInstance) RunUDPConnectionRelay(conn *udpClientServerConn, li
 	for {
 		// Refresh the idle deadline before each read
 		if conn.timeout > 0 {
-			if err := conn.ServerConn.SetReadDeadline(time.Now().Add(conn.timeout)); err != nil {
+			if err := conn.ServerConn.SetReadDeadline(time.Now().Add(conn.timeout)); err != nil && !netutils.IsConnClosedError(err) {
 				c.LogMsg("[UDP] Failed to set read deadline for client "+saddr, err)
 			}
 		}
@@ -125,7 +127,7 @@ func (c *ProxyRelayInstance) RunUDPConnectionRelay(conn *udpClientServerConn, li
 func (c *ProxyRelayInstance) CloseAllUDPConnections() {
 	c.udpClientMap.Range(func(clientAddr, clientServerConn any) bool {
 		conn := clientServerConn.(*udpClientServerConn)
-		if err := conn.ServerConn.Close(); err != nil {
+		if err := conn.ServerConn.Close(); err != nil && !netutils.IsConnClosedError(err) {
 			c.LogMsg("[UDP] Failed to close server connection", err)
 		}
 		return true
@@ -236,7 +238,7 @@ func (c *ProxyRelayInstance) ForwardUDP(address1, address2 string, stopChan chan
 
 		// The client just sent a packet, update idle deadline
 		if conn.timeout > 0 {
-			if err := conn.ServerConn.SetReadDeadline(time.Now().Add(conn.timeout)); err != nil {
+			if err := conn.ServerConn.SetReadDeadline(time.Now().Add(conn.timeout)); err != nil && !netutils.IsConnClosedError(err) {
 				c.LogMsg("[UDP] Failed to set read deadline for client "+saddr, err)
 			}
 		}
