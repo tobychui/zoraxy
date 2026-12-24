@@ -986,9 +986,7 @@
     const prefix =
       firstDiff < 0
         ? 128
-        : firstDiff * 16 +
-          Math.clz32(start[firstDiff] ^ end[firstDiff]) -
-          16;
+        : firstDiff * 16 + Math.clz32(start[firstDiff] ^ end[firstDiff]) - 16;
     const range = ipv6PrefixToRange(start, prefix);
     output.innerHTML = `CIDR: ${range[0]}/${prefix} <br> (Cover range: ${range[0]} to ${range[1]})`;
   }
@@ -1016,7 +1014,9 @@
   function parseIPv6(ip) {
     ip = ip.trim();
     //Rewrite a dotted IPv4 tail (e.g. ::ffff:192.0.2.1) as two hex groups
-    const v4Tail = ip.match(/^(.*:)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    const v4Tail = ip.match(
+      /^(.*:)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/,
+    );
     if (v4Tail) {
       const bytes = v4Tail.slice(2).map(Number);
       if (bytes.some((b) => b > 255)) return null;
