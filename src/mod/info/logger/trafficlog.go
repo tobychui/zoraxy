@@ -20,16 +20,12 @@ import (
 // (X-Forwarded-For, X-Real-IP, etc.) cannot be used to spoof the logged source IP.
 func (l *Logger) LogHTTPRequest(r *http.Request, reqclass string, statusCode int, downstreamHostname string, upstreamHostname string, clientIP string) {
 	go func() {
-		l.ValidateAndUpdateLogFilepath()
-		if l.logger == nil || l.file == nil {
-			// logger is not initiated. Do not log http request
-			return
-		}
 		requestURI := r.RequestURI
 		statusCodeString := strconv.Itoa(statusCode)
 
 		// Pretty print for debugging
 		// fmt.Printf("------------\nRequest URL: %s (class: %s) \nUpstream Hostname: %s\nDownstream Hostname: %s\nStatus Code: %s\n", r.URL, reqclass, upstreamHostname, downstreamHostname, statusCodeString)
-		l.logger.Println("[" + time.Now().Format("2006-01-02 15:04:05.000000") + "] [router:" + toSingleLine(reqclass) + "] [origin:" + toSingleLine(downstreamHostname) + "] [client: " + toSingleLine(clientIP) + "] [useragent: " + toSingleLine(r.UserAgent()) + "] " + toSingleLine(r.Method) + " " + toSingleLine(requestURI) + " " + statusCodeString)
+		// Nothing is logged if the logger is not initiated
+		l.writeLine("[" + time.Now().Format("2006-01-02 15:04:05.000000") + "] [router:" + toSingleLine(reqclass) + "] [origin:" + toSingleLine(downstreamHostname) + "] [client: " + toSingleLine(clientIP) + "] [useragent: " + toSingleLine(r.UserAgent()) + "] " + toSingleLine(r.Method) + " " + toSingleLine(requestURI) + " " + statusCodeString)
 	}()
 }

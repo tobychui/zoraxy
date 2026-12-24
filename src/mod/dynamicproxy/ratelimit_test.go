@@ -8,7 +8,6 @@ import (
 
 	"imuslab.com/zoraxy/mod/access"
 	"imuslab.com/zoraxy/mod/database"
-	"imuslab.com/zoraxy/mod/info/logger"
 )
 
 // newTestRateLimitRouter builds a minimal Router wired with a real access
@@ -24,13 +23,7 @@ func newTestRateLimitRouter(t *testing.T, trustProxyHeaders bool, trustedProxies
 	}
 	t.Cleanup(func() { sysdb.Close() })
 
-	testLogger, err := logger.NewFmtLogger()
-	if err != nil {
-		t.Fatalf("unable to create test logger: %v", err)
-	}
-
 	accessController, err := access.NewAccessController(&access.Options{
-		Logger:             *testLogger,
 		ConfigFolder:       filepath.Join(tmpDir, "access"),
 		TrustedProxiesFile: filepath.Join(tmpDir, "trusted_proxies.json"),
 		Database:           sysdb,
