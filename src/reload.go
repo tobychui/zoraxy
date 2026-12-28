@@ -29,7 +29,8 @@ import (
 	and the other settings files, and the binary itself. A change to any of those
 	still needs a restart.
 
-	Trigger: SIGHUP to the process (see reload_signal.go).
+	Trigger: SIGHUP to the process (see reload_signal.go). On Windows, a change to
+	the trigger file in the tmp folder (see reload_signal_windows.go).
 */
 
 // proxyRulesLoaded is true once start up has read the rule folder. A reload before

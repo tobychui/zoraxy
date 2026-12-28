@@ -36,3 +36,7 @@ func SetupReloadHandler() (stop func()) {
 		<-done
 	}
 }
+
+// stopReloadTrigger has nothing to stop here: SIGHUP stays handled through the
+// shutdown sequence, as removing the handler would let it end the process half way.
+func stopReloadTrigger() {}

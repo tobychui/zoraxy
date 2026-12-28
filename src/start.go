@@ -514,6 +514,8 @@ func finalSequence() {
 /* Shutdown Sequence */
 func ShutdownSeq() {
 	SystemWideLogger.Println("Shutting down " + SYSTEM_NAME)
+	// A reload must not run while the parts it uses are closing
+	stopReloadTrigger()
 	SystemWideLogger.Println("Closing Netstats Listener")
 	if netstatBuffers != nil {
 		netstatBuffers.Close()
