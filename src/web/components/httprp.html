@@ -704,8 +704,9 @@
                   <small
                     >Give every client connection its own upstream connection,
                     as required by NTLM (e.g. Exchange, IIS with Windows
-                    Authentication). This host is served over HTTP/1.1
-                    only</small
+                    Authentication). This host is served over HTTP/1.1 only. A
+                    proxy or CDN in front of Zoraxy must not send the requests
+                    of different clients over the same connection</small
                   ></label
                 >
               </div>
