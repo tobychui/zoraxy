@@ -79,6 +79,14 @@ func newConnAuthBackend(t *testing.T, useTLS bool) *connAuthBackend {
 // server has the ConnPinTracker hooks installed like the Zoraxy listeners.
 func newPinningFrontend(t *testing.T, target string, enableNTLM, tracked bool) *httptest.Server {
 	t.Helper()
+	front := newUnstartedPinningFrontend(t, target, enableNTLM, tracked)
+	front.Start()
+	t.Cleanup(front.Close)
+	return front
+}
+
+func newUnstartedPinningFrontend(t *testing.T, target string, enableNTLM, tracked bool) *httptest.Server {
+	t.Helper()
 	u, err := url.Parse(target)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
@@ -96,9 +104,32 @@ func newPinningFrontend(t *testing.T, target string, enableNTLM, tracked bool) *
 		front.Config.ConnContext = tracker.ConnContext
 		front.Config.ConnState = tracker.ConnState
 	}
-	front.Start()
-	t.Cleanup(front.Close)
 	return front
+}
+
+// assertRejected checks that a request through the proxy is answered with 421
+// and that the proxy never opened a connection to the backend for it.
+func assertRejected(t *testing.T, c *http.Client, url string, backend *connAuthBackend) {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatalf("new request: %v", err)
+	}
+	req.Header.Set("X-Login", "alice")
+	res, err := c.Do(req)
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusMisdirectedRequest {
+		t.Fatalf("status = %d, want 421", res.StatusCode)
+	}
+	backend.mu.Lock()
+	conns := backend.nextID
+	backend.mu.Unlock()
+	if conns != 0 {
+		t.Fatalf("proxy opened %d upstream connection(s), want none", conns)
+	}
 }
 
 // newClient returns a HTTP client with its own single keep-alive connection.
@@ -185,14 +216,61 @@ func TestConnPinClosesUpstreamWithClient(t *testing.T) {
 	}
 }
 
-// A server without the tracker hooks (e.g. HTTP/3) cannot pin. Requests must
-// still be proxied, over the shared transport.
-func TestConnPinWithoutTrackerFallsBack(t *testing.T) {
+// A server without the tracker hooks (e.g. HTTP/3) cannot pin. The request
+// must be rejected instead of going over the shared transport, whose pooled
+// connections may be authenticated by another client.
+func TestConnPinWithoutTrackerRejects(t *testing.T) {
 	backend := newConnAuthBackend(t, false)
 	front := newPinningFrontend(t, backend.URL, true, false)
 
-	if got := get(t, newClient(t), front.URL, "alice"); got != "1|alice" {
-		t.Fatalf("got %q, want %q", got, "1|alice")
+	assertRejected(t, newClient(t), front.URL, backend)
+}
+
+// A request over HTTP/2 cannot be pinned either. It reaches an endpoint with
+// the option enabled when the client opened the connection without SNI or for
+// another host, and must be rejected for the same reason.
+func TestConnPinRejectsHTTP2(t *testing.T) {
+	backend := newConnAuthBackend(t, false)
+	front := newUnstartedPinningFrontend(t, backend.URL, true, true)
+	front.EnableHTTP2 = true
+	front.StartTLS()
+	t.Cleanup(front.Close)
+
+	req, err := http.NewRequest(http.MethodGet, front.URL, nil)
+	if err != nil {
+		t.Fatalf("new request: %v", err)
+	}
+	res, err := front.Client().Do(req)
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	_ = res.Body.Close()
+	if res.ProtoMajor != 2 {
+		t.Fatalf("test request used %s, want HTTP/2", res.Proto)
+	}
+
+	assertRejected(t, front.Client(), front.URL, backend)
+}
+
+// Without the option, requests over HTTP/2 keep using the shared transport.
+func TestConnPinLeavesHTTP2AloneWithoutOption(t *testing.T) {
+	backend := newConnAuthBackend(t, false)
+	front := newUnstartedPinningFrontend(t, backend.URL, false, true)
+	front.EnableHTTP2 = true
+	front.StartTLS()
+	t.Cleanup(front.Close)
+
+	req, err := http.NewRequest(http.MethodGet, front.URL, nil)
+	if err != nil {
+		t.Fatalf("new request: %v", err)
+	}
+	res, err := front.Client().Do(req)
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	_ = res.Body.Close()
+	if res.ProtoMajor != 2 || res.StatusCode != http.StatusOK {
+		t.Fatalf("got %s %d, want HTTP/2 200", res.Proto, res.StatusCode)
 	}
 }
 

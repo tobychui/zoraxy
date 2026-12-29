@@ -100,7 +100,8 @@ func (t *ConnPinTracker) ConnState(c net.Conn, state http.ConnState) {
 
 // pinnedTransport returns the transport pinned to the client connection of
 // req, creating it on first use. It returns nil when the request cannot be
-// pinned, in which case the caller falls back to the shared transport:
+// pinned, in which case the caller must reject the request instead of using
+// the shared transport:
 //   - the server has no ConnPinTracker installed (e.g. HTTP/3)
 //   - the request arrived over HTTP/2, where one client connection carries
 //     concurrent requests and connection-oriented authentication is not

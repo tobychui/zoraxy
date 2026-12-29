@@ -432,6 +432,15 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 		// The pinned transport already speaks HTTP/1.1 only and carries the SNI,
 		// and it must not be cloned per request: a clone has its own connections
 		pinned = p.pinnedTransport(req, outreq.Host)
+		if pinned == nil {
+			// Never fall back to the shared transport: its pooled connections
+			// may already be authenticated by another client. This is reached
+			// by a request over HTTP/2 or HTTP/3, e.g. on a connection opened
+			// without or for another SNI; 421 makes the client retry on a new
+			// connection.
+			http.Error(rw, "This endpoint is only served over HTTP/1.1", http.StatusMisdirectedRequest)
+			return http.StatusMisdirectedRequest, nil
+		}
 	}
 
 	if pinned != nil {
