@@ -252,6 +252,21 @@ func TestConnPinRejectsHTTP2(t *testing.T) {
 	assertRejected(t, front.Client(), front.URL, backend)
 }
 
+// Without the option nothing is pinned: clients keep sharing the pooled
+// upstream connections of the shared transport, also on a server with the
+// tracker hooks installed.
+func TestConnPinDisabledKeepsSharedPool(t *testing.T) {
+	backend := newConnAuthBackend(t, false)
+	front := newPinningFrontend(t, backend.URL, false, true)
+
+	if got := get(t, newClient(t), front.URL, ""); got != "1|" {
+		t.Fatalf("first client: got %q, want %q", got, "1|")
+	}
+	if got := get(t, newClient(t), front.URL, ""); got != "1|" {
+		t.Fatalf("second client: got %q, want %q (the pooled upstream connection)", got, "1|")
+	}
+}
+
 // Without the option, requests over HTTP/2 keep using the shared transport.
 func TestConnPinLeavesHTTP2AloneWithoutOption(t *testing.T) {
 	backend := newConnAuthBackend(t, false)

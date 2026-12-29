@@ -84,21 +84,41 @@ func (router *Router) getAltSvcValueFor(ep *ProxyEndpoint) string {
 // getConfigForClient returns a tls.Config.GetConfigForClient callback that
 // offers HTTP/1.1 only to clients connecting to an endpoint with EnableNTLM.
 // Browsers do not run NTLM over HTTP/2, and connection pinning needs one
-// request at a time per client connection. base is the listener's TLS config;
-// all other hosts keep using it unchanged.
-func (router *Router) getConfigForClient(base *tls.Config) func(*tls.ClientHelloInfo) (*tls.Config, error) {
+// request at a time per client connection. base is the listener's TLS config.
+// next is the callback this one wraps (the mTLS one), or nil: every other host
+// gets exactly what next returns, and an endpoint with EnableNTLM gets a
+// HTTP/1.1 only copy of it.
+func (router *Router) getConfigForClient(base *tls.Config, next func(*tls.ClientHelloInfo) (*tls.Config, error)) func(*tls.ClientHelloInfo) (*tls.Config, error) {
+	var cache sync.Map // Source config -> HTTP/1.1 only copy, keeps session ticket keys stable across handshakes
 	return func(chi *tls.ClientHelloInfo) (*tls.Config, error) {
+		var cfg *tls.Config
+		if next != nil {
+			var err error
+			cfg, err = next(chi)
+			if err != nil {
+				return nil, err
+			}
+		}
 		if chi.ServerName == "" {
-			return nil, nil
+			return cfg, nil
 		}
 		ep := router.GetProxyEndpointFromHostname(chi.ServerName)
 		if ep == nil || !ep.EnableNTLM {
-			return nil, nil
+			return cfg, nil
 		}
-		cfg := base.Clone()
-		cfg.GetConfigForClient = nil
-		cfg.NextProtos = []string{"http/1.1"}
-		return cfg, nil
+
+		source := cfg
+		if source == nil {
+			source = base
+		}
+		if cached, ok := cache.Load(source); ok {
+			return cached.(*tls.Config), nil
+		}
+		http1Only := source.Clone()
+		http1Only.GetConfigForClient = nil
+		http1Only.NextProtos = []string{"http/1.1"}
+		cache.Store(source, http1Only)
+		return http1Only, nil
 	}
 }
 
@@ -270,8 +290,8 @@ func (router *Router) StartProxyService() error {
 	// Apply the TLS cipher profile (default = Go defaults, see tlscipherprofile.go)
 	ApplyTlsCipherProfile(config, router.Option.TlsCipherProfile)
 
-	// Serve endpoints with EnableNTLM over HTTP/1.1 only
-	config.GetConfigForClient = router.getConfigForClient(config)
+	// Serve endpoints with EnableNTLM over HTTP/1.1 only, on top of the mTLS callback
+	config.GetConfigForClient = router.getConfigForClient(config, config.GetConfigForClient)
 
 	// Start rate limitor
 	err := router.startRateLimterCounterResetTicker()
