@@ -32,33 +32,54 @@ type connPinContextKey struct{}
 type connPins struct {
 	mu         sync.Mutex
 	transports map[*ReverseProxy]*http.Transport
-	upstreams  []net.Conn // every upstream connection dialed for this client connection
+	upstreams  map[*pinnedConn]struct{} // open upstream connections dialed for this client connection
 	closed     bool
+}
+
+// pinnedConn is an upstream connection that is forgotten by its connPins
+// once it is closed. An upstream may close its connection at any time, and
+// the transport then dials a new one for the same client connection.
+type pinnedConn struct {
+	net.Conn
+	pins *connPins
+}
+
+func (uc *pinnedConn) Close() error {
+	uc.pins.mu.Lock()
+	delete(uc.pins.upstreams, uc)
+	uc.pins.mu.Unlock()
+	return uc.Conn.Close()
 }
 
 // close closes all upstream connections of this client connection, idle or
 // not. Transports requested afterwards are not pinned anymore.
 func (c *connPins) close() {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	c.closed = true
-	for _, uc := range c.upstreams {
+	upstreams := c.upstreams
+	c.transports, c.upstreams = nil, nil
+	c.mu.Unlock()
+
+	for uc := range upstreams {
 		_ = uc.Close()
 	}
-	c.upstreams = nil
-	c.transports = nil
 }
 
 // track remembers an upstream connection so that close can tear it down.
 // A connection dialed after close is closed right away.
-func (c *connPins) track(uc net.Conn) {
+func (c *connPins) track(uc net.Conn) (net.Conn, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.closed {
 		_ = uc.Close()
-		return
+		return nil, net.ErrClosed
 	}
-	c.upstreams = append(c.upstreams, uc)
+	pinned := &pinnedConn{Conn: uc, pins: c}
+	if c.upstreams == nil {
+		c.upstreams = make(map[*pinnedConn]struct{})
+	}
+	c.upstreams[pinned] = struct{}{}
+	return pinned, nil
 }
 
 // trackDial wraps a dial function so that its connections are tracked.
@@ -68,8 +89,7 @@ func (c *connPins) trackDial(dial func(ctx context.Context, network, addr string
 		if err != nil {
 			return nil, err
 		}
-		c.track(uc)
-		return uc, nil
+		return c.track(uc)
 	}
 }
 
