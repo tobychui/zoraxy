@@ -256,7 +256,9 @@ func TestReloadKeepsRunningRulesWhenAFileCannotBeRead(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "a.example.net.config"), []byte("{ not json"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	os.Remove(filepath.Join(dir, "c.example.net.config"))
+	if err := os.Remove(filepath.Join(dir, "c.example.net.config")); err != nil {
+		t.Fatal(err)
+	}
 	writeRuleFile(t, dir, testRule("b.example.net", "127.0.0.1:19002", dynamicproxy.AuthMethodNone))
 
 	report, err := ReloadProxyRulesFromDisk()
@@ -281,7 +283,9 @@ func TestReloadKeepsRunningRulesWhenAFileCannotBeRead(t *testing.T) {
 func TestReloadRefusesAnEmptyRuleFolder(t *testing.T) {
 	dir := newProxyTestEnv(t)
 	startWithFiles(t, dir, testRule("a.example.net", "127.0.0.1:19001", dynamicproxy.AuthMethodForward))
-	os.Remove(filepath.Join(dir, "a.example.net.config"))
+	if err := os.Remove(filepath.Join(dir, "a.example.net.config")); err != nil {
+		t.Fatal(err)
+	}
 
 	if _, err := ReloadProxyRulesFromDisk(); err == nil {
 		t.Fatalf("an empty rule folder must not be read as 'remove every rule'")

@@ -965,7 +965,9 @@
               upstream.OriginIpOrDomain,
               upstream.RequireTLS,
             ) +
-            (upstream.Disabled ? " (inactive)" : ` (weight ${upstream.Weight})`),
+            (upstream.Disabled
+              ? " (inactive)"
+              : ` (weight ${upstream.Weight})`),
         ),
       addLabel: "Add Upstream",
       newItem: () => ({
@@ -986,7 +988,8 @@
           placeholder: "192.168.0.102:8000",
           onChange: (item) => {
             //Same as the target above, use the protocol in the address if given
-            let match = item.OriginIpOrDomain.trim().match(/^(https?):\/\/(.*)$/);
+            let match =
+              item.OriginIpOrDomain.trim().match(/^(https?):\/\/(.*)$/);
             if (match) {
               item.OriginIpOrDomain = match[2];
               item.RequireTLS = match[1] == "https";
@@ -994,7 +997,11 @@
           },
         },
         { key: "RequireTLS", type: "check", label: "Require TLS" },
-        { key: "SkipCertValidations", type: "check", label: "Skip Verification" },
+        {
+          key: "SkipCertValidations",
+          type: "check",
+          label: "Skip Verification",
+        },
         { key: "Weight", type: "number", label: "Weight", more: true },
         {
           key: "MaxConn",
@@ -1647,7 +1654,8 @@
       label: "reCAPTCHA Version",
       def: "v2",
       options: { v2: "v2 (Checkbox)", v3: "v3 (Invisible)" },
-      showIf: (values) => values.requireCaptcha && values.captchaProvider == "1",
+      showIf: (values) =>
+        values.requireCaptcha && values.captchaProvider == "1",
       param: "captchaRecaptchaVersion",
       path: "CaptchaConfig.RecaptchaVersion",
     },
@@ -1903,7 +1911,9 @@
       toParam: JSON.stringify,
       path: "AuthenticationProvider.ZorxAuthExceptionRules",
       overview: (rules) =>
-        rules.map((rule) => (rule.RuleType == 0 ? rule.PathPattern : rule.CIDR)),
+        rules.map((rule) =>
+          rule.RuleType == 0 ? rule.PathPattern : rule.CIDR,
+        ),
       addLabel: "Add Exception",
       newItem: () => ({
         RuleType: 0,
@@ -2132,7 +2142,10 @@
           );
           row.append(info).append(control);
 
-          if (setting.type == "list" || (setting.type == "custom" && !setting.inline)) {
+          if (
+            setting.type == "list" ||
+            (setting.type == "custom" && !setting.inline)
+          ) {
             row.addClass("stacked");
           } else if (setting.type != "toggle") {
             row.addClass("wideControl");
@@ -2142,7 +2155,9 @@
             control.children(".button").on("click", function () {
               newRuleListValues[setting.id].push(setting.newItem());
               renderNewRuleList(setting);
-              control.find(".settingListItem:last input:first").trigger("focus");
+              control
+                .find(".settingListItem:last input:first")
+                .trigger("focus");
               updateNewRuleSettingEditor();
             });
           }
@@ -2245,7 +2260,11 @@
         placeholder: field.placeholder,
         autocomplete: "off",
       })
-      .val(field.type == "number" ? (item[field.key] || 0) / scale : item[field.key])
+      .val(
+        field.type == "number"
+          ? (item[field.key] || 0) / scale
+          : item[field.key],
+      )
       .on("input", function () {
         item[field.key] =
           field.type == "number"
@@ -2430,7 +2449,8 @@
 
     //Beginner mode hides these settings, but they are still part of the new rule
     $("#newRuleHiddenSettings .settingCount").text(
-      hiddenCount + (hiddenCount == 1 ? " expert setting is" : " expert settings are"),
+      hiddenCount +
+        (hiddenCount == 1 ? " expert setting is" : " expert settings are"),
     );
     $("#newRuleHiddenSettings").toggle(hiddenCount > 0);
     updateNewRuleOverview();
@@ -2603,7 +2623,10 @@
       (Array.isArray(data) ? data : []).forEach((cert) => {
         select.append($("<option></option>").attr("value", cert).text(cert));
       });
-      setNewRuleSettingValue(getNewRuleSetting("preferredCertificate"), selected);
+      setNewRuleSettingValue(
+        getNewRuleSetting("preferredCertificate"),
+        selected,
+      );
     });
   }
 
@@ -2739,7 +2762,11 @@
       let content = $("<ul></ul>").toggle(!isCollapsed);
       let header = $('<button type="button" class="overviewCategory"></button>')
         .attr("aria-expanded", !isCollapsed)
-        .append($('<i class="caret icon"></i>').addClass(isCollapsed ? "right" : "down"))
+        .append(
+          $('<i class="caret icon"></i>').addClass(
+            isCollapsed ? "right" : "down",
+          ),
+        )
         .append($("<span></span>").text(name))
         .on("click", function () {
           newRuleCollapsedCategories = isCollapsed
@@ -2748,7 +2775,9 @@
           updateNewRuleOverview();
         });
       if (changes > 0) {
-        header.append($('<span class="value"></span>').text(changes + " changed"));
+        header.append(
+          $('<span class="value"></span>').text(changes + " changed"),
+        );
       }
       $("<li></li>").append(header).append(content).appendTo(tree);
       return content;
@@ -3018,7 +3047,11 @@
     hostnames.forEach((hostname) => {
       checkNewRuleValueType("Hostname", hostname, "");
     });
-    checkNewRuleValueType("OriginIpOrDomain", target.OriginIpOrDomain ?? "", "");
+    checkNewRuleValueType(
+      "OriginIpOrDomain",
+      target.OriginIpOrDomain ?? "",
+      "",
+    );
     checkNewRuleValueType("RequireTLS", target.RequireTLS ?? false, false);
 
     let values = {};
@@ -3204,7 +3237,8 @@
       let info = $("#newRuleInfo").children(`[info="${icon.attr("info")}"]`);
       icon
         .popup({
-          html: info.find(".summary").html() + "<small>Click for details</small>",
+          html:
+            info.find(".summary").html() + "<small>Click for details</small>",
           variation: "newRuleInfoPopup",
           position: "top center",
           //There is no space or cursor for a tooltip on mobile devices
@@ -3244,11 +3278,15 @@
     newRuleSettings.forEach((setting) => {
       if (setting.param) {
         let value = values[setting.id];
-        payload[setting.param] = setting.toParam ? setting.toParam(value) : value;
+        payload[setting.param] = setting.toParam
+          ? setting.toParam(value)
+          : value;
       }
     });
 
-    let copiedUser = values.basicAuthCredentials.find((user) => user.copiedFrom);
+    let copiedUser = values.basicAuthCredentials.find(
+      (user) => user.copiedFrom,
+    );
     if (copiedUser) {
       payload.credTemplate = copiedUser.copiedFrom;
     }

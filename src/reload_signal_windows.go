@@ -40,7 +40,7 @@ func SetupReloadHandler() (stop func()) {
 
 	lastModified, err := createReloadTrigger(path)
 	if errors.Is(err, fs.ErrExist) {
-		//Left over from a run that did not shut down cleanly: not a new request
+		// Left over from a run that did not shut down cleanly: not a new request
 		var info os.FileInfo
 		if info, err = os.Stat(path); err == nil {
 			lastModified = info.ModTime()
@@ -68,19 +68,19 @@ func SetupReloadHandler() (stop func()) {
 			case <-ticker.C:
 			}
 
-			//A request made during start up waits until the rules are loaded
+			// A request made during start up waits until the rules are loaded
 			if !proxyRulesLoaded.Load() {
 				continue
 			}
 			if !announced {
-				//Not logged at set up, which runs before the system log is open
+				// Not logged at set up, which runs before the system log is open
 				announced = true
 				reloadLog("reload from disk: change the modified time of "+fullPath+" to reload the proxy rules", nil)
 			}
 
 			info, err := os.Stat(path)
 			if errors.Is(err, fs.ErrNotExist) {
-				//If something else created it first, the next check sees its time as a change
+				// If something else created it first, the next check sees its time as a change
 				if created, err := createReloadTrigger(path); err == nil {
 					lastModified = created
 				}
@@ -90,9 +90,9 @@ func SetupReloadHandler() (stop func()) {
 				continue
 			}
 
-			//Noted before the reload, so a change made while it runs gets its own reload
+			// Noted before the reload, so a change made while it runs gets its own reload
 			lastModified = info.ModTime()
-			runProxyReload("trigger file")
+			_, _ = runProxyReload("trigger file") // it logs its own errors
 		}
 	}()
 
