@@ -51,15 +51,28 @@ func (uc *pinnedConn) Close() error {
 	return uc.Conn.Close()
 }
 
-// close closes all upstream connections of this client connection, idle or
-// not. Transports requested afterwards are not pinned anymore.
-func (c *connPins) close() {
+// close ends the pinning of a client connection and closes its upstream
+// connections, idle or not. Transports requested afterwards are not pinned
+// anymore.
+//
+// A hijacked client connection belongs to the handler that hijacked it,
+// together with the upstream connection of that request: a protocol upgrade
+// turns the two into a tunnel. That one is left to the handler. Every other
+// upstream connection is idle at that point, as a HTTP/1.x client connection
+// serves one request at a time.
+func (c *connPins) close(hijacked bool) {
 	c.mu.Lock()
 	c.closed = true
-	upstreams := c.upstreams
+	transports, upstreams := c.transports, c.upstreams
 	c.transports, c.upstreams = nil, nil
 	c.mu.Unlock()
 
+	if hijacked {
+		for _, tr := range transports {
+			tr.CloseIdleConnections()
+		}
+		return
+	}
 	for uc := range upstreams {
 		_ = uc.Close()
 	}
@@ -114,7 +127,7 @@ func (t *ConnPinTracker) ConnState(c net.Conn, state http.ConnState) {
 		return
 	}
 	if pins, ok := t.conns.LoadAndDelete(c); ok {
-		pins.(*connPins).close()
+		pins.(*connPins).close(state == http.StateHijacked)
 	}
 }
 

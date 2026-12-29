@@ -216,6 +216,46 @@ func TestConnPinClosesUpstreamWithClient(t *testing.T) {
 	}
 }
 
+// A hijacked client connection (WebSocket, CONNECT) leaves the HTTP server,
+// which never reports it as closed. Its pinned upstream connection is closed
+// when it is hijacked.
+func TestConnPinClosesIdleUpstreamOnHijack(t *testing.T) {
+	backend := newConnAuthBackend(t, false)
+	front := newUnstartedPinningFrontend(t, backend.URL, true, true)
+	proxy := front.Config.Handler
+	front.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/hijack" {
+			proxy.ServeHTTP(w, r)
+			return
+		}
+		conn, buf, err := http.NewResponseController(w).Hijack()
+		if err != nil {
+			return
+		}
+		// Stays open until the test ends, so only the hijack can close the upstream
+		t.Cleanup(func() { _ = conn.Close() })
+		_, _ = buf.WriteString("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")
+		_ = buf.Flush()
+	})
+	front.Start()
+	t.Cleanup(front.Close)
+	client := newClient(t)
+
+	if got := get(t, client, front.URL, "alice"); got != "1|alice" {
+		t.Fatalf("got %q, want %q", got, "1|alice")
+	}
+	get(t, client, front.URL+"/hijack", "")
+
+	select {
+	case id := <-backend.closed:
+		if id != 1 {
+			t.Fatalf("closed upstream connection %d, want 1", id)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("upstream connection still open after the client connection was hijacked")
+	}
+}
+
 // A server without the tracker hooks (e.g. HTTP/3) cannot pin. The request
 // must be rejected instead of going over the shared transport, whose pooled
 // connections may be authenticated by another client.
