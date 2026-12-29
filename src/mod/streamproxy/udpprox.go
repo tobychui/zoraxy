@@ -10,6 +10,7 @@ import (
 	"time"
 
 	proxyproto "github.com/pires/go-proxyproto"
+	"imuslab.com/zoraxy/mod/netutils"
 )
 
 /*
@@ -75,7 +76,10 @@ func (c *ProxyRelayInstance) RunUDPConnectionRelay(conn *udpClientServerConn, li
 	// Release the per-client socket and remove the map entry on start
 	saddr := conn.ClientAddr.String()
 	defer func() {
-		conn.ServerConn.Close()
+		// Stopping the rule closes this socket first, see CloseAllUDPConnections
+		if err := conn.ServerConn.Close(); err != nil && !netutils.IsConnClosedError(err) {
+			c.LogMsg("[UDP] Failed to close server connection for client "+saddr, err)
+		}
 		// Only delete if the map still points to *this* connection so we never
 		// clobber a freshly recreated session for the same client address.
 		c.udpClientMap.CompareAndDelete(saddr, conn)
@@ -85,7 +89,9 @@ func (c *ProxyRelayInstance) RunUDPConnectionRelay(conn *udpClientServerConn, li
 	for {
 		// Refresh the idle deadline before each read
 		if conn.timeout > 0 {
-			conn.ServerConn.SetReadDeadline(time.Now().Add(conn.timeout))
+			if err := conn.ServerConn.SetReadDeadline(time.Now().Add(conn.timeout)); err != nil && !netutils.IsConnClosedError(err) {
+				c.LogMsg("[UDP] Failed to set read deadline for client "+saddr, err)
+			}
 		}
 
 		// Read from server
@@ -119,19 +125,26 @@ func (c *ProxyRelayInstance) RunUDPConnectionRelay(conn *udpClientServerConn, li
 
 // Close all connections that waiting for read from server
 func (c *ProxyRelayInstance) CloseAllUDPConnections() {
-	c.udpClientMap.Range(func(clientAddr, clientServerConn interface{}) bool {
+	c.udpClientMap.Range(func(clientAddr, clientServerConn any) bool {
 		conn := clientServerConn.(*udpClientServerConn)
-		conn.ServerConn.Close()
+		if err := conn.ServerConn.Close(); err != nil && !netutils.IsConnClosedError(err) {
+			c.LogMsg("[UDP] Failed to close server connection", err)
+		}
 		return true
 	})
 }
 
 // Write Proxy Protocol v2 header to UDP connection
 func WriteProxyProtocolHeaderUDP(conn *net.UDPConn, srcAddr, dstAddr *net.UDPAddr) error {
+	transport := proxyproto.UDPv6
+	if isIPv4Pair(srcAddr.IP, dstAddr.IP) {
+		transport = proxyproto.UDPv4
+	}
+
 	header := proxyproto.Header{
 		Version:           byte(convertProxyProtocolVersionToInt(ProxyProtocolV2)),
 		Command:           proxyproto.PROXY,
-		TransportProtocol: proxyproto.UDPv4,
+		TransportProtocol: transport,
 		SourceAddr:        srcAddr,
 		DestinationAddr:   dstAddr,
 	}
@@ -145,14 +158,14 @@ func WriteProxyProtocolHeaderUDP(conn *net.UDPConn, srcAddr, dstAddr *net.UDPAdd
 }
 
 func (c *ProxyRelayInstance) ForwardUDP(address1, address2 string, stopChan chan bool) error {
-	//By default the incoming listen Address is int
-	//We need to add the loopback address into it
+	// By default the incoming listen Address is int
+	// We need to add the loopback address into it
 	if isValidPort(address1) {
-		//Port number only. Missing the : in front
+		// Port number only. Missing the : in front
 		address1 = ":" + address1
 	}
 	if strings.HasPrefix(address1, ":") {
-		//Prepend 0.0.0.0 to the address
+		// Prepend 0.0.0.0 to the address
 		address1 = "0.0.0.0" + address1
 	}
 
@@ -162,22 +175,23 @@ func (c *ProxyRelayInstance) ForwardUDP(address1, address2 string, stopChan chan
 	}
 
 	go func() {
-		//Stop channel receiver
+		// Stop channel receiver
 		for {
 			select {
 			case <-stopChan:
-				//Stop signal received
-				//Stop server -> client forwarder
+				// Stop signal received
+				// Stop server -> client forwarder
 				c.CloseAllUDPConnections()
-				//Stop client -> server forwarder
-				//Force close, will terminate ReadFromUDP for inbound listener
-				lisener.Close()
+				// Stop client -> server forwarder
+				// Force close, will terminate ReadFromUDP for inbound listener
+				if err := lisener.Close(); err != nil {
+					c.LogMsg("[UDP] Failed to close listener", err)
+				}
 				return
 			default:
 				time.Sleep(100 * time.Millisecond)
 			}
 		}
-
 	}()
 
 	var buffer [1500]byte
@@ -185,7 +199,7 @@ func (c *ProxyRelayInstance) ForwardUDP(address1, address2 string, stopChan chan
 		n, cliaddr, err := lisener.ReadFromUDP(buffer[0:])
 		if err != nil {
 			if errors.Is(err, net.ErrClosed) {
-				//Proxy stopped
+				// Proxy stopped
 				return nil
 			}
 			continue
@@ -213,7 +227,9 @@ func (c *ProxyRelayInstance) ForwardUDP(address1, address2 string, stopChan chan
 
 			// Send Proxy Protocol header if enabled
 			if c.ProxyProtocolVersion == ProxyProtocolV2 {
-				_ = WriteProxyProtocolHeaderUDP(conn.ServerConn, cliaddr, targetAddr)
+				if err := WriteProxyProtocolHeaderUDP(conn.ServerConn, cliaddr, targetAddr); err != nil {
+					c.LogMsg("[UDP] Write proxy protocol header failed for client "+saddr, err)
+				}
 			}
 		} else {
 			c.LogMsg("[UDP] Found connection for client "+saddr, nil)
@@ -222,7 +238,9 @@ func (c *ProxyRelayInstance) ForwardUDP(address1, address2 string, stopChan chan
 
 		// The client just sent a packet, update idle deadline
 		if conn.timeout > 0 {
-			conn.ServerConn.SetReadDeadline(time.Now().Add(conn.timeout))
+			if err := conn.ServerConn.SetReadDeadline(time.Now().Add(conn.timeout)); err != nil && !netutils.IsConnClosedError(err) {
+				c.LogMsg("[UDP] Failed to set read deadline for client "+saddr, err)
+			}
 		}
 
 		// Relay to server

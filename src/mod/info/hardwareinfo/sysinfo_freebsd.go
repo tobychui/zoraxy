@@ -30,14 +30,16 @@ import (
 	CPUFreq: Refers to the CPU frequency in terms of gigahertz, e.g. 0.8GHz
 */
 
-const unknown_string = "??? "
-const query_frequency_command = "sysctl hw.model | awk '{print $NF}'"
-const query_cpumodel_command = "sysctl hw.model | awk '{for(i=1;++i<=NF-3;) printf $i\" \"; print $(NF-2)}'"
-const query_cpuarch_command = "sysctl hw.machine_arch | awk '{print $NF}'"
-const query_cpuhardware_command = "sysctl kern.hwpmc.cpuid | awk '{print $NF}'"
-const query_netinfo_command = "ifconfig -a"
-const query_usbinfo_command = "usbconfig"
-const query_memsize_command = "sysctl hw.physmem | awk '{print $NF}'"
+const (
+	unknown_string            = "??? "
+	query_frequency_command   = "sysctl hw.model | awk '{print $NF}'"
+	query_cpumodel_command    = "sysctl hw.model | awk '{for(i=1;++i<=NF-3;) printf $i\" \"; print $(NF-2)}'"
+	query_cpuarch_command     = "sysctl hw.machine_arch | awk '{print $NF}'"
+	query_cpuhardware_command = "sysctl kern.hwpmc.cpuid | awk '{print $NF}'"
+	query_netinfo_command     = "ifconfig -a"
+	query_usbinfo_command     = "usbconfig"
+	query_memsize_command     = "sysctl hw.physmem | awk '{print $NF}'"
+)
 
 // GetCPUFreq() -> String
 // Returns the CPU frequency in the terms of MHz
@@ -141,7 +143,7 @@ func Ifconfig(w http.ResponseWriter, r *http.Request) {
 	utils.SendTextResponse(w, string(jsonData))
 }
 
-//GetDriveStat is shared by all unix platforms, see drivestat_unix.go
+// GetDriveStat is shared by all unix platforms, see drivestat_unix.go
 
 // GetUSB(ResponseWriter, HttpRequest) -> nil
 // Takes in http.ResponseWriter w and *http.Request r,

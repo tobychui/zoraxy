@@ -89,7 +89,7 @@ func RequestPathIsAmbiguous(requestURI string) bool {
 	for _, segment := range strings.Split(decoded, "/") {
 		head, _, hasParam := strings.Cut(segment, ";")
 		if head == "" || strings.Trim(head, ". ") != "" {
-			//Not a dot segment in any backend's reading
+			// Not a dot segment in any backend's reading
 			continue
 		}
 		if hasParam || (head != "." && head != "..") {
@@ -110,7 +110,7 @@ func requestPathWithinPrefix(requestURI string, prefix string, ignoreCase bool) 
 	}
 	requestPath := CleanRequestPath(requestURI)
 	if ignoreCase {
-		//Fold both sides so the segment boundary check below stays case-insensitive
+		// Fold both sides so the segment boundary check below stays case-insensitive
 		requestPath = strings.ToLower(requestPath)
 		cleanedPrefix = strings.ToLower(cleanedPrefix)
 	}

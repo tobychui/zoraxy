@@ -33,16 +33,16 @@ import (
 // svgForbiddenElements lists SVG elements that can execute script or embed a
 // foreign document. Element names are compared lowercased and namespace free.
 var svgForbiddenElements = map[string]bool{
-	"script":        true, //Direct script execution
-	"foreignobject": true, //Embeds arbitrary HTML, including <script>
+	"script":        true, // Direct script execution
+	"foreignobject": true, // Embeds arbitrary HTML, including <script>
 	"iframe":        true,
 	"embed":         true,
 	"object":        true,
 	"audio":         true,
 	"video":         true,
-	"handler":       true, //SVG Tiny event handler element
-	"animate":       true, //Can animate an arbitrary attribute into an href/event handler
-	"set":           true, //Same, via attributeName
+	"handler":       true, // SVG Tiny event handler element
+	"animate":       true, // Can animate an arbitrary attribute into an href/event handler
+	"set":           true, // Same, via attributeName
 }
 
 // svgAllowedURLPrefixes are the only reference targets allowed in href / src
@@ -68,8 +68,8 @@ func validateUploadContent(content []byte, ext string, spec *AssetSpec) error {
 // validateSVGContent rejects SVG uploads carrying active or external content.
 func validateSVGContent(content []byte) error {
 	decoder := xml.NewDecoder(bytes.NewReader(content))
-	//Allow the named entities a design tool may emit, but see the Directive
-	//check below: documents declaring their own entities are rejected outright.
+	// Allow the named entities a design tool may emit, but see the Directive
+	// check below: documents declaring their own entities are rejected outright.
 	decoder.Entity = xml.HTMLEntity
 	decoder.Strict = true
 
@@ -91,7 +91,7 @@ func validateSVGContent(content []byte) error {
 			}
 
 		case xml.Directive:
-			//Reject inline entity declarations (XXE and billion laughs)
+			// Reject inline entity declarations (XXE and billion laughs)
 			directive := strings.ToUpper(string(t))
 			if strings.Contains(directive, "ENTITY") {
 				return errors.New("SVG file declares XML entities, which are not allowed")
@@ -130,24 +130,24 @@ func validateSVGAttributes(elementName string, attrs []xml.Attr) error {
 		name := strings.ToLower(attr.Name.Local)
 		value := strings.TrimSpace(attr.Value)
 
-		//Event handlers: onload, onclick, onmouseover, ...
+		// Event handlers: onload, onclick, onmouseover, ...
 		if strings.HasPrefix(name, "on") {
 			return errors.New("SVG file contains an event handler attribute (" + attr.Name.Local + "). Remove any interactivity from the artwork.")
 		}
 
-		//Script URLs in any attribute, including style
+		// Script URLs in any attribute, including style
 		if containsScriptURL(value) {
 			return errors.New("SVG file contains a script URL in the " + attr.Name.Local + " attribute")
 		}
 
-		//Reference attributes may only point inside the document or at inline image data
+		// Reference attributes may only point inside the document or at inline image data
 		if name == "href" || name == "src" {
 			if !isAllowedSVGReference(value) {
 				return errors.New("SVG file references an external resource (" + attr.Name.Local + "). Embed the artwork instead of linking to it.")
 			}
 		}
 
-		//Inline CSS may not import remote stylesheets
+		// Inline CSS may not import remote stylesheets
 		if name == "style" && strings.Contains(strings.ToLower(value), "@import") {
 			return errors.New("SVG file imports an external stylesheet, which is not allowed")
 		}
@@ -246,20 +246,20 @@ func rasterDimensions(content []byte, ext string) (int, int, error) {
 // webpDimensions reads the canvas size out of a WEBP container. The standard
 // library has no WEBP decoder, so the three container variants are read here.
 func webpDimensions(content []byte) (int, int, error) {
-	//Chunks start after the 12 byte RIFF header: 4 byte FourCC + 4 byte size
+	// Chunks start after the 12 byte RIFF header: 4 byte FourCC + 4 byte size
 	if len(content) < 30 {
 		return 0, 0, errors.New("WEBP file is truncated")
 	}
 
 	switch string(content[12:16]) {
 	case "VP8X":
-		//Extended format: 24 bit little endian canvas width-1 / height-1 at offset 24
+		// Extended format: 24 bit little endian canvas width-1 / height-1 at offset 24
 		width := int(content[24]) | int(content[25])<<8 | int(content[26])<<16
 		height := int(content[27]) | int(content[28])<<8 | int(content[29])<<16
 		return width + 1, height + 1, nil
 
 	case "VP8 ":
-		//Lossy: 3 byte start code 0x9d012a, then 16 bit width / height (14 bit each)
+		// Lossy: 3 byte start code 0x9d012a, then 16 bit width / height (14 bit each)
 		if len(content) < 30 || content[23] != 0x9d || content[24] != 0x01 || content[25] != 0x2a {
 			return 0, 0, errors.New("WEBP file has an unsupported lossy header")
 		}
@@ -268,7 +268,7 @@ func webpDimensions(content []byte) (int, int, error) {
 		return width, height, nil
 
 	case "VP8L":
-		//Lossless: signature byte 0x2f, then 14 bit width-1 and 14 bit height-1
+		// Lossless: signature byte 0x2f, then 14 bit width-1 and 14 bit height-1
 		if content[20] != 0x2f {
 			return 0, 0, errors.New("WEBP file has an unsupported lossless header")
 		}

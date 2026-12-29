@@ -27,16 +27,16 @@ var (
 type Action string
 
 const (
-	ActionBlacklist           Action = "blacklist"           //Client IP is in the blacklist
-	ActionWhitelist           Action = "whitelist"           //Client IP is not in the whitelist
-	ActionNotFound            Action = "notfound"            //Default site is set to 404 Not Found mode
-	ActionHostError           Action = "hosterror"           //Upstream not available or cannot be resolved
-	ActionProxyError          Action = "rperror"             //Unable to connect to the upstream
-	ActionUpstreamUnreachable Action = "upstreamunreachable" //Connection to the upstream failed
-	ActionUpstreamTimeout     Action = "upstreamtimeout"     //Upstream did not answer in time
-	ActionRateLimit           Action = "ratelimit"           //Rate limit exceeded
-	ActionMethodNotAllowed    Action = "methodnotallowed"    //Request method is not in the allowed methods of the host
-	ActionVdirBlock           Action = "vdirblock"           //Request matched a virtual directory in block access mode
+	ActionBlacklist           Action = "blacklist"           // Client IP is in the blacklist
+	ActionWhitelist           Action = "whitelist"           // Client IP is not in the whitelist
+	ActionNotFound            Action = "notfound"            // Default site is set to 404 Not Found mode
+	ActionHostError           Action = "hosterror"           // Upstream not available or cannot be resolved
+	ActionProxyError          Action = "rperror"             // Unable to connect to the upstream
+	ActionUpstreamUnreachable Action = "upstreamunreachable" // Connection to the upstream failed
+	ActionUpstreamTimeout     Action = "upstreamtimeout"     // Upstream did not answer in time
+	ActionRateLimit           Action = "ratelimit"           // Rate limit exceeded
+	ActionMethodNotAllowed    Action = "methodnotallowed"    // Request method is not in the allowed methods of the host
+	ActionVdirBlock           Action = "vdirblock"           // Request matched a virtual directory in block access mode
 )
 
 // ActionInfo describes an action that can be assigned a template
@@ -44,9 +44,9 @@ type ActionInfo struct {
 	ID             Action
 	Name           string
 	Description    string
-	StatusCode     int    //Status code of the response, 0 if it is decided by the rule (e.g. vdir block)
-	LegacyTemplate string //Template used when nothing is assigned, kept for backward compatibility
-	Builtin        string //ID of the built-in template used when no template file is found
+	StatusCode     int    // Status code of the response, 0 if it is decided by the rule (e.g. vdir block)
+	LegacyTemplate string // Template used when nothing is assigned, kept for backward compatibility
+	Builtin        string // ID of the built-in template used when no template file is found
 }
 
 var actions = []*ActionInfo{

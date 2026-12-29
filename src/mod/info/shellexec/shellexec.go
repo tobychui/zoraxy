@@ -43,7 +43,7 @@ func Shell() string {
 				return
 			}
 		}
-		//Nothing found, let exec report the error on run
+		// Nothing found, let exec report the error on run
 		resolvedPath = "sh"
 	})
 	return resolvedPath

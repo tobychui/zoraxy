@@ -66,7 +66,6 @@ func ExtractIssuerName(certBytes []byte) (string, error) {
 
 // ExtractDomainsFromPEM reads a PEM certificate file and returns all SANs
 func ExtractDomainsFromPEM(pemFilePath string) ([]string, error) {
-
 	certBytes, err := os.ReadFile(pemFilePath)
 	if err != nil {
 		return nil, err

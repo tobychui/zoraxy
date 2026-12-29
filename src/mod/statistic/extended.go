@@ -20,10 +20,10 @@ import (
 type StatusClass int
 
 const (
-	StatusClassSuccess  StatusClass = iota //1xx and 2xx responses
-	StatusClassRedirect                    //3xx responses
-	StatusClassBlocked                     //Rejected by Zoraxy rules (access list, rate limit, exploit / captcha, mTLS)
-	StatusClassError                       //Upstream 4xx / 5xx responses and gateway failures
+	StatusClassSuccess  StatusClass = iota // 1xx and 2xx responses
+	StatusClassRedirect                    // 3xx responses
+	StatusClassBlocked                     // Rejected by Zoraxy rules (access list, rate limit, exploit / captcha, mTLS)
+	StatusClassError                       // Upstream 4xx / 5xx responses and gateway failures
 )
 
 // ClassifyRequest returns the status class of a recorded request
@@ -120,7 +120,7 @@ func (e *RequestStatusExport) Merge(o RequestStatusExport) {
 // reorder the existing values.
 var LatencyBucketBoundsMs = []float64{1, 2, 5, 10, 25, 50, 75, 100, 150, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000, 10000, 30000}
 
-const latencyBucketCount = 21 //len(LatencyBucketBoundsMs) + 1 overflow bucket
+const latencyBucketCount = 21 // len(LatencyBucketBoundsMs) + 1 overflow bucket
 
 type latencyHistogram struct {
 	buckets [latencyBucketCount]atomic.Int64
@@ -130,9 +130,9 @@ type latencyHistogram struct {
 
 // LatencyHistogramExport is the serializable form of a latency histogram
 type LatencyHistogramExport struct {
-	Buckets []int64 `json:",omitempty"` //Request count of each bucket, see LatencyBucketBoundsMs
-	SumUs   int64   //Sum of all latencies in microseconds
-	Count   int64   //Number of observed requests
+	Buckets []int64 `json:",omitempty"` // Request count of each bucket, see LatencyBucketBoundsMs
+	SumUs   int64   // Sum of all latencies in microseconds
+	Count   int64   // Number of observed requests
 }
 
 func latencyBucketIndex(d time.Duration) int {
@@ -223,7 +223,7 @@ func (e LatencyHistogramExport) PercentileMs(p float64) float64 {
 			if i > 0 {
 				lower = LatencyBucketBoundsMs[i-1]
 			}
-			upper := lower * 2 //Overflow bucket has no upper bound
+			upper := lower * 2 // Overflow bucket has no upper bound
 			if i < len(LatencyBucketBoundsMs) {
 				upper = LatencyBucketBoundsMs[i]
 			}
@@ -375,7 +375,7 @@ func classifyFileType(contentType string, requestPath string) string {
 
 	switch {
 	case mediaType == "":
-		//No content type (e.g. 304 Not Modified), guess from the extension
+		// No content type (e.g. 304 Not Modified), guess from the extension
 		if ft, ok := fileTypeByExtension[strings.ToLower(path.Ext(requestPath))]; ok {
 			return ft
 		}

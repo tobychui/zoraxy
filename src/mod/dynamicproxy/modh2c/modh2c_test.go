@@ -4,10 +4,17 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-
-	"golang.org/x/net/http2"
-	"golang.org/x/net/http2/h2c"
 )
+
+func newH2CServer(handler http.Handler) *httptest.Server {
+	protocols := new(http.Protocols)
+	protocols.SetUnencryptedHTTP2(true)
+
+	server := httptest.NewUnstartedServer(handler)
+	server.Config.Protocols = protocols
+	server.Start()
+	return server
+}
 
 func TestH2CRoundTripper_RoundTrip(t *testing.T) {
 	// Create a test server that supports h2c
@@ -17,10 +24,10 @@ func TestH2CRoundTripper_RoundTrip(t *testing.T) {
 			t.Errorf("Expected HTTP/2.0, got %s", r.Proto)
 		}
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("Hello, h2c!"))
+		_, _ = w.Write([]byte("Hello, h2c!"))
 	})
 
-	server := httptest.NewServer(h2c.NewHandler(mux, &http2.Server{}))
+	server := newH2CServer(mux)
 	defer server.Close()
 
 	// Create the round tripper
@@ -37,7 +44,7 @@ func TestH2CRoundTripper_RoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RoundTrip failed: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		t.Errorf("Expected status 200, got %d", resp.StatusCode)
@@ -61,7 +68,7 @@ func TestH2CRoundTripper_CheckServerSupportsH2C(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 
-	server := httptest.NewServer(h2c.NewHandler(mux, &http2.Server{}))
+	server := newH2CServer(mux)
 	defer server.Close()
 
 	rt := NewH2CRoundTripper()

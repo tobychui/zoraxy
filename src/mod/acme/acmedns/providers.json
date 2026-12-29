@@ -5611,32 +5611,6 @@
    }
   ]
  },
- "stackpath": {
-  "Name": "stackpath",
-  "ConfigableFields": [
-   {
-    "Title": "ClientID",
-    "Datatype": "string"
-   },
-   {
-    "Title": "ClientSecret",
-    "Datatype": "string"
-   },
-   {
-    "Title": "StackID",
-    "Datatype": "string"
-   },
-   {
-    "Title": "PropagationTimeout",
-    "Datatype": "time.Duration"
-   },
-   {
-    "Title": "PollingInterval",
-    "Datatype": "time.Duration"
-   }
-  ],
-  "HiddenFields": null
- },
  "stationcz": {
   "Name": "stationcz",
   "ConfigableFields": [
@@ -6118,37 +6092,6 @@
    },
    {
     "Title": "TeamID",
-    "Datatype": "string"
-   },
-   {
-    "Title": "PropagationTimeout",
-    "Datatype": "time.Duration"
-   },
-   {
-    "Title": "PollingInterval",
-    "Datatype": "time.Duration"
-   }
-  ],
-  "HiddenFields": [
-   {
-    "Title": "HTTPClient",
-    "Datatype": "*http.Client"
-   }
-  ]
- },
- "versio": {
-  "Name": "versio",
-  "ConfigableFields": [
-   {
-    "Title": "BaseURL",
-    "Datatype": "*url.URL"
-   },
-   {
-    "Title": "Username",
-    "Datatype": "string"
-   },
-   {
-    "Title": "Password",
     "Datatype": "string"
    },
    {

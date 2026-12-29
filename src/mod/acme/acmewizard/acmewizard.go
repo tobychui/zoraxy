@@ -33,7 +33,8 @@ func HandleGuidedStepCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if stepNo == 1 {
+	switch stepNo {
+	case 1:
 		isListening, err := isLocalhostListening()
 		if err != nil {
 			utils.SendErrorResponse(w, err.Error())
@@ -42,7 +43,7 @@ func HandleGuidedStepCheck(w http.ResponseWriter, r *http.Request) {
 
 		js, _ := json.Marshal(isListening)
 		utils.SendJSONResponse(w, string(js))
-	} else if stepNo == 2 {
+	case 2:
 		publicIp, err := getPublicIPAddress()
 		if err != nil {
 			utils.SendErrorResponse(w, err.Error())
@@ -55,7 +56,7 @@ func HandleGuidedStepCheck(w http.ResponseWriter, r *http.Request) {
 
 		js, _ := json.Marshal(httpServerReachable)
 		utils.SendJSONResponse(w, string(js))
-	} else if stepNo == 3 {
+	case 3:
 		domain, err := utils.GetPara(r, "domain")
 		if err != nil {
 			utils.SendErrorResponse(w, "domain cannot be empty")
@@ -75,7 +76,7 @@ func HandleGuidedStepCheck(w http.ResponseWriter, r *http.Request) {
 		httpServerReachable := isHTTPServerAvailable(domain)
 		js, _ := json.Marshal(httpServerReachable)
 		utils.SendJSONResponse(w, string(js))
-	} else if stepNo == 10 {
+	case 10:
 		// Resolve public Ip address for tour
 		publicIp, err := getPublicIPAddress()
 		if err != nil {
@@ -84,7 +85,7 @@ func HandleGuidedStepCheck(w http.ResponseWriter, r *http.Request) {
 		}
 		js, _ := json.Marshal(publicIp)
 		utils.SendJSONResponse(w, string(js))
-	} else {
+	default:
 		utils.SendErrorResponse(w, "invalid step number")
 	}
 }
@@ -97,14 +98,14 @@ func isLocalhostListening() (isListening bool, err error) {
 	conn, err := net.DialTimeout("tcp", "localhost:80", timeout)
 	if err == nil {
 		isListening = true
-		conn.Close()
+		_ = conn.Close()
 	}
 
 	// Check if localhost is listening on port 443 (HTTPS)
 	conn, err = net.DialTimeout("tcp", "localhost:443", timeout)
 	if err == nil {
 		isListening = true
-		conn.Close()
+		_ = conn.Close()
 	}
 
 	if isListening {
@@ -120,7 +121,7 @@ func getPublicIPAddress() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	ip, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -154,7 +155,7 @@ func isHTTPServerAvailable(ipAddress string) bool {
 
 		resp, err := client.Do(req)
 		if err == nil {
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			return true // HTTP server is available
 		}
 	}

@@ -1,394 +1,499 @@
 <div class="standardContainer">
-    <div class="ui basic segment">
-        <h2>Network Tools</h2>
-        <p>Network tools to help manage your cluster nodes</p>
+  <div class="ui basic segment">
+    <h2>Network Tools</h2>
+    <p>Network tools to help manage your cluster nodes</p>
+  </div>
+
+  <div class="ui top attached tabular menu">
+    <a class="nettools item active bluefont" data-tab="tab1">Discovery</a>
+    <a class="nettools item bluefont" data-tab="tab2">Connection</a>
+  </div>
+
+  <div
+    class="ui bottom attached tab segment nettoolstab active"
+    data-tab="tab1"
+  >
+    <!-- MDNS Scanner-->
+    <h2>Multicast DNS (mDNS) Scanner</h2>
+    <p>Discover mDNS enabled service in this gateway forwarded network</p>
+    <button
+      class="ui basic larger circular button"
+      onclick="launchToolWithSize('./tools/mdns.html', 1000, 640)"
+    >
+      View Discovery
+    </button>
+    <div class="ui divider"></div>
+    <div class="ui stackable grid">
+      <div class="eight wide column">
+        <!-- IP Scanner-->
+        <h2>IP Scanner</h2>
+        <p>Discover local area network devices by pinging them one by one</p>
+        <button
+          class="ui basic larger circular button"
+          onclick="launchToolWithSize('./tools/ipscan.html', 1000, 640)"
+        >
+          Start Scanner
+        </button>
+      </div>
+      <div class="eight wide column">
+        <!-- Port Scanner-->
+        <h2>Port Scanner</h2>
+        <p>Scan for open ports on a given IP address</p>
+        <button
+          class="ui basic larger circular button"
+          onclick="launchToolWithSize('./tools/portscan.html', 1000, 640)"
+        >
+          Start Scanner
+        </button>
+      </div>
     </div>
 
+    <div class="ui divider"></div>
+    <!-- Traceroute-->
+    <h2>Traceroute / Ping</h2>
+    <p>Trace the network nodes that your packets hops through</p>
+    <div class="ui form">
+      <div class="two fields">
+        <div class="field">
+          <label>Target domain or IP</label>
+          <input type="text" id="traceroute_domain" placeholder="1.1.1.1" />
+        </div>
+        <div class="field">
+          <label>Max Hops</label>
+          <input
+            type="number"
+            min="1"
+            step="1"
+            id="traceroute_maxhops"
+            placeholder="64"
+            value="64"
+          />
+        </div>
+      </div>
+      <button class="ui basic button" onclick="traceroute()">
+        <i class="ui blue location arrow icon"></i> Start Tracing
+      </button>
+      <button class="ui basic button" onclick="ping()">
+        <i class="ui teal circle outline icon"></i> Ping
+      </button>
+      <br /><br />
+      <div class="field">
+        <label>Results</label>
+        <textarea id="traceroute_results" rows="10" style=""></textarea>
+      </div>
+    </div>
+    <div class="ui divider"></div>
+    <!-- Whois-->
+    <h2>Whois</h2>
+    <p>Check the owner and registration information of a given domain</p>
+    <div class="ui icon input">
+      <input
+        id="whoisdomain"
+        type="text"
+        onkeypress="
+          if (event.keyCode === 13) {
+            performWhoisLookup();
+          }
+        "
+        placeholder="Domain or IP"
+      />
+      <i onclick="performWhoisLookup()" class="circular search link icon"></i>
+    </div>
+    <br />
+    <small>Lookup might take a few minutes to complete</small>
+    <br />
+    <div id="whois_table"></div>
+  </div>
 
-    <div class="ui top attached tabular menu">
-        <a class="nettools item active bluefont" data-tab="tab1">Discovery</a>
-        <a class="nettools item bluefont" data-tab="tab2">Connection</a>
+  <div class="ui bottom attached tab segment nettoolstab" data-tab="tab2">
+    <div id="websshTool" style="position: relative">
+      <h2>Web SSH</h2>
+      <p>
+        Connect to a network node within the local area network of the gateway
+      </p>
+      <div class="ui small form">
+        <div class="three fields">
+          <div class="field">
+            <label>Server Name or IP Address</label>
+            <input
+              type="text"
+              id="ssh_server"
+              placeholder="e.g. example.com or 192.168.1.1"
+            />
+          </div>
+          <div class="field">
+            <label>Port Number</label>
+            <input type="number" id="ssh_port" placeholder="e.g. 22 or 2022" />
+          </div>
+          <div class="field">
+            <label>Username</label>
+            <input type="text" id="ssh_username" placeholder="root" />
+          </div>
+        </div>
+      </div>
+      <button
+        class="ui basic larger orange circular button"
+        onclick="connectSSH()"
+      >
+        Connect using SSH
+      </button>
+      <div class="ui inverted message" style="display: block">
+        Copy from Terminal <code style="float: right">Ctrl + Insert</code><br />
+        Paste to Terminal <code style="float: right">Shift + Insert</code>
+      </div>
+    </div>
+    <div class="ui divider"></div>
+    <h2>Forward Proxy</h2>
+    <p>
+      Setup a basic HTTP forward proxy to access web server in another LAN<br />
+      To enable forward proxy in your domain, add a proxy rule to
+      127.0.0.1:{selected_port}
+    </p>
+    <form class="ui form">
+      <div class="field">
+        <label>Listening Port</label>
+        <div class="ui action input">
+          <input
+            id="forwardProxyPort"
+            type="number"
+            placeholder="5587"
+            step="1"
+            ,
+            min="1024"
+            max="65535"
+            value="5587"
+          />
+          <button
+            onclick="
+              updateForwardProxyPort();
+              event.preventDefault();
+            "
+            class="ui basic button"
+          >
+            <i class="ui green check icon"></i> Apply
+          </button>
+        </div>
+      </div>
+      <div id="forwardProxyButtons" class="field">
+        <button
+          onclick="
+            toggleForwadProxy(true);
+            event.preventDefault();
+          "
+          class="ui basic small green button startBtn"
+        >
+          <i class="ui green arrow alternate circle up icon"></i> Start
+        </button>
+        <button
+          onclick="
+            toggleForwadProxy(false);
+            event.preventDefault();
+          "
+          class="ui basic small red button stopBtn"
+        >
+          <i class="ui red minus circle icon"></i> Stop
+        </button>
+      </div>
+    </form>
+    <div class="ui divider"></div>
+    <h2>Wake On LAN</h2>
+    <p>Wake up a remote server by WOL Magic Packet or an IoT device</p>
+    <div class="ui form">
+      <div class="two fields">
+        <div class="field">
+          <input type="text" id="wol_servername" placeholder="Server Name" />
+        </div>
+        <div class="field">
+          <input type="text" id="wol_mac" placeholder="MAC Address" />
+        </div>
+        <div class="field">
+          <button
+            class="ui basic right floated button"
+            onclick="setWoLAddress()"
+          >
+            <i class="ui blue add icon"></i> Add Address
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="ui accordion">
+      <div class="title">
+        <i class="dropdown icon"></i>
+        Pick from mDNS scan results
+      </div>
+      <div class="content">
+        <div class="ui basic segment">
+          <div class="ui selection fluid dropdown" id="mdnsWoL">
+            <input type="hidden" />
+            <i class="dropdown icon"></i>
+            <div class="default text">Select a server</div>
+            <div class="menu" id="mdnsResultForWoL"></div>
+          </div>
+          <br />
+          <button class="ui basic button" onclick="updateMDNSListForWoL()">
+            <i class="ui green refresh icon"></i> Refresh mDNS Results
+          </button>
+          <button class="ui basic button" onclick="selectMdnsResultForWol()">
+            <i class="ui blue add icon"></i> Add from mDNS
+          </button>
+        </div>
+      </div>
     </div>
 
-    <div class="ui bottom attached tab segment nettoolstab active" data-tab="tab1">
-        <!-- MDNS Scanner-->
-        <h2>Multicast DNS (mDNS) Scanner</h2>
-        <p>Discover mDNS enabled service in this gateway forwarded network</p>
-        <button class="ui basic larger circular button" onclick="launchToolWithSize('./tools/mdns.html',1000, 640);">View Discovery</button>
-        <div class="ui divider"></div>
-        <div class="ui stackable grid">
-            <div class="eight wide column">
-                 <!-- IP Scanner-->
-                <h2>IP Scanner</h2>
-                <p>Discover local area network devices by pinging them one by one</p>
-                <button class="ui basic larger circular button" onclick="launchToolWithSize('./tools/ipscan.html',1000, 640);">Start Scanner</button>
-            </div>  
-            <div class="eight wide column">
-                 <!-- Port Scanner-->
-                <h2>Port Scanner</h2>
-                <p>Scan for open ports on a given IP address</p>
-                <button class="ui basic larger circular button" onclick="launchToolWithSize('./tools/portscan.html',1000, 640);">Start Scanner</button>
-            </div>
-        </div>  
-       
-        <div class="ui divider"></div>
-        <!-- Traceroute-->
-        <h2>Traceroute / Ping</h2>
-        <p>Trace the network nodes that your packets hops through</p>
-        <div class="ui form">
-            <div class="two fields">
-                <div class="field">
-                    <label>Target domain or IP</label>
-                    <input type="text" id="traceroute_domain" placeholder="1.1.1.1">
-                </div>
-                <div class="field">
-                  <label>Max Hops</label>
-                  <input type="number" min="1" step="1" id="traceroute_maxhops" placeholder="64" value="64">
-                </div>
-            </div>
-            <button class="ui basic button" onclick="traceroute();"><i class="ui blue location arrow icon"></i> Start Tracing</button>
-            <button class="ui basic button" onclick="ping();"><i class="ui teal circle outline icon"></i> Ping</button>
-            <br><br>
-            <div class="field">
-                <label>Results</label>
-                <textarea id="traceroute_results" rows="10" style=""></textarea>
-            </div>
-            
-        </div>
-        <div class="ui divider"></div>
-        <!-- Whois-->
-        <h2>Whois</h2>
-        <p>Check the owner and registration information of a given domain</p>
-        <div class="ui icon input">
-            <input id="whoisdomain" type="text" onkeypress="if(event.keyCode === 13) { performWhoisLookup(); }" placeholder="Domain or IP">
-            <i onclick="performWhoisLookup();" class="circular search link icon"></i>
-        </div><br>
-        <small>Lookup might take a few minutes to complete</small>
-        <br>
-        <div id="whois_table"></div>
-    </div>
-
-    <div class="ui bottom attached tab segment nettoolstab" data-tab="tab2">
-        <div id="websshTool" style="position: relative;">
-            <h2>Web SSH</h2>
-            <p>Connect to a network node within the local area network of the gateway</p>
-            <div class="ui small form">
-                <div class="three fields">
-                    <div class="field">
-                        <label>Server Name or IP Address</label>
-                        <input type="text" id="ssh_server" placeholder="e.g. example.com or 192.168.1.1">
-                    </div>
-                    <div class="field">
-                        <label>Port Number</label>
-                        <input type="number" id="ssh_port" placeholder="e.g. 22 or 2022">
-                    </div>
-                    <div class="field">
-                        <label>Username</label>
-                        <input type="text" id="ssh_username" placeholder="root">
-                    </div>
-                </div>
-            </div>
-            <button class="ui basic larger orange circular button" onclick="connectSSH();">Connect using SSH</button>
-            <div class="ui inverted message" style="display: block;">
-                Copy from Terminal <code style="float: right;">Ctrl + Insert</code><br>
-                Paste to Terminal <code style="float: right;">Shift + Insert</code>
-            </div>
-        </div>
-        <div class="ui divider"></div>
-        <h2>Forward Proxy</h2>
-        <p>Setup a basic HTTP forward proxy to access web server in another LAN<br>
-        To enable forward proxy in your domain, add a proxy rule to 127.0.0.1:{selected_port}</p>
-        <form class="ui form">
-            <div class="field">
-                <label>Listening Port</label>
-                <div class="ui action input">
-                    <input id="forwardProxyPort" type="number" placeholder="5587" step="1", min="1024" max="65535" value="5587">
-                    <button onclick="updateForwardProxyPort(); event.preventDefault();" class="ui basic button"><i class="ui green check icon"></i> Apply</button>
-                </div>
-            </div>
-            <div id="forwardProxyButtons" class="field">
-                <button onclick="toggleForwadProxy(true); event.preventDefault();" class="ui basic small green button startBtn"><i class="ui green arrow alternate circle up icon"></i>  Start</button>
-                <button onclick="toggleForwadProxy(false); event.preventDefault();" class="ui basic small red button stopBtn"><i class="ui red minus circle icon"></i>  Stop</button>
-            </div>
-        </form>
-        <div class="ui divider"></div>
-        <h2>Wake On LAN</h2>
-        <p>Wake up a remote server by WOL Magic Packet or an IoT device</p>
-        <div class="ui form">
-            <div class="two fields">
-                <div class="field">
-                  <input type="text" id="wol_servername" placeholder="Server Name">
-                </div>
-                <div class="field">
-                  <input type="text" id="wol_mac" placeholder="MAC Address">
-                </div>
-                <div class="field">
-                    <button class="ui basic right floated button" onclick="setWoLAddress();"><i class="ui blue add icon"></i> Add Address</button>
-                </div>
-            </div>
-        </div>
-        <div class="ui accordion">
-            <div class="title">
-                <i class="dropdown icon"></i>
-                Pick from mDNS scan results
-            </div>
-            <div class="content">
-                <div class="ui basic segment">
-                    <div class="ui selection fluid dropdown" id="mdnsWoL">
-                        <input type="hidden">
-                        <i class="dropdown icon"></i>
-                        <div class="default text">Select a server</div>
-                        <div class="menu" id="mdnsResultForWoL">
-                        </div>
-                    </div>
-                    <br>
-                    <button class="ui basic button" onclick="updateMDNSListForWoL();"><i class="ui green refresh icon"></i> Refresh mDNS Results</button>
-                    <button class="ui basic button" onclick="selectMdnsResultForWol();"><i class="ui blue add icon"></i> Add from mDNS</button>
-                </div>
-            </div>
-        </div>
-       
-        
-        <table class="ui celled unstackable table">
-            <thead>
-                <tr><th>Server Name</th>
-                <th>MAC Address</th>
-                <th>Action</th>
-            </tr></thead>
-            <tbody id="wolAddressList">
-                <tr>
-                    <td colspan="3"><i class="ui green circle checkmark"></i> No stored MAC address</td>
-                </tr>
-            </tbody>
-        </table>
-        <button class="ui basic button" onclick="listWoL();"><i class="ui green refresh icon"></i> Refresh</button>
-    </div>
+    <table class="ui celled unstackable table">
+      <thead>
+        <tr>
+          <th>Server Name</th>
+          <th>MAC Address</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="wolAddressList">
+        <tr>
+          <td colspan="3">
+            <i class="ui green circle checkmark"></i> No stored MAC address
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <button class="ui basic button" onclick="listWoL()">
+      <i class="ui green refresh icon"></i> Refresh
+    </button>
+  </div>
 </div>
 
 <script>
-    // Activate the default tab
-    $('.ui.accordion').accordion();
-    $('.menu .nettools.item').tab();
-    $('.menu .nettools.item').addClass("activated");
+  // Activate the default tab
+  $(".ui.accordion").accordion();
+  $(".menu .nettools.item").tab();
+  $(".menu .nettools.item").addClass("activated");
 
-    // Switch tabs when clicking on the menu items
-    $('.menu .nettools.item').on('click', function() {
-        $('.menu .nettools.item').removeClass('active');
-        $(this).addClass('active');
-        var tab = $(this).attr('data-tab');
-        $('.nettoolstab.tab.segment').removeClass('active');
-        $('div[data-tab="' + tab + '"]').addClass('active');
-    }); 
+  // Switch tabs when clicking on the menu items
+  $(".menu .nettools.item").on("click", function () {
+    $(".menu .nettools.item").removeClass("active");
+    $(this).addClass("active");
+    var tab = $(this).attr("data-tab");
+    $(".nettoolstab.tab.segment").removeClass("active");
+    $('div[data-tab="' + tab + '"]').addClass("active");
+  });
 
-    //Check if web.ssh is supported
-    function checkWebSSHSupport(){
-        $.get("/api/tools/websshSupported", function(data){
-            if (data == false){
-                $("#websshTool").css({
-                    "opacity": "0.6",
-                    "pointer-events": "none",
-                    "user-select": "none",
-                });
-                $("#websshTool").find("button").addClass("disabled");
-            }
-        })
+  //Check if web.ssh is supported
+  function checkWebSSHSupport() {
+    $.get("/api/tools/websshSupported", function (data) {
+      if (data == false) {
+        $("#websshTool").css({
+          opacity: "0.6",
+          "pointer-events": "none",
+          "user-select": "none",
+        });
+        $("#websshTool").find("button").addClass("disabled");
+      }
+    });
+  }
+  checkWebSSHSupport();
+
+  //Connect SSH using web.ssh tool
+  function connectSSH() {
+    function validateForm() {
+      var serverInput = document.getElementById("ssh_server");
+      var portInput = document.getElementById("ssh_port");
+      var usernameInput = document.getElementById("ssh_username");
+
+      var server = serverInput.value.trim();
+      var port = parseInt(portInput.value.trim() || "22");
+      var username = usernameInput.value.trim() || "root";
+
+      var isValid = true;
+
+      // Validate server input
+      if (server === "") {
+        msgbox("Server Name or IP Address is required", false, 5000);
+        serverInput.focus();
+        isValid = false;
+      } else if (!isIpAddress(server) && !isDomainName(server)) {
+        msgbox("Invalid Server Name or IP Address", false, 5000);
+        serverInput.focus();
+        isValid = false;
+      }
+
+      // Validate port input
+      if (isNaN(port) || port < 2 || port > 65533) {
+        msgbox("Port Number must be a number between 2 and 65533", false, 5000);
+        portInput.focus();
+        isValid = false;
+      }
+
+      if (isValid) {
+        //OK! Launch SSH terminal
+        let settingPayload = {
+          server: server,
+          port: port,
+          username: username,
+        };
+
+        let settings = encodeURIComponent(JSON.stringify(settingPayload));
+        launchToolWithSize("./tools/sshconn.html#" + settings, 1000, 640);
+      } else {
+      }
     }
-    checkWebSSHSupport();
 
-    //Connect SSH using web.ssh tool
-    function connectSSH(){
-        function validateForm() {
-            var serverInput = document.getElementById("ssh_server");
-            var portInput = document.getElementById("ssh_port");
-            var usernameInput = document.getElementById("ssh_username");
-
-            var server = serverInput.value.trim();
-            var port = parseInt(portInput.value.trim() || "22");
-            var username = usernameInput.value.trim() || "root";
-
-            var isValid = true;
-
-            // Validate server input
-            if (server === "") {
-                msgbox("Server Name or IP Address is required", false, 5000);
-                serverInput.focus();
-                isValid = false;
-            } else if (!isIpAddress(server) && !isDomainName(server)) {
-                msgbox("Invalid Server Name or IP Address", false, 5000);
-                serverInput.focus();
-                isValid = false;
-            }
-
-            // Validate port input
-            if (isNaN(port) || port < 2 || port > 65533) {
-                msgbox("Port Number must be a number between 2 and 65533", false, 5000);
-                portInput.focus();
-                isValid = false;
-            }
-
-            if (isValid){
-                //OK! Launch SSH terminal
-                let settingPayload = {
-                    server: server,
-                    port: port,
-                    username: username
-                }
-
-                let settings = encodeURIComponent(JSON.stringify(settingPayload));
-                launchToolWithSize('./tools/sshconn.html#' + settings,1000, 640);
-            }else{
-
-            }
-        }
-
-        // Returns true if the given string is a valid IP address
-        function isIpAddress(str) {
-            var pattern = /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/;
-            return pattern.test(str);
-        }
-
-        // Returns true if the given string is a valid domain name
-        function isDomainName(str) {
-            var pattern = /^[a-z\d\-]{1,63}(\.[a-z\d\-]{1,63})*$/i;
-            return pattern.test(str);
-        }
-
-        validateForm();
+    // Returns true if the given string is a valid IP address
+    function isIpAddress(str) {
+      var pattern = /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/;
+      return pattern.test(str);
     }
-    
+
+    // Returns true if the given string is a valid domain name
+    function isDomainName(str) {
+      var pattern = /^[a-z\d\-]{1,63}(\.[a-z\d\-]{1,63})*$/i;
+      return pattern.test(str);
+    }
+
+    validateForm();
+  }
 </script>
 <script>
-function launchToolWithSize(url, width, height){
+  function launchToolWithSize(url, width, height) {
     let windowName = Date.now();
-    window.open(url,'w'+windowName,
-    `toolbar=no,
+    window.open(
+      url,
+      "w" + windowName,
+      `toolbar=no,
     location=no,
     status=no,
     menubar=no,
     scrollbars=yes,
     resizable=yes,
     width=${width},
-    height=${height}`);
-}
+    height=${height}`,
+    );
+  }
 
-/*
+  /*
     Wake On Lan functions
 */
 
-const wake_on_lan_API = "/api/tools/wol";
+  const wake_on_lan_API = "/api/tools/wol";
 
-function selectMdnsResultForWol(){
+  function selectMdnsResultForWol() {
     let selectedText = $("#mdnsWoL").dropdown("get value");
     let selectedWoL = JSON.parse(decodeURIComponent(selectedText));
     $("#wol_servername").val(selectedWoL[0]);
     $("#wol_mac").val(selectedWoL[1]);
     setWoLAddress();
     $("#mdnsWoL").dropdown("clear");
-}
+  }
 
-//Set Wake On Lan address
-function setWoLAddress() {
+  //Set Wake On Lan address
+  function setWoLAddress() {
     var name = $("#wol_servername").val().trim();
     var mac = $("#wol_mac").val().trim();
 
-    if (name.length == 0){
-        $("#wol_servername").parent().addClass("error");
-    }else{
-        $("#wol_servername").parent().removeClass("error");
+    if (name.length == 0) {
+      $("#wol_servername").parent().addClass("error");
+    } else {
+      $("#wol_servername").parent().removeClass("error");
     }
 
-    if (!isValidMacAddress(mac)){
-        $("#wol_mac").parent().addClass("error");
-        msgbox("Invalid MAC address given", false, 5000);
-        return
-    }else{
-        $("#wol_mac").parent().removeClass("error");
+    if (!isValidMacAddress(mac)) {
+      $("#wol_mac").parent().addClass("error");
+      msgbox("Invalid MAC address given", false, 5000);
+      return;
+    } else {
+      $("#wol_mac").parent().removeClass("error");
     }
 
     $.cjax({
+      url: wake_on_lan_API,
+      type: "POST",
+      data: {
+        set: mac,
+        name: name,
+      },
+      success: function (result) {
+        msgbox(
+          result.error || "WoL MAC Added",
+          result.error == undefined,
+          result.error == undefined ? 3000 : 5000,
+        );
+        listWoL();
+
+        if (result.error == undefined) {
+          $("#wol_servername").val("");
+          $("#wol_mac").val("");
+        }
+      },
+      error: function (error) {
+        console.error(error);
+      },
+    });
+  }
+
+  function delWoLAddr(mac, name) {
+    if (confirm(`Confirm remove WoL record for ${name} (${mac}) ?`)) {
+      $.cjax({
         url: wake_on_lan_API,
         type: "POST",
         data: {
-            set: mac,
-            name: name
+          del: mac.trim(),
         },
-        success: function(result) {
-            msgbox(result.error || "WoL MAC Added", (result.error == undefined), (result.error == undefined)?3000:5000);
-            listWoL();
-
-            if (result.error == undefined){
-                $("#wol_servername").val("");
-                $("#wol_mac").val("");
-            }
+        success: function (result) {
+          msgbox(
+            result.error || "WoL MAC Removed",
+            result.error == undefined,
+            result.error == undefined ? 3000 : 5000,
+          );
+          listWoL();
         },
-        error: function(error) {
-            console.error(error);
-        }
-    });
-}
-
-function delWoLAddr(mac, name) {
-    if (confirm(`Confirm remove WoL record for ${name} (${mac}) ?`)){
-        $.cjax({
-            url: wake_on_lan_API,
-            type: "POST",
-            data: {
-                del: mac.trim()
-            },
-            success: function(result) {
-                msgbox(result.error || "WoL MAC Removed", (result.error == undefined), (result.error == undefined)?3000:5000);
-                listWoL();
-            },
-            error: function(error) {
-                console.error(error);
-            }
-        });
+        error: function (error) {
+          console.error(error);
+        },
+      });
     }
-    
-}
+  }
 
-function wakeWoL(mac, object=undefined) {
-    if (object != undefined){
-        $(object).addClass("loading").addClass("disabled");
+  function wakeWoL(mac, object = undefined) {
+    if (object != undefined) {
+      $(object).addClass("loading").addClass("disabled");
     }
     $.cjax({
-        url: wake_on_lan_API,
-        type: "POST",
-        data: {
-        wake: mac
-        },
-        success: function(result) {
-            if (result.error != undefined){
-                msgbox(result.error, false, 5000);
-            }else{
-                //Success?
-                setTimeout(function(){
-                    if (object != undefined){
-                        $(object).removeClass("loading").removeClass("disabled");
-                    }
-                }, 5000);
+      url: wake_on_lan_API,
+      type: "POST",
+      data: {
+        wake: mac,
+      },
+      success: function (result) {
+        if (result.error != undefined) {
+          msgbox(result.error, false, 5000);
+        } else {
+          //Success?
+          setTimeout(function () {
+            if (object != undefined) {
+              $(object).removeClass("loading").removeClass("disabled");
             }
-            console.log(result);
-        },
-        error: function(error) {
-            console.error(error);
+          }, 5000);
         }
+        console.log(result);
+      },
+      error: function (error) {
+        console.error(error);
+      },
     });
-}
+  }
 
-function listWoL(callback) {
-  $.ajax({
-    url: wake_on_lan_API,
-    type: "GET",
-    success: function(data) {
+  function listWoL(callback) {
+    $.ajax({
+      url: wake_on_lan_API,
+      type: "GET",
+      success: function (data) {
         // Clear existing rows from the table
         $("#wolAddressList").empty();
 
         // Loop through data and create a new row for each object
         for (var i = 0; i < data.length; i++) {
-            let thisServerName = data[i].ServerName;
-            let thisMacAddr = data[i].MacAddr
-            $("#wolAddressList").append(`
+          let thisServerName = data[i].ServerName;
+          let thisMacAddr = data[i].MacAddr;
+          $("#wolAddressList").append(`
                 <tr class="wolmacentry" mac="${thisMacAddr}">
                     <td>${thisServerName}</td>
                     <td>${thisMacAddr}</td>
@@ -401,207 +506,219 @@ function listWoL(callback) {
             `);
         }
 
-        if (data.length == 0){
-            $("#wolAddressList").append(`<tr>
+        if (data.length == 0) {
+          $("#wolAddressList").append(`<tr>
                 <td colspan="3"><i class="ui green circle check icon"></i> No stored MAC address for Wake On Lan (WoL)</td>
             </tr>`);
-        }   
+        }
 
         //Also update the MDNS list
         updateMDNSListForWoL();
 
         if (callback) {
-            callback(data);
+          callback(data);
         }
-    },
-    error: function(error) {
-      console.error(error);
-    }
-  });
-}
-listWoL();
+      },
+      error: function (error) {
+        console.error(error);
+      },
+    });
+  }
+  listWoL();
 
-function isValidMacAddress(macAddress) {
-  const macRegex = /^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$/;
-  return macRegex.test(macAddress);
-}
+  function isValidMacAddress(macAddress) {
+    const macRegex = /^([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})$/;
+    return macRegex.test(macAddress);
+  }
 
-function updateMDNSListForWoL(){
+  function updateMDNSListForWoL() {
     let alreadyAddedEntries = [];
-    $(".wolmacentry").each(function(){
-        let thisMac = $(this).attr("mac").trim();
-        if (isValidMacAddress(thisMac)){
-            console.log(thisMac);
-            alreadyAddedEntries.push(thisMac);
-        }
+    $(".wolmacentry").each(function () {
+      let thisMac = $(this).attr("mac").trim();
+      if (isValidMacAddress(thisMac)) {
+        console.log(thisMac);
+        alreadyAddedEntries.push(thisMac);
+      }
     });
     $("#mdnsResultForWoL").html("");
-    $.get("/api/mdns/list", function(data){
-        data.forEach(thisServer => {
-            if (thisServer.MacAddr.length > 0){
-                for (var i = 0; i < thisServer.MacAddr.length; i++){
-                    let thisMacAddr = thisServer.MacAddr[i];
-                    if (!isValidMacAddress(thisMacAddr) || alreadyAddedEntries.includes(thisMacAddr)){
-                        continue;
-                    }
-                    let encodedObject = encodeURIComponent(JSON.stringify([thisServer.HostName, thisMacAddr]));
-                    $("#mdnsResultForWoL").append(`<div class="item" data-value="${encodedObject}"><i class="server icon"></i> ${thisServer.HostName} (${thisMacAddr})</div>`);
-                }
+    $.get("/api/mdns/list", function (data) {
+      data.forEach((thisServer) => {
+        if (thisServer.MacAddr.length > 0) {
+          for (var i = 0; i < thisServer.MacAddr.length; i++) {
+            let thisMacAddr = thisServer.MacAddr[i];
+            if (
+              !isValidMacAddress(thisMacAddr) ||
+              alreadyAddedEntries.includes(thisMacAddr)
+            ) {
+              continue;
             }
-        });
-        $("#mdnsResultForWoL").parent().dropdown();
+            let encodedObject = encodeURIComponent(
+              JSON.stringify([thisServer.HostName, thisMacAddr]),
+            );
+            $("#mdnsResultForWoL").append(
+              `<div class="item" data-value="${encodedObject}"><i class="server icon"></i> ${thisServer.HostName} (${thisMacAddr})</div>`,
+            );
+          }
+        }
+      });
+      $("#mdnsResultForWoL").parent().dropdown();
     });
-}
-updateMDNSListForWoL();
+  }
+  updateMDNSListForWoL();
 
-function traceroute(){
+  function traceroute() {
     let domain = $("#traceroute_domain").val().trim();
     let maxhops = $("#traceroute_maxhops").val().trim();
     $("#traceroute_results").val("Loading...");
-    $.get("/api/tools/traceroute?target=" + domain + "&maxhops=" + maxhops, function(data){
-        if (data.error != undefined){
-            $("#traceroute_results").val("");
-            msgbox(data.error, false, 6000);
-        }else{
-            $("#traceroute_results").val(data.join("\n"));
+    $.get(
+      "/api/tools/traceroute?target=" + domain + "&maxhops=" + maxhops,
+      function (data) {
+        if (data.error != undefined) {
+          $("#traceroute_results").val("");
+          msgbox(data.error, false, 6000);
+        } else {
+          $("#traceroute_results").val(data.join("\n"));
         }
-    });
-}
+      },
+    );
+  }
 
-function ping(){
+  function ping() {
     let domain = $("#traceroute_domain").val().trim();
     $("#traceroute_results").val("Loading...");
-    $.get("/api/tools/ping?target=" + domain, function(data){
-        if (data.error != undefined){
-            $("#traceroute_results").val("");
-            msgbox(data.error, false, 6000);
-        }else{
-            $("#traceroute_results").val(`--------- ICMP Ping -------------
+    $.get("/api/tools/ping?target=" + domain, function (data) {
+      if (data.error != undefined) {
+        $("#traceroute_results").val("");
+        msgbox(data.error, false, 6000);
+      } else {
+        $("#traceroute_results").val(`--------- ICMP Ping -------------
 ${data.ICMP.join("\n")}\n
 ---------- TCP Ping -------------
 ${data.TCP.join("\n")}\n
 ---------- UDP Ping -------------
 ${data.UDP.join("\n")}`);
-        }
+      }
     });
-}
+  }
 
-function performWhoisLookup(){
+  function performWhoisLookup() {
     let whoisDomain = $("#whoisdomain").val().trim();
     $("#whoisdomain").parent().addClass("disabled");
     $("#whoisdomain").parent().css({
-        "cursor": "wait"
+      cursor: "wait",
     });
-    $.get("/api/tools/whois?target=" + whoisDomain, function(data){
-        $("#whoisdomain").parent().removeClass("disabled");
-        $("#whoisdomain").parent().css({
-            "cursor": "auto"
-        });
-        if (data.error != undefined){
-            msgbox(data.error, false, 6000);
-        }else{
-            renderWhoisDomainTable(data);
-        }
-    })
-}
+    $.get("/api/tools/whois?target=" + whoisDomain, function (data) {
+      $("#whoisdomain").parent().removeClass("disabled");
+      $("#whoisdomain").parent().css({
+        cursor: "auto",
+      });
+      if (data.error != undefined) {
+        msgbox(data.error, false, 6000);
+      } else {
+        renderWhoisDomainTable(data);
+      }
+    });
+  }
 
-function renderWhoisDomainTable(jsonData) {
-
+  function renderWhoisDomainTable(jsonData) {
     function formatDate(dateString) {
-        var date = new Date(dateString);
-        return date.toLocaleString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      var date = new Date(dateString);
+      return date.toLocaleString("en-US", {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      });
     }
 
-    var table = $('<table>').addClass('ui definition table');
+    var table = $("<table>").addClass("ui definition table");
 
     // Create table body
-    var body = $('<tbody>');
+    var body = $("<tbody>");
     for (var key in jsonData) {
-    var value = jsonData[key];
-    var row = $('<tr>');
-    row.append($('<td>').text(key));
-    if (key.endsWith('Date')) {
-        row.append($('<td>').text(formatDate(value)));
-    } else if (Array.isArray(value)) {
-        row.append($('<td>').text(value.join(', ')));
-    }else if (typeof(value) == "object"){
-        row.append($('<td>').text(JSON.stringify(value)));
-    } else {
-        row.append($('<td>').text(value));
-    }
-    body.append(row);
+      var value = jsonData[key];
+      var row = $("<tr>");
+      row.append($("<td>").text(key));
+      if (key.endsWith("Date")) {
+        row.append($("<td>").text(formatDate(value)));
+      } else if (Array.isArray(value)) {
+        row.append($("<td>").text(value.join(", ")));
+      } else if (typeof value == "object") {
+        row.append($("<td>").text(JSON.stringify(value)));
+      } else {
+        row.append($("<td>").text(value));
+      }
+      body.append(row);
     }
 
     // Append the table body to the table
     table.append(body);
 
     // Append the table to the target element
-    $('#whois_table').empty().append(table);
-}
+    $("#whois_table").empty().append(table);
+  }
 
-
-//Forward Proxy
-function initForwardProxyInfo(){
-    $.get("/api/tools/fwdproxy/enable", function(data){
-        if (data == true){
-            //Disable the start btn
-            $("#forwardProxyButtons").find(".startBtn").addClass('disabled');
-            $("#forwardProxyButtons").find(".stopBtn").removeClass('disabled');
-        }else{
-            $("#forwardProxyButtons").find(".startBtn").removeClass('disabled');
-            $("#forwardProxyButtons").find(".stopBtn").addClass('disabled');
-        }
+  //Forward Proxy
+  function initForwardProxyInfo() {
+    $.get("/api/tools/fwdproxy/enable", function (data) {
+      if (data == true) {
+        //Disable the start btn
+        $("#forwardProxyButtons").find(".startBtn").addClass("disabled");
+        $("#forwardProxyButtons").find(".stopBtn").removeClass("disabled");
+      } else {
+        $("#forwardProxyButtons").find(".startBtn").removeClass("disabled");
+        $("#forwardProxyButtons").find(".stopBtn").addClass("disabled");
+      }
     });
 
-    $.get("/api/tools/fwdproxy/port", function(data){
-        $("#forwardProxyPort").val(data);
-    })
-}
-initForwardProxyInfo();
+    $.get("/api/tools/fwdproxy/port", function (data) {
+      $("#forwardProxyPort").val(data);
+    });
+  }
+  initForwardProxyInfo();
 
-function toggleForwadProxy(enabled){
+  function toggleForwadProxy(enabled) {
     $.cjax({
-        url: "/api/tools/fwdproxy/enable",
-        method: "POST",
-        data: {
-            "enable": enabled
-        },
-        success: function(data){
-            if (data.error != undefined){
-                msgbox(data.error, false);
-            }else{
-                msgbox(`Forward proxy ${enabled?"enabled":"disabled"}`)
-            }
-
-            initForwardProxyInfo();
+      url: "/api/tools/fwdproxy/enable",
+      method: "POST",
+      data: {
+        enable: enabled,
+      },
+      success: function (data) {
+        if (data.error != undefined) {
+          msgbox(data.error, false);
+        } else {
+          msgbox(`Forward proxy ${enabled ? "enabled" : "disabled"}`);
         }
-    })
-}
 
-function updateForwardProxyPort(){
+        initForwardProxyInfo();
+      },
+    });
+  }
+
+  function updateForwardProxyPort() {
     let newPortNumber = $("#forwardProxyPort").val();
-    if (newPortNumber < 1024 || newPortNumber > 65535){
-        $("#newPortNumber").parent().addClass('error');
-    }else{
-        $("#newPortNumber").parent().removeClass('error');
+    if (newPortNumber < 1024 || newPortNumber > 65535) {
+      $("#newPortNumber").parent().addClass("error");
+    } else {
+      $("#newPortNumber").parent().removeClass("error");
     }
 
     $.cjax({
-        url: "/api/tools/fwdproxy/port",
-        method: "POST",
-        data: {
-            "port": newPortNumber
-        },
-        success: function(data){
-            if (data.error != undefined){
-                msgbox(data.error, false);
-            }
-            msgbox("Forward proxy port updated");
-            initForwardProxyInfo();
+      url: "/api/tools/fwdproxy/port",
+      method: "POST",
+      data: {
+        port: newPortNumber,
+      },
+      success: function (data) {
+        if (data.error != undefined) {
+          msgbox(data.error, false);
         }
+        msgbox("Forward proxy port updated");
+        initForwardProxyInfo();
+      },
     });
-}
-
+  }
 </script>
-
-

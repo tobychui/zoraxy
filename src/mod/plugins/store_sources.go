@@ -22,8 +22,8 @@ import (
 const dbKeyCustomStoreURLs = "custom_store_urls"
 
 type StoreSource struct {
-	URL      string `json:"url"`      //The plugin store index URL
-	Official bool   `json:"official"` //Whether this is a built-in (official) source
+	URL      string `json:"url"`      // The plugin store index URL
+	Official bool   `json:"official"` // Whether this is a built-in (official) source
 }
 
 // getCustomStoreURLs returns the user-defined plugin store URLs from database
@@ -85,14 +85,14 @@ func (m *Manager) AddStoreSource(sourceURL string) error {
 		return fmt.Errorf("invalid plugin store URL: %s", sourceURL)
 	}
 
-	//Check for duplicates
+	// Check for duplicates
 	for _, existingURL := range m.GetAllStoreURLs() {
 		if existingURL == sourceURL {
 			return fmt.Errorf("plugin store source already exists: %s", sourceURL)
 		}
 	}
 
-	//Make sure the URL points to a valid plugin store index
+	// Make sure the URL points to a valid plugin store index
 	_, err = m.getPluginListFromURL(sourceURL)
 	if err != nil {
 		return fmt.Errorf("unable to load plugin index from source: %w", err)
@@ -154,7 +154,7 @@ func (m *Manager) HandleAddStoreSource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Resync the downloadable plugin list to include the new source
+	// Resync the downloadable plugin list to include the new source
 	err = m.UpdateDownloadablePluginList()
 	if err != nil {
 		m.Log("Failed to resync plugin list after adding source", err)
@@ -182,7 +182,7 @@ func (m *Manager) HandleRemoveStoreSource(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	//Resync the downloadable plugin list to drop plugins from the removed source
+	// Resync the downloadable plugin list to drop plugins from the removed source
 	err = m.UpdateDownloadablePluginList()
 	if err != nil {
 		m.Log("Failed to resync plugin list after removing source", err)

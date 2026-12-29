@@ -24,17 +24,17 @@ type RawFlowStat struct {
 }
 
 type NetStatBuffers struct {
-	StatRecordCount int          //No. of record number to keep
-	PreviousStat    *RawFlowStat //The value of the last instance of netstats
-	Stats           []*FlowStat  //Statistic of the flow
-	StopChan        chan bool    //Channel to stop the ticker
-	EventTicker     *time.Ticker //Ticker for event logging
+	StatRecordCount int          // No. of record number to keep
+	PreviousStat    *RawFlowStat // The value of the last instance of netstats
+	Stats           []*FlowStat  // Statistic of the flow
+	StopChan        chan bool    // Channel to stop the ticker
+	EventTicker     *time.Ticker // Ticker for event logging
 	logger          *logger.Logger
 }
 
 // Get a new network statistic buffers
 func NewNetStatBuffer(recordCount int, systemWideLogger *logger.Logger) (*NetStatBuffers, error) {
-	//Flood fill the stats with 0
+	// Flood fill the stats with 0
 	initialStats := []*FlowStat{}
 	for i := 0; i < recordCount; i++ {
 		initialStats = append(initialStats, &FlowStat{
@@ -43,10 +43,10 @@ func NewNetStatBuffer(recordCount int, systemWideLogger *logger.Logger) (*NetSta
 		})
 	}
 
-	//Setup a timer to get the value from NIC accumulation stats
+	// Setup a timer to get the value from NIC accumulation stats
 	ticker := time.NewTicker(time.Second)
 
-	//Setup a stop channel
+	// Setup a stop channel
 	stopCh := make(chan bool)
 
 	currnetNetSpec := RawFlowStat{
@@ -63,7 +63,7 @@ func NewNetStatBuffer(recordCount int, systemWideLogger *logger.Logger) (*NetSta
 		logger:          systemWideLogger,
 	}
 
-	//Get the initial measurements of netstats
+	// Get the initial measurements of netstats
 	rx, tx, err := thisNetBuffer.GetNetworkInterfaceStats()
 	if err != nil {
 		systemWideLogger.PrintAndLog("netstat", "Unable to get NIC stats: ", err)
@@ -71,7 +71,7 @@ func NewNetStatBuffer(recordCount int, systemWideLogger *logger.Logger) (*NetSta
 
 	retryCount := 0
 	for rx == 0 && tx == 0 && retryCount < 10 {
-		//Strange. Retry
+		// Strange. Retry
 		systemWideLogger.PrintAndLog("netstat", "NIC stats return all 0. Retrying...", nil)
 		rx, tx, err = thisNetBuffer.GetNetworkInterfaceStats()
 		if err != nil {
@@ -95,7 +95,7 @@ func NewNetStatBuffer(recordCount int, systemWideLogger *logger.Logger) (*NetSta
 
 			case <-ticker.C:
 				if n.PreviousStat.RX == 0 && n.PreviousStat.TX == 0 {
-					//Initiation state is still not done. Ignore request
+					// Initiation state is still not done. Ignore request
 					systemWideLogger.PrintAndLog("netstat", "No initial states. Waiting", nil)
 					return
 				}
@@ -107,7 +107,7 @@ func NewNetStatBuffer(recordCount int, systemWideLogger *logger.Logger) (*NetSta
 					continue
 				}
 
-				//Calculate the difference between this and last values
+				// Calculate the difference between this and last values
 				drx := rx - n.PreviousStat.RX
 				dtx := tx - n.PreviousStat.TX
 
@@ -117,7 +117,7 @@ func NewNetStatBuffer(recordCount int, systemWideLogger *logger.Logger) (*NetSta
 					TX: dtx,
 				}
 
-				//Set current rx tx as the previous rxtx
+				// Set current rx tx as the previous rxtx
 				n.PreviousStat = &RawFlowStat{
 					RX: rx,
 					TX: tx,
@@ -137,7 +137,7 @@ func NewNetStatBuffer(recordCount int, systemWideLogger *logger.Logger) (*NetSta
 func (n *NetStatBuffers) HandleGetBufferedNetworkInterfaceStats(w http.ResponseWriter, r *http.Request) {
 	arr, _ := utils.GetBool(r, "array")
 	if arr {
-		//Restructure it into array
+		// Restructure it into array
 		rx := []int{}
 		tx := []int{}
 
@@ -160,11 +160,10 @@ func (n *NetStatBuffers) HandleGetBufferedNetworkInterfaceStats(w http.ResponseW
 		js, _ := json.Marshal(n.Stats)
 		utils.SendJSONResponse(w, string(js))
 	}
-
 }
 
 func (n *NetStatBuffers) Close() {
-	//Fixed issue #394 for stopping netstat listener on platforms not supported platforms
+	// Fixed issue #394 for stopping netstat listener on platforms not supported platforms
 	if n.StopChan != nil {
 		n.StopChan <- true
 		time.Sleep(300 * time.Millisecond)
@@ -173,7 +172,6 @@ func (n *NetStatBuffers) Close() {
 	if n.EventTicker != nil {
 		n.EventTicker.Stop()
 	}
-
 }
 
 func (n *NetStatBuffers) HandleGetNetworkInterfaceStats(w http.ResponseWriter, r *http.Request) {

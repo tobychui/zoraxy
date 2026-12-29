@@ -43,13 +43,11 @@ var (
 	ErrUnauthorized        = errors.New("unauthorized")
 )
 
-var (
-	doNotCopyHeaders = []string{
-		HeaderUpgrade,
-		HeaderConnection,
-		HeaderTransferEncoding,
-		HeaderTE,
-		HeaderTrailers,
-		HeaderKeepAlive,
-	}
-)
+var doNotCopyHeaders = []string{
+	HeaderUpgrade,
+	HeaderConnection,
+	HeaderTransferEncoding,
+	HeaderTE,
+	HeaderTrailers,
+	HeaderKeepAlive,
+}

@@ -94,7 +94,7 @@ func CachedGetCPUInfo(w http.ResponseWriter, r *http.Request) {
 		GetCPUInfo(w, r)
 		return
 	}
-	w.Write(b)
+	_, _ = w.Write(b)
 }
 
 // CachedGetRamInfo serves total RAM from cache.
@@ -106,7 +106,7 @@ func CachedGetRamInfo(w http.ResponseWriter, r *http.Request) {
 		GetRamInfo(w, r)
 		return
 	}
-	w.Write(b)
+	_, _ = w.Write(b)
 }
 
 // CachedGetDriveStat serves drive statistics from cache.
@@ -118,7 +118,7 @@ func CachedGetDriveStat(w http.ResponseWriter, r *http.Request) {
 		GetDriveStat(w, r)
 		return
 	}
-	w.Write(b)
+	_, _ = w.Write(b)
 }
 
 // CachedIfconfig serves NIC info from cache.
@@ -130,7 +130,7 @@ func CachedIfconfig(w http.ResponseWriter, r *http.Request) {
 		Ifconfig(w, r)
 		return
 	}
-	w.Write(b)
+	_, _ = w.Write(b)
 }
 
 // CachedGetUSB serves USB device info from cache.
@@ -142,5 +142,5 @@ func CachedGetUSB(w http.ResponseWriter, r *http.Request) {
 		GetUSB(w, r)
 		return
 	}
-	w.Write(b)
+	_, _ = w.Write(b)
 }

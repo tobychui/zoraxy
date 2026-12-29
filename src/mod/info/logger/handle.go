@@ -22,7 +22,7 @@ type LogConfig struct {
 func LoadLogConfig(configPath string) (*LogConfig, error) {
 	// Ensure config directory exists
 	configDir := filepath.Dir(configPath)
-	if err := os.MkdirAll(configDir, 0755); err != nil {
+	if err := os.MkdirAll(configDir, 0o755); err != nil {
 		return nil, err
 	}
 
@@ -46,7 +46,7 @@ func LoadLogConfig(configPath string) (*LogConfig, error) {
 		}
 		return nil, err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	var config LogConfig
 	decoder := json.NewDecoder(file)
@@ -62,7 +62,7 @@ func LoadLogConfig(configPath string) (*LogConfig, error) {
 func SaveLogConfig(configPath string, config *LogConfig) error {
 	// Ensure config directory exists
 	configDir := filepath.Dir(configPath)
-	if err := os.MkdirAll(configDir, 0755); err != nil {
+	if err := os.MkdirAll(configDir, 0o755); err != nil {
 		return err
 	}
 
@@ -70,7 +70,7 @@ func SaveLogConfig(configPath string, config *LogConfig) error {
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	encoder := json.NewEncoder(file)
 	encoder.SetIndent("", "  ")

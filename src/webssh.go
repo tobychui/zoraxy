@@ -17,7 +17,7 @@ import (
 */
 
 func HandleCreateProxySession(w http.ResponseWriter, r *http.Request) {
-	//Get what ip address and port to connect to
+	// Get what ip address and port to connect to
 	ipaddr, err := utils.PostPara(r, "ipaddr")
 	if err != nil {
 		http.Error(w, "Invalid Usage", http.StatusInternalServerError)
@@ -41,35 +41,35 @@ func HandleCreateProxySession(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !*allowSshLoopback {
-		//Not allow loopback connections
+		// Not allow loopback connections
 		if sshprox.IsLoopbackIPOrDomain(ipaddr) {
-			//Request target is loopback
+			// Request target is loopback
 			utils.SendErrorResponse(w, "loopback web ssh connection is not enabled on this host")
 			return
 		}
 	}
 
-	//Check if the target is a valid ssh endpoint
+	// Check if the target is a valid ssh endpoint
 	if !sshprox.IsSSHConnectable(ipaddr, port) {
 		utils.SendErrorResponse(w, ipaddr+":"+strconv.Itoa(port)+" is not a valid SSH server")
 		return
 	}
 
-	//Create a new proxy instance
+	// Create a new proxy instance
 	instance, err := webSshManager.NewSSHProxy("./tmp/gotty")
 	if err != nil {
 		utils.SendErrorResponse(w, strings.ReplaceAll(err.Error(), "\\", "/"))
 		return
 	}
 
-	//Create an ssh process to the target address
+	// Create an ssh process to the target address
 	err = instance.CreateNewConnection(webSshManager.GetNextPort(), username, ipaddr, port)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
-	//Return the instance uuid
+	// Return the instance uuid
 	js, _ := json.Marshal(instance.UUID)
 	utils.SendJSONResponse(w, string(js))
 }
@@ -78,12 +78,12 @@ func HandleCreateProxySession(w http.ResponseWriter, r *http.Request) {
 func HandleWebSshSupportCheck(w http.ResponseWriter, r *http.Request) {
 	domain, err := utils.PostPara(r, "domain")
 	if err != nil {
-		//Check if ssh supported on this host
+		// Check if ssh supported on this host
 		isSupport := sshprox.IsWebSSHSupported()
 		js, _ := json.Marshal(isSupport)
 		utils.SendJSONResponse(w, string(js))
 	} else {
-		//Domain is given. Check if port is given
+		// Domain is given. Check if port is given
 		portString, err := utils.PostPara(r, "port")
 		if err != nil {
 			portString = "22"

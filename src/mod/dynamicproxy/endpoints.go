@@ -11,6 +11,7 @@ import (
 	"imuslab.com/zoraxy/mod/dynamicproxy/errorpage"
 	"imuslab.com/zoraxy/mod/dynamicproxy/loadbalance"
 	"imuslab.com/zoraxy/mod/dynamicproxy/rewrite"
+	"imuslab.com/zoraxy/mod/pathmatch"
 )
 
 /*
@@ -62,7 +63,7 @@ func (ep *ProxyEndpoint) RemoveUserDefinedHeader(key string) error {
 // Add a user defined header to the list, duplicates will be automatically removed
 func (ep *ProxyEndpoint) AddUserDefinedHeader(newHeaderRule *rewrite.UserDefinedHeader) error {
 	if ep.UserDefinedHeaderExists(newHeaderRule.Key) {
-		ep.RemoveUserDefinedHeader(newHeaderRule.Key)
+		_ = ep.RemoveUserDefinedHeader(newHeaderRule.Key)
 	}
 
 	if ep.HeaderRewriteRules == nil {
@@ -77,15 +78,50 @@ func (ep *ProxyEndpoint) AddUserDefinedHeader(newHeaderRule *rewrite.UserDefined
 	Virtual Directory Functions
 */
 
-// Get virtual directory handler from given URI
+// Get virtual directory handler from given URI. Rules are checked in list order.
+//
+// Block access rules are compared with the resolved path, case-insensitively. Proxy rules are
+// compared with the raw URI, and take priority over a later block access rule when the
+// resolved path is also inside their matching path.
 func (ep *ProxyEndpoint) GetVirtualDirectoryHandlerFromRequestURI(requestURI string) *VirtualDirectoryEndpoint {
+	resolvedPath := pathmatch.CleanRequestPath(requestURI)
+	var fallback *VirtualDirectoryEndpoint
 	for _, vdir := range ep.VirtualDirectories {
-		if strings.HasPrefix(requestURI, vdir.MatchingPath) {
-			thisVdir := vdir
-			return thisVdir
+		if vdir.Disabled {
+			continue
+		}
+		literalMatch := strings.HasPrefix(requestURI, vdir.MatchingPath)
+		if vdir.BlockAccess {
+			if literalMatch || vdirMatchesResolvedPath(strings.ToLower(resolvedPath), strings.ToLower(vdir.MatchingPath)) {
+				return vdir
+			}
+			continue
+		}
+		if !literalMatch {
+			continue
+		}
+		if strings.Contains(vdir.MatchingPath, "?") || vdirMatchesResolvedPath(resolvedPath, vdir.MatchingPath) {
+			return vdir
+		}
+		if fallback == nil {
+			fallback = vdir
 		}
 	}
-	return nil
+	return fallback
+}
+
+// vdirMatchesResolvedPath applies a matching path as a prefix to a resolved request path.
+// "/admin/" covers /admin and everything below it, "/admin" also covers /admin.php.
+func vdirMatchesResolvedPath(resolvedPath string, matchingPath string) bool {
+	if strings.Contains(matchingPath, "?") {
+		// The resolved path has no query string to compare with
+		return false
+	}
+	prefix := pathmatch.CleanRequestPath(matchingPath)
+	if prefix != "/" && strings.HasSuffix(matchingPath, "/") {
+		return resolvedPath == prefix || strings.HasPrefix(resolvedPath, prefix+"/")
+	}
+	return strings.HasPrefix(resolvedPath, prefix)
 }
 
 // Get virtual directory handler by matching path (exact match required)
@@ -169,7 +205,7 @@ func (ep *ProxyEndpoint) RemoveVirtualDirectoryRuleByMatchingPath(matchingPath s
 	}
 
 	if entryFound {
-		//Update the list of vdirs
+		// Update the list of vdirs
 		ep.VirtualDirectories = newVirtualDirectoryList
 		return nil
 	}
@@ -178,15 +214,15 @@ func (ep *ProxyEndpoint) RemoveVirtualDirectoryRuleByMatchingPath(matchingPath s
 
 // Add a vdir rule by its matching path
 func (ep *ProxyEndpoint) AddVirtualDirectoryRule(vdir *VirtualDirectoryEndpoint) (*ProxyEndpoint, error) {
-	//Check for matching path duplicate
+	// Check for matching path duplicate
 	if ep.GetVirtualDirectoryRuleByMatchingPath(vdir.MatchingPath) != nil {
 		return nil, errors.New("rule with same matching path already exists")
 	}
 
-	//Append it to the list of virtual directory
+	// Append it to the list of virtual directory
 	ep.VirtualDirectories = append(ep.VirtualDirectories, vdir)
 
-	//Prepare to replace the current routing rule
+	// Prepare to replace the current routing rule
 	parentRouter := ep.parent
 	readyRoutingRule, err := parentRouter.PrepareProxyRoute(ep)
 	if err != nil {
@@ -197,8 +233,8 @@ func (ep *ProxyEndpoint) AddVirtualDirectoryRule(vdir *VirtualDirectoryEndpoint)
 	case ProxyTypeRoot:
 		parentRouter.Root = readyRoutingRule
 	case ProxyTypeHost:
-		ep.Remove()
-		parentRouter.AddProxyRouteToRuntime(readyRoutingRule)
+		_ = ep.Remove()
+		_ = parentRouter.AddProxyRouteToRuntime(readyRoutingRule)
 	default:
 		return nil, errors.New("unsupported proxy type")
 	}
@@ -249,20 +285,20 @@ func (ep *ProxyEndpoint) upstreamTLSServerName() string {
 
 // Add upstream to endpoint and update it to runtime
 func (ep *ProxyEndpoint) AddUpstreamOrigin(newOrigin *loadbalance.Upstream, activate bool) error {
-	//Check if the upstream already exists
+	// Check if the upstream already exists
 	if ep.UpstreamOriginExists(newOrigin.OriginIpOrDomain) {
 		return errors.New("upstream with same origin already exists")
 	}
 
 	if activate {
-		//Add it to the active origin list
+		// Add it to the active origin list
 		err := newOrigin.StartProxy(ep.upstreamTLSServerName())
 		if err != nil {
 			return err
 		}
 		ep.ActiveOrigins = append(ep.ActiveOrigins, newOrigin)
 	} else {
-		//Add to inactive origin list
+		// Add to inactive origin list
 		ep.InactiveOrigins = append(ep.InactiveOrigins, newOrigin)
 	}
 
@@ -272,12 +308,12 @@ func (ep *ProxyEndpoint) AddUpstreamOrigin(newOrigin *loadbalance.Upstream, acti
 
 // Remove upstream from endpoint and update it to runtime
 func (ep *ProxyEndpoint) RemoveUpstreamOrigin(originIpOrDomain string) error {
-	//Just to make sure there are no spaces
+	// Just to make sure there are no spaces
 	originIpOrDomain = strings.TrimSpace(originIpOrDomain)
 
-	//Check if the upstream already been removed
+	// Check if the upstream already been removed
 	if !ep.UpstreamOriginExists(originIpOrDomain) {
-		//Not exists in the first place
+		// Not exists in the first place
 		return nil
 	}
 
@@ -294,7 +330,7 @@ func (ep *ProxyEndpoint) RemoveUpstreamOrigin(originIpOrDomain string) error {
 			newInactiveOriginList = append(newInactiveOriginList, origin)
 		}
 	}
-	//Ok, set the origin list to the new one
+	// Ok, set the origin list to the new one
 	ep.ActiveOrigins = newActiveOriginList
 	ep.InactiveOrigins = newInactiveOriginList
 	ep.UpdateToRuntime()
@@ -330,7 +366,7 @@ func (ep *ProxyEndpoint) ContainsWildcardName(skipAliasCheck bool) bool {
 func (ep *ProxyEndpoint) Clone() *ProxyEndpoint {
 	clonedProxyEndpoint := ProxyEndpoint{}
 	js, _ := json.Marshal(ep)
-	json.Unmarshal(js, &clonedProxyEndpoint)
+	_ = json.Unmarshal(js, &clonedProxyEndpoint)
 	return &clonedProxyEndpoint
 }
 

@@ -13,6 +13,6 @@ func newRoutingDialer(config *configuration) Dialer {
 	return &routingDialer{inner: config.Dialer, targetAddress: config.DialAddress}
 }
 
-func (this *routingDialer) Dial(string) Socket {
-	return this.inner.Dial(this.targetAddress)
+func (d *routingDialer) Dial(string) Socket {
+	return d.inner.Dial(d.targetAddress)
 }

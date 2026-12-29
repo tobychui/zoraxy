@@ -37,7 +37,7 @@ func (d *DataLoader) HandleLoadTargetDaySummary(w http.ResponseWriter, r *http.R
 	}
 
 	if strings.Contains(day, "-") {
-		//Must be underscore
+		// Must be underscore
 		day = strings.ReplaceAll(day, "-", "_")
 	}
 
@@ -51,7 +51,7 @@ func (d *DataLoader) HandleLoadTargetDaySummary(w http.ResponseWriter, r *http.R
 	if day == time.Now().Format("2006_01_02") {
 		targetDailySummary = *d.StatisticCollector.GetExportSummary()
 	} else {
-		//Not today data
+		// Not today data
 		err = d.Database.Read("stats", day, &targetDailySummary)
 		if err != nil {
 			utils.SendErrorResponse(w, "target day data not found")
@@ -76,7 +76,7 @@ func (d *DataLoader) HandleLoadTargetRangeSummary(w http.ResponseWriter, r *http
 		return
 	}
 
-	//Merge the summaries into one
+	// Merge the summaries into one
 	mergedSummary := mergeDailySummaryExports(dailySummaries)
 
 	js, _ := json.Marshal(struct {
@@ -109,7 +109,8 @@ func (d *DataLoader) HandleRangeExport(w http.ResponseWriter, r *http.Request) {
 		format = "json"
 	}
 
-	if format == "csv" {
+	switch format {
+	case "csv":
 		// Create a buffer to store CSV content
 		var csvContent strings.Builder
 
@@ -165,7 +166,7 @@ func (d *DataLoader) HandleRangeExport(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-	} else if format == "json" {
+	case "json":
 		type exportData struct {
 			Stats []*statistic.DailySummaryExport
 			Dates []string
@@ -179,7 +180,7 @@ func (d *DataLoader) HandleRangeExport(w http.ResponseWriter, r *http.Request) {
 		js, _ := json.MarshalIndent(results, "", " ")
 		w.Header().Set("Content-Disposition", "attachment; filename=analytics_"+start+"_to_"+end+".json")
 		utils.SendJSONResponse(w, string(js))
-	} else {
+	default:
 		utils.SendErrorResponse(w, "Unsupported export format")
 	}
 }
@@ -205,10 +206,10 @@ func (d *DataLoader) HandleRangeReset(w http.ResponseWriter, r *http.Request) {
 
 	for _, key := range keys {
 		log.Println("DELETING statistics " + key)
-		d.Database.Delete("stats", key)
+		_ = d.Database.Delete("stats", key)
 
 		if isTodayDate(key) {
-			//It is today's date. Also reset statistic collector value
+			// It is today's date. Also reset statistic collector value
 			log.Println("RESETING today's in-memory statistics")
 			d.StatisticCollector.ResetSummaryOfDay()
 		}
@@ -233,10 +234,10 @@ func (d *DataLoader) HandleResetAllStats(w http.ResponseWriter, r *http.Request)
 	for _, keypairs := range entries {
 		key := string(keypairs[0])
 		log.Println("DELETING statistics " + key)
-		d.Database.Delete("stats", key)
+		_ = d.Database.Delete("stats", key)
 	}
 
-	//Also reset the in-memory statistic collector
+	// Also reset the in-memory statistic collector
 	log.Println("RESETING in-memory statistics")
 	d.StatisticCollector.ResetSummaryOfDay()
 

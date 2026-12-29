@@ -44,7 +44,7 @@ func writeMenuItem(buffer *bytes.Buffer, item MenuItem, selectedTitle string) {
 			activeClass = " is-active"
 		}
 
-		//Generate the URL for the file
+		// Generate the URL for the file
 		filePath := item.Path
 		if item.Filename != "" {
 			filePath = fmt.Sprintf("%s/%s", item.Path, strings.ReplaceAll(item.Filename, ".md", ".html"))

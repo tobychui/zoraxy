@@ -101,8 +101,8 @@ func TestPluginProxyHostMutations(t *testing.T) {
 
 	adminResponse := httptest.NewRecorder()
 	ReverseProxyHandleAddEndpoint(adminResponse, formRequest("/api/proxy/add", hostForm("admin.example,alias.example")))
-	if body := strings.TrimSpace(adminResponse.Body.String()); body != `"OK"` {
-		t.Fatalf("existing Admin add behavior changed: %s", body)
+	if body := strings.TrimSpace(adminResponse.Body.String()); !strings.Contains(body, "already used by another proxy rule") {
+		t.Fatalf("Admin add should reject an alias in use, got %s", body)
 	}
 
 	if body := call(rename, url.Values{"oldHostname": {"host.example"}, "newHostname": {"alias.example"}}); !strings.Contains(body, `"error"`) {

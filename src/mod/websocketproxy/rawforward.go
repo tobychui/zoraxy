@@ -59,7 +59,7 @@ func newRawTransport(tlsConfig *tls.Config) *http.Transport {
 // serveRawForward proxies the handshake to backendURL and then tunnels the connection.
 // requestHeader holds the headers prepared by ServeHTTP for the backend.
 func (w *WebsocketProxy) serveRawForward(rw http.ResponseWriter, req *http.Request, backendURL *url.URL, requestHeader http.Header) {
-	//In message mode these checks are done by websocket.Upgrader
+	// In message mode these checks are done by websocket.Upgrader
 	if req.Method != http.MethodGet || !websocket.IsWebSocketUpgrade(req) || req.Header.Get("Sec-WebSocket-Key") == "" {
 		http.Error(rw, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
 		return
@@ -92,7 +92,7 @@ func (w *WebsocketProxy) serveRawForward(rw http.ResponseWriter, req *http.Reque
 	for _, name := range rawHandshakeHeaders {
 		header.Del(name)
 		if values := req.Header.Values(name); len(values) > 0 {
-			//Assigned directly to keep the spelling used by RFC 6455
+			// Assigned directly to keep the spelling used by RFC 6455
 			header[name] = values
 		}
 	}
@@ -113,42 +113,54 @@ func (w *WebsocketProxy) serveRawForward(rw http.ResponseWriter, req *http.Reque
 	}
 
 	if res.StatusCode != http.StatusSwitchingProtocols {
-		//Handshake refused, relay the answer so the client can handle redirects, authentication etc.
+		// Handshake refused, relay the answer so the client can handle redirects, authentication etc.
 		if err := copyResponse(rw, res); err != nil {
 			w.Println("Couldn't write response after failed remote backend handshake to "+backendURL.String(), err)
 		}
 		return
 	}
 
-	//For a 101 response the transport hands us the raw backend connection
+	// For a 101 response the transport hands us the raw backend connection
 	backendConn, ok := res.Body.(io.ReadWriteCloser)
 	if !ok || !strings.EqualFold(res.Header.Get("Upgrade"), "websocket") {
-		res.Body.Close()
+		if err := res.Body.Close(); err != nil {
+			w.Println("Couldn't close backend response body", err)
+		}
 		w.Println("Invalid handshake response from "+backendURL.String(), errors.New("backend did not switch to websocket"))
 		http.Error(rw, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
 		return
 	}
-	defer backendConn.Close()
+	defer func() {
+		w.logCloseError("Couldn't close backend connection", backendConn.Close())
+	}()
 
-	//Hijacking also clears the deadlines set by the HTTP server
+	// Hijacking also clears the deadlines set by the HTTP server
 	clientConn, clientBuf, err := http.NewResponseController(rw).Hijack()
 	if err != nil {
 		w.Println("Couldn't upgrade incoming request", err)
 		http.Error(rw, "internal server error (code: 3)", http.StatusInternalServerError)
 		return
 	}
-	defer clientConn.Close()
+	defer func() {
+		w.logCloseError("Couldn't close client connection", clientConn.Close())
+	}()
 
-	//Relay the backend handshake response, it holds the Sec-WebSocket-Accept the client expects
-	clientBuf.WriteString("HTTP/1.1 101 Switching Protocols\r\n")
-	res.Header.Write(clientBuf)
-	clientBuf.WriteString("\r\n")
+	// Relay the backend handshake response, it holds the Sec-WebSocket-Accept the client expects
+	if _, err := clientBuf.WriteString("HTTP/1.1 101 Switching Protocols\r\n"); err != nil {
+		w.Println("Couldn't write handshake response to client", err)
+	}
+	if err := res.Header.Write(clientBuf); err != nil {
+		w.Println("Couldn't write handshake response headers to client", err)
+	}
+	if _, err := clientBuf.WriteString("\r\n"); err != nil {
+		w.Println("Couldn't write handshake response to client", err)
+	}
 	if err := clientBuf.Flush(); err != nil {
 		w.Println("Couldn't write handshake response to client", err)
 		return
 	}
 
-	//Bytes the client sent early are already buffered, forward those first
+	// Bytes the client sent early are already buffered, forward those first
 	fromClient := io.MultiReader(io.LimitReader(clientBuf, int64(clientBuf.Reader.Buffered())), clientConn)
 
 	if err := w.tunnel(clientConn, fromClient, backendConn); err != nil && w.Verbal {
@@ -199,13 +211,13 @@ func equalASCIIFold(a, b string) bool {
 // refresh on activity, any byte from either side restarts it. The caller closes
 // the connections.
 func (w *WebsocketProxy) tunnel(clientConn net.Conn, fromClient io.Reader, backendConn io.ReadWriteCloser) error {
-	//A timer instead of connection deadlines, as the backend connection has none to set
+	// A timer instead of connection deadlines, as the backend connection has none to set
 	var timer *time.Timer
 	timeout := w.connectionTimeout()
 	if w.hasConnectionTimeout() {
 		timer = time.AfterFunc(timeout, func() {
-			clientConn.Close()
-			backendConn.Close()
+			w.logCloseError("Couldn't close client connection", clientConn.Close())
+			w.logCloseError("Couldn't close backend connection", backendConn.Close())
 		})
 		defer timer.Stop()
 	}
@@ -222,7 +234,7 @@ func (w *WebsocketProxy) tunnel(clientConn net.Conn, fromClient io.Reader, backe
 	go forward(backendConn, fromClient)
 	go forward(clientConn, backendConn)
 
-	//Either direction ending tears down the tunnel, closing unblocks the other one
+	// Either direction ending tears down the tunnel, closing unblocks the other one
 	return <-errc
 }
 

@@ -59,6 +59,18 @@ func SetupCloseHandler() {
 	}()
 }
 
+// csrfWithPlaintextDetection marks direct plaintext HTTP requests for gorilla/csrf v1.7.3+,
+// while keeping strict HTTPS checks when an HTTPS reverse proxy forwards the request.
+func csrfWithPlaintextDetection(middleware func(http.Handler) http.Handler, next http.Handler) http.Handler {
+	protected := middleware(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.TLS == nil && !strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+			r = csrf.PlaintextHTTPRequest(r)
+		}
+		protected.ServeHTTP(w, r)
+	})
+}
+
 func main() {
 	// Parse startup flags
 	flag.Parse()
@@ -76,6 +88,7 @@ func main() {
 	CONF_PLUGIN_GROUPS = CONF_FOLDER + "/plugin_groups.json"
 	CONF_GEODB_PATH = CONF_FOLDER + "/geodb"
 	CONF_LOG_CONFIG = CONF_FOLDER + "/log_conf.json"
+	CONF_DATA_RETENTION = CONF_FOLDER + "/data_retention.json"
 	ACME_AUTORENEW_CONFIG_PATH = CONF_FOLDER + "/acme_conf.json"
 	CONF_TRUSTED_PROXIES = CONF_FOLDER + "/trusted_proxies.json"
 	CONF_ERROR_PAGES = CONF_FOLDER + "/error_pages.json"
@@ -107,12 +120,15 @@ func main() {
 	}
 
 	SetupCloseHandler()
+	SetupReloadHandler()
 
 	// Read or create the system uuid
 	uuidRecord := *path_uuid
 	if !utils.FileExists(uuidRecord) {
 		newSystemUUID := uuid.New().String()
-		os.WriteFile(uuidRecord, []byte(newSystemUUID), 0o775)
+		if err := os.WriteFile(uuidRecord, []byte(newSystemUUID), 0o775); err != nil {
+			SystemWideLogger.PrintAndLog("ZeroTier", "Unable to write system uuid to file system", err)
+		}
 	}
 	uuidBytes, err := os.ReadFile(uuidRecord)
 	if err != nil {
@@ -142,8 +158,8 @@ func main() {
 
 	// Create a entry mux to accept all management interface requests
 	entryMux := http.NewServeMux()
-	entryMux.Handle("/plugin/", pluginAPIMux)            // For plugins API access
-	entryMux.Handle("/", csrfMiddleware(webminPanelMux)) // For webmin UI access, require csrf token
+	entryMux.Handle("/plugin/", pluginAPIMux)                                        // For plugins API access
+	entryMux.Handle("/", csrfWithPlaintextDetection(csrfMiddleware, webminPanelMux)) // For webmin UI access, require csrf token
 
 	// Start the reverse proxy server
 	ReverseProxyInit()

@@ -24,25 +24,25 @@ import (
 
 const (
 	statKeyLayout       = "2006_01_02"
-	dashboardMaxDays    = 400  //Maximum number of days that can be selected at once
-	dashboardListLimit  = 100  //Number of entries returned for ranked tables
-	dashboardAgentLimit = 3000 //Number of user agents returned for client side parsing
-	endpointDomainLimit = 500  //Number of hostname + endpoint rows returned by the endpoint details list
+	dashboardMaxDays    = 400  // Maximum number of days that can be selected at once
+	dashboardListLimit  = 100  // Number of entries returned for ranked tables
+	dashboardAgentLimit = 3000 // Number of user agents returned for client side parsing
+	endpointDomainLimit = 500  // Number of hostname + endpoint rows returned by the endpoint details list
 )
 
 // EndpointDomainItem is a path pattern requested on a hostname
 type EndpointDomainItem struct {
-	Host  string //Hostname the client requested, empty if the request had no Host header
-	Path  string //Path pattern, e.g. /api/*
+	Host  string // Hostname the client requested, empty if the request had no Host header
+	Path  string // Path pattern, e.g. /api/*
 	Count int
 }
 
 // EndpointDomainList is the hostname breakdown of the top endpoints
 type EndpointDomainList struct {
-	Items       []EndpointDomainItem //Top hostname + path pattern pairs sorted by count (descending)
-	Total       int64                //Requests with hostname information in the range
-	Distinct    int                  //Number of distinct hostname + path pattern pairs
-	MissingDays int                  //Days with requests but no hostname breakdown (recorded before it was collected)
+	Items       []EndpointDomainItem // Top hostname + path pattern pairs sorted by count (descending)
+	Total       int64                // Requests with hostname information in the range
+	Distinct    int                  // Number of distinct hostname + path pattern pairs
+	MissingDays int                  // Days with requests but no hostname breakdown (recorded before it was collected)
 }
 
 // RankedItem is a single row of a ranked table
@@ -53,9 +53,9 @@ type RankedItem struct {
 
 // RankedList holds the top entries of a statistic map
 type RankedList struct {
-	Items    []RankedItem //Top entries sorted by count (descending)
-	Total    int64        //Sum of all entries, including the ones not listed
-	Distinct int          //Number of distinct keys
+	Items    []RankedItem // Top entries sorted by count (descending)
+	Total    int64        // Sum of all entries, including the ones not listed
+	Distinct int          // Number of distinct keys
 }
 
 // PeriodTotals is the summary of a date range shown in the KPI cards
@@ -74,8 +74,8 @@ type TrendPoint struct {
 	Total   int64
 	Blocked int64
 	Error   int64
-	AvgMs   *float64 //Average upstream response time, null if no data
-	P95Ms   *float64 //95th percentile upstream response time, null if no data
+	AvgMs   *float64 // Average upstream response time, null if no data
+	P95Ms   *float64 // 95th percentile upstream response time, null if no data
 }
 
 // LatencySummary is the upstream response time (TTFB) of a date range
@@ -89,17 +89,17 @@ type LatencySummary struct {
 
 // UserBreakdown splits the unique visitors (client IPs) of a date range
 type UserBreakdown struct {
-	Returning int //Seen on two or more days, including the previous period
-	New       int //Seen on a single day only
-	Bots      int //Identified as bots or scripts by their User-Agent
+	Returning int // Seen on two or more days, including the previous period
+	New       int // Seen on a single day only
+	Bots      int // Identified as bots or scripts by their User-Agent
 }
 
 // TrafficSources classifies the requests by their Referer header
 type TrafficSources struct {
-	Direct   int64 //No referer
-	Search   int64 //Referred by a search engine
-	Referral int64 //Referred by another external site
-	Internal int64 //Referred by one of the proxied hostnames (e.g. page resources)
+	Direct   int64 // No referer
+	Search   int64 // Referred by a search engine
+	Referral int64 // Referred by another external site
+	Internal int64 // Referred by one of the proxied hostnames (e.g. page resources)
 }
 
 // IPVersions counts the unique visitors by IP version
@@ -110,9 +110,9 @@ type IPVersions struct {
 
 // DashboardData is the payload of the statistic dashboard
 type DashboardData struct {
-	Start          string //Selected range, YYYY-MM-DD
+	Start          string // Selected range, YYYY-MM-DD
 	End            string
-	PrevStart      string //Previous period of the same length used for comparison
+	PrevStart      string // Previous period of the same length used for comparison
 	PrevEnd        string
 	Days           int
 	Granularity    string //"hour" for single day ranges, otherwise "day"
@@ -140,7 +140,7 @@ type DashboardData struct {
 // dayRecord is a loaded daily summary together with its date
 type dayRecord struct {
 	Date    time.Time
-	Summary *statistic.DailySummaryExport //nil if no data was recorded on that day
+	Summary *statistic.DailySummaryExport // nil if no data was recorded on that day
 }
 
 // loadDay loads the summary of the given date key, using the in-memory summary for today
@@ -174,7 +174,7 @@ func (d *DataLoader) parseDashboardRange(r *http.Request, now time.Time) (start 
 
 	startStr, endStr, err := d.GetStartAndEndDatesFromRequest(r)
 	if err != nil {
-		//Default to today
+		// Default to today
 		startStr = today.Format(statKeyLayout)
 		endStr = startStr
 	}
@@ -291,11 +291,11 @@ func buildDashboardData(current, previous []dayRecord, start, end, prevStart, pr
 	currentSummaries := summariesOf(current)
 	merged := mergeDailySummaryExports(currentSummaries)
 
-	//KPI cards
+	// KPI cards
 	data.Current = periodTotals(currentSummaries, merged)
 	data.Previous = periodTotals(summariesOf(previous), nil)
 
-	//Trend graphs
+	// Trend graphs
 	if len(current) == 1 {
 		data.Granularity = "hour"
 		data.Trend = hourlyTrend(current[0], now)
@@ -303,7 +303,7 @@ func buildDashboardData(current, previous []dayRecord, start, end, prevStart, pr
 		data.Trend = dailyTrend(current)
 	}
 
-	//Upstream response time
+	// Upstream response time
 	data.Latency = LatencySummary{
 		Count: merged.Latency.Count,
 		AvgMs: merged.Latency.AverageMs(),
@@ -312,7 +312,7 @@ func buildDashboardData(current, previous []dayRecord, start, end, prevStart, pr
 		P99Ms: merged.Latency.PercentileMs(0.99),
 	}
 
-	//Visitors
+	// Visitors
 	data.Users = userBreakdown(merged, current, previous)
 	for ip := range merged.RequestClientIp {
 		if strings.Contains(ip, ":") {
@@ -322,7 +322,7 @@ func buildDashboardData(current, previous []dayRecord, start, end, prevStart, pr
 		}
 	}
 
-	//Traffic sources and referring sites
+	// Traffic sources and referring sites
 	ownHosts := newHostMatcher(merged.Downstreams, merged.ProxyRules)
 	referrerOrigins := map[string]int{}
 	for referer, count := range merged.Referer {
@@ -339,7 +339,7 @@ func buildDashboardData(current, previous []dayRecord, start, end, prevStart, pr
 		referrerOrigins[refererOrigin(referer)] += count
 	}
 
-	//Ranked tables
+	// Ranked tables
 	data.Applications = rankMap(merged.ProxyRules, dashboardListLimit)
 	data.Domains = rankMap(merged.Downstreams, dashboardListLimit)
 	data.Upstreams = rankMap(merged.Upstreams, dashboardListLimit)
@@ -481,9 +481,9 @@ func userBreakdown(merged *statistic.DailySummaryExport, current, previous []day
 
 	breakdown := UserBreakdown{}
 	for ip, requests := range merged.RequestClientIp {
-		//An IP is a bot if most of its requests came with bot User-Agents, so a
-		//single script or uptime monitor behind a shared (NAT) IP does not turn
-		//all of its human visitors into bots
+		// An IP is a bot if most of its requests came with bot User-Agents, so a
+		// single script or uptime monitor behind a shared (NAT) IP does not turn
+		// all of its human visitors into bots
 		if botRequests := merged.BotClientIp[ip]; botRequests*2 > requests {
 			breakdown.Bots++
 		} else if daysSeen[ip] >= 2 {
@@ -556,7 +556,7 @@ func isSearchEngineHost(host string) bool {
 // hostMatcher matches hostnames that are served by this Zoraxy instance
 type hostMatcher struct {
 	exact    map[string]bool
-	wildcard []string //Suffixes of wildcard rules, e.g. .example.com
+	wildcard []string // Suffixes of wildcard rules, e.g. .example.com
 }
 
 func newHostMatcher(hostLists ...map[string]int) *hostMatcher {

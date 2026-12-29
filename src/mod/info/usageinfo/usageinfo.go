@@ -25,16 +25,19 @@ import (
 	helper executables shipped with arozos.
 */
 
-const query_cpuproc_command = "ps -eo pcpu,pid,user,args | sort -k 1 -r | head -10"
-const query_freemem_command = "top -d1 | sed '4q;d' | awk '{print $(NF-1)}'"
-const query_freemem_command_darwin = "ps -A -o %mem | awk '{mem += $1} END {print mem}'"
-const query_phymem_command = "sysctl hw.physmem | awk '{print $NF}'"
-const query_phymem_command_darwin = "sysctl hw.memsize | awk '{print $NF}'"
+const (
+	query_cpuproc_command        = "ps -eo pcpu,pid,user,args | sort -k 1 -r | head -10"
+	query_freemem_command        = "top -d1 | sed '4q;d' | awk '{print $(NF-1)}'"
+	query_freemem_command_darwin = "ps -A -o %mem | awk '{mem += $1} END {print mem}'"
+	query_phymem_command         = "sysctl hw.physmem | awk '{print $NF}'"
+	query_phymem_command_darwin  = "sysctl hw.memsize | awk '{print $NF}'"
+)
 
 // Get CPU Usage in percentage
 func GetCPUUsage() float64 {
 	usage := float64(0)
-	if runtime.GOOS == "windows" {
+	switch runtime.GOOS {
+	case "windows":
 		//Use gopsutil to get the CPU usage since the last call
 		//(first call after startup returns 0)
 		percentages, err := cpu.Percent(0, false)
@@ -42,7 +45,7 @@ func GetCPUUsage() float64 {
 			return 0
 		}
 		usage = percentages[0]
-	} else if runtime.GOOS == "linux" || runtime.GOOS == "freebsd" || runtime.GOOS == "darwin" {
+	case "linux", "freebsd", "darwin":
 		/*
 			Updated shortcut method
 
@@ -64,11 +67,11 @@ func GetCPUUsage() float64 {
 			which has higher compatibility but less accurate
 		*/
 
-		//Get CPU first 10 processes uses most CPU resources
+		// Get CPU first 10 processes uses most CPU resources
 		cmd := shellexec.Command(query_cpuproc_command)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
-			usage = 0
+			return 0
 		}
 		usageCounter := float64(0)
 		usageInfo := strings.Split(string(out), "\n")
@@ -87,16 +90,18 @@ func GetCPUUsage() float64 {
 
 		// Prepare queryNCPUCommnad for core count query
 		queryNCPUCommand := ""
-		if runtime.GOOS == "linux" {
+		switch runtime.GOOS {
+		case "linux":
 			queryNCPUCommand = "nproc"
-		} else if runtime.GOOS == "freebsd" || runtime.GOOS == "darwin" {
+		case "freebsd", "darwin":
 			queryNCPUCommand = "sysctl hw.ncpu | awk '{print $NF}'"
 		}
 
 		// Get CPU core count (freebsd way)
-		if runtime.GOOS == "freebsd" {
+		switch runtime.GOOS {
+		case "freebsd":
 			cmd = exec.Command(queryNCPUCommand)
-		} else if runtime.GOOS == "darwin" || runtime.GOOS == "linux" {
+		case "darwin", "linux":
 			cmd = shellexec.Command(queryNCPUCommand)
 		}
 
@@ -119,8 +124,9 @@ func GetCPUUsage() float64 {
 			usage = 0
 		}
 
-	} else {
+	default:
 		// CPU Usage Not supported on this platform
+		return usage
 	}
 
 	return usage
@@ -130,25 +136,26 @@ func GetCPUUsage() float64 {
 func GetNumericRAMUsage() (int64, int64) {
 	usedRam := int64(-1)
 	totalRam := int64(-1)
-	if runtime.GOOS == "windows" {
+	switch runtime.GOOS {
+	case "windows":
 		vm, err := mem.VirtualMemory()
 		if err != nil {
 			return -1, -1
 		}
 		return int64(vm.Used), int64(vm.Total)
-	} else if runtime.GOOS == "linux" {
+	case "linux":
 		cmd := shellexec.Command("free -m | grep Mem:")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			return usedRam, totalRam
 		}
 
-		//If the output contain more than one Memory info, only use the first one
+		// If the output contain more than one Memory info, only use the first one
 		if strings.Contains(string(out), "\n") {
 			out = []byte(strings.Split(string(out), "\n")[0])
 		}
 
-		//Trim of double space to space
+		// Trim of double space to space
 		for strings.Contains(string(out), "  ") {
 			out = []byte(strings.ReplaceAll(string(out), "  ", " "))
 		}
@@ -171,7 +178,7 @@ func GetNumericRAMUsage() (int64, int64) {
 			return usedRam, totalRam
 		}
 
-	} else if runtime.GOOS == "freebsd" {
+	case "freebsd":
 
 		// Get usused memory size (free)
 		cmd := shellexec.Command(query_freemem_command)
@@ -183,6 +190,9 @@ func GetNumericRAMUsage() (int64, int64) {
 		freeMemStr := string(freeMemByteArr)
 		freeMemStr = strings.ReplaceAll(freeMemStr, "\n", "")
 		freeMemSize, err := strconv.ParseFloat(strings.ReplaceAll(string(freeMemStr), "M", ""), 64)
+		if err != nil {
+			return usedRam, totalRam
+		}
 
 		// Get phy memory size
 		cmd = shellexec.Command(query_phymem_command)
@@ -196,6 +206,9 @@ func GetNumericRAMUsage() (int64, int64) {
 
 		// phyMemSize in MB
 		phyMemSizeFloat, err := strconv.ParseFloat(phyMemStr, 64)
+		if err != nil {
+			return usedRam, totalRam
+		}
 		phyMemSizeFloat = math.Floor(phyMemSizeFloat)
 		total := phyMemSizeFloat
 
@@ -207,7 +220,7 @@ func GetNumericRAMUsage() (int64, int64) {
 		totalRam = int64(total)
 		usedRam = int64(used)
 		return usedRam, totalRam
-	} else if runtime.GOOS == "darwin" {
+	case "darwin":
 		cmd := shellexec.Command(query_freemem_command_darwin)
 		freeMemStr, err := cmd.CombinedOutput()
 		if err != nil {
@@ -239,7 +252,8 @@ func GetRAMUsage() (string, string, float64) {
 	usedRam := "Unknown"
 	totalRam := "Unknown"
 	usedPercentage := float64(0)
-	if runtime.GOOS == "windows" {
+	switch runtime.GOOS {
+	case "windows":
 		vm, err := mem.VirtualMemory()
 		if err != nil {
 			return usedRam, totalRam, usedPercentage
@@ -248,19 +262,19 @@ func GetRAMUsage() (string, string, float64) {
 		totalRam = fmt.Sprintf("%d MB", vm.Total/1024/1024)
 		usedPercentage = vm.UsedPercent
 		return usedRam, totalRam, usedPercentage
-	} else if runtime.GOOS == "linux" {
+	case "linux":
 		cmd := shellexec.Command("free -m | grep Mem:")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			return usedRam, totalRam, usedPercentage
 		}
 
-		//If the output contain more than one Memory info, only use the first one
+		// If the output contain more than one Memory info, only use the first one
 		if strings.Contains(string(out), "\n") {
 			out = []byte(strings.Split(string(out), "\n")[0])
 		}
 
-		//Trim of double space to space
+		// Trim of double space to space
 		for strings.Contains(string(out), "  ") {
 			out = []byte(strings.ReplaceAll(string(out), "  ", " "))
 		}
@@ -270,7 +284,7 @@ func GetRAMUsage() (string, string, float64) {
 			usedRam = data[2] + " MB"
 			totalRam = data[1] + " MB"
 
-			//Calculate used memory
+			// Calculate used memory
 			usedFloat, err := strconv.ParseFloat(data[2], 64)
 			if err != nil {
 				return usedRam, totalRam, usedPercentage
@@ -286,7 +300,7 @@ func GetRAMUsage() (string, string, float64) {
 			return usedRam, totalRam, usedPercentage
 		}
 
-	} else if runtime.GOOS == "freebsd" {
+	case "freebsd":
 
 		// Get usused memory size (free)
 		cmd := shellexec.Command(query_freemem_command)
@@ -297,6 +311,9 @@ func GetRAMUsage() (string, string, float64) {
 		freeMemStr := string(freeMemByteArr)
 		freeMemStr = strings.ReplaceAll(freeMemStr, "\n", "")
 		freeMemSize, err := strconv.ParseFloat(strings.ReplaceAll(string(freeMemStr), "M", ""), 64)
+		if err != nil {
+			return usedRam, totalRam, usedPercentage
+		}
 		// Get phy memory size
 		cmd = shellexec.Command(query_phymem_command)
 		phyMemByteArr, err := cmd.CombinedOutput()
@@ -309,6 +326,9 @@ func GetRAMUsage() (string, string, float64) {
 
 		// phyMemSize in MB
 		phyMemSizeFloat, err := strconv.ParseFloat(phyMemStr, 64)
+		if err != nil {
+			return usedRam, totalRam, usedPercentage
+		}
 		phyMemSizeFloat = phyMemSizeFloat / 1048576
 		phyMemSizeFloat = math.Floor(phyMemSizeFloat)
 		totalRam = strconv.FormatFloat(phyMemSizeFloat, 'f', -1, 64) + "MB"
@@ -321,7 +341,7 @@ func GetRAMUsage() (string, string, float64) {
 		usedPercentage = usedRAMSizeFloat / phyMemSizeFloat * 100
 
 		return usedRam, totalRam, usedPercentage
-	} else if runtime.GOOS == "darwin" {
+	case "darwin":
 		cmd := shellexec.Command(query_freemem_command_darwin)
 		freeMemStr, err := cmd.CombinedOutput()
 		if err != nil {

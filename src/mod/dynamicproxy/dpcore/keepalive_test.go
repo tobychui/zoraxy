@@ -19,7 +19,7 @@ func newOneShotUpstream(t *testing.T) (addr string, connCount *atomic.Int32) {
 	if err != nil {
 		t.Fatalf("failed to listen: %v", err)
 	}
-	t.Cleanup(func() { ln.Close() })
+	t.Cleanup(func() { _ = ln.Close() })
 
 	connCount = &atomic.Int32{}
 	go func() {
@@ -36,13 +36,13 @@ func newOneShotUpstream(t *testing.T) (addr string, connCount *atomic.Int32) {
 }
 
 func serveOneRequest(conn net.Conn) {
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	reader := bufio.NewReader(conn)
 	if _, err := http.ReadRequest(reader); err != nil {
 		return
 	}
-	conn.Write([]byte("HTTP/1.1 200 OK\r\nConnection: Keep-Alive\r\nKeep-Alive: timeout=15, max=95\r\nContent-Length: 2\r\n\r\nok"))
-	http.ReadRequest(reader)
+	_, _ = conn.Write([]byte("HTTP/1.1 200 OK\r\nConnection: Keep-Alive\r\nKeep-Alive: timeout=15, max=95\r\nContent-Length: 2\r\n\r\nok"))
+	_, _ = http.ReadRequest(reader)
 }
 
 // newHTTP2Proxy starts a dpcore backed proxy that accepts HTTP/2 from clients
@@ -75,7 +75,7 @@ func getSequentially(t *testing.T, proxy *httptest.Server, count int) {
 			t.Fatalf("request %d failed: %v", i, err)
 		}
 		body, _ := io.ReadAll(resp.Body)
-		resp.Body.Close()
+		_ = resp.Body.Close()
 
 		if resp.ProtoMajor != 2 {
 			t.Fatalf("expected HTTP/2 between client and proxy, got %s", resp.Proto)

@@ -14,12 +14,13 @@ import (
 
 	"imuslab.com/zoraxy/mod/dynamicproxy/domainsniff"
 	"imuslab.com/zoraxy/mod/dynamicproxy/permissionpolicy"
+	"imuslab.com/zoraxy/mod/netutils"
 )
 
 // Tunnel settings for generic HTTP protocol upgrades, see upgrade.go
 const (
-	upgradeTunnelTimeout           = 300 * time.Second //Deadline of an upgraded connection tunnel
-	upgradeTunnelRefreshOnActivity = true              //Treat the deadline as an idle timeout instead of a hard limit
+	upgradeTunnelTimeout           = 300 * time.Second // Deadline of an upgraded connection tunnel
+	upgradeTunnelRefreshOnActivity = true              // Treat the deadline as an idle timeout instead of a hard limit
 )
 
 // ReverseProxy is an HTTP Handler that takes an incoming request and
@@ -57,7 +58,7 @@ type ReverseProxy struct {
 	// If it returns an error, the proxy returns a StatusBadGateway error.
 	ModifyResponse func(*http.Response) error
 
-	//Prepender is an optional prepend text for URL rewrite
+	// Prepender is an optional prepend text for URL rewrite
 	Prepender string
 
 	Verbal bool
@@ -69,8 +70,7 @@ type ReverseProxy struct {
 	// the TLS ClientHello (crypto/tls, per RFC 6066). See NewDynamicProxyCore.
 	useRequestHostAsSNI bool
 
-	//Appended by Zoraxy project
-
+	// Appended by Zoraxy project
 }
 
 type ResponseRewriteRuleSet struct {
@@ -79,39 +79,39 @@ type ResponseRewriteRuleSet struct {
 	OriginalHost      string
 	UseTLS            bool
 	NoCache           bool
-	PathPrefix        string //Vdir prefix for root, / will be rewrite to this
+	PathPrefix        string // Vdir prefix for root, / will be rewrite to this
 	UpstreamHeaders   [][]string
 	DownstreamHeaders [][]string
 
 	/* Advance Usecase Options */
-	HostHeaderOverwrite            string //Force overwrite of request "Host" header (advanced usecase)
-	NoRemoveHopByHop               bool   //Do not remove hop-by-hop headers (advanced usecase)
-	NoRemoveUserAgentHeader        bool   //Do not remove User-Agent header from server response (advanced usecase)
-	DisableChunkedTransferEncoding bool   //Disable chunked transfer encoding
-	ForceHTTP11                    bool   //Force use HTTP/1.1 for upstream connection
-	AllowConnect                   bool   //Allow HTTP CONNECT tunneling; when true the target is validated against ProxyDomain
-	AllowUpgrade                   bool   //Allow generic HTTP protocol upgrades (e.g. TS2021) to be forwarded to the upstream
+	HostHeaderOverwrite            string // Force overwrite of request "Host" header (advanced usecase)
+	NoRemoveHopByHop               bool   // Do not remove hop-by-hop headers (advanced usecase)
+	NoRemoveUserAgentHeader        bool   // Do not remove User-Agent header from server response (advanced usecase)
+	DisableChunkedTransferEncoding bool   // Disable chunked transfer encoding
+	ForceHTTP11                    bool   // Force use HTTP/1.1 for upstream connection
+	AllowConnect                   bool   // Allow HTTP CONNECT tunneling; when true the target is validated against ProxyDomain
+	AllowUpgrade                   bool   // Allow generic HTTP protocol upgrades (e.g. TS2021) to be forwarded to the upstream
 
 	/* System Information Payload */
-	DevelopmentMode bool   //Inject dev mode information to requests
-	Version         string //Version number of Zoraxy, use for X-Proxy-By
+	DevelopmentMode bool   // Inject dev mode information to requests
+	Version         string // Version number of Zoraxy, use for X-Proxy-By
 
 	/* HTTP/3 (QUIC) */
-	AltSvc string //Alt-Svc header value to advertise HTTP/3 support; empty = no header
+	AltSvc string // Alt-Svc header value to advertise HTTP/3 support; empty = no header
 
 	/* Upstream Response Information (written back by dpcore after the upstream responded) */
-	UpstreamLatency     time.Duration //Time from sending the request until the upstream response headers arrived (TTFB)
-	UpstreamContentType string        //Content-Type header of the upstream response
+	UpstreamLatency     time.Duration // Time from sending the request until the upstream response headers arrived (TTFB)
+	UpstreamContentType string        // Content-Type header of the upstream response
 }
 
 type DpcoreOptions struct {
-	IgnoreTLSVerification   bool          //Disable all TLS verification when request pass through this proxy router
-	FlushInterval           time.Duration //Duration to flush in normal requests. Stream request or keep-alive request will always flush with interval of -1 (immediately)
-	MaxConcurrentConnection int           //Maxmium idle connections kept open to this server
-	DisableKeepAlive        bool          //Open a new upstream connection for every request
-	ResponseHeaderTimeout   int64         //Timeout for response header, set to 0 for default
-	DevelopmentMode         bool          //Enable development mode for this proxy core
-	UpstreamTLSServerName   string        //Override the TLS SNI / cert verification hostname for HTTPS upstreams. Empty = derive from the upstream address
+	IgnoreTLSVerification   bool          // Disable all TLS verification when request pass through this proxy router
+	FlushInterval           time.Duration // Duration to flush in normal requests. Stream request or keep-alive request will always flush with interval of -1 (immediately)
+	MaxConcurrentConnection int           // Maxmium idle connections kept open to this server
+	DisableKeepAlive        bool          // Open a new upstream connection for every request
+	ResponseHeaderTimeout   int64         // Timeout for response header, set to 0 for default
+	DevelopmentMode         bool          // Enable development mode for this proxy core
+	UpstreamTLSServerName   string        // Override the TLS SNI / cert verification hostname for HTTPS upstreams. Empty = derive from the upstream address
 }
 
 // sniServerName normalizes a host value into a usable TLS SNI ServerName.
@@ -185,6 +185,7 @@ func NewDynamicProxyCore(target *url.URL, prepender string, dpcOptions *DpcoreOp
 		useRequestHostAsSNI: useRequestHostAsSNI,
 	}
 }
+
 func joinURLPath(a, b *url.URL) (path, rawpath string) {
 	apath, bpath := a.EscapedPath(), b.EscapedPath()
 	aslash, bslash := strings.HasSuffix(apath, "/"), strings.HasPrefix(bpath, "/")
@@ -259,7 +260,6 @@ func (p *ReverseProxy) copyResponse(dst http.ResponseWriter, src io.Reader, flus
 	var buf []byte
 	_, err := p.copyBuffer(w, src, buf)
 	return err
-
 }
 
 // Copy with given buffer size. Default to 64k
@@ -299,7 +299,7 @@ func (p *ReverseProxy) copyBuffer(dst io.Writer, src io.Reader, buf []byte) (int
 	}
 }
 
-func (p *ReverseProxy) logf(format string, args ...interface{}) {
+func (p *ReverseProxy) logf(format string, args ...any) {
 	if p.ErrorLog != nil {
 		p.ErrorLog.Printf(format, args...)
 	} else {
@@ -352,11 +352,11 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 	p.Director(outreq)
 	outreq.Close = false
 
-	//Only skip origin rewrite iff proxy target require TLS and it is external domain name like github.com
+	// Only skip origin rewrite iff proxy target require TLS and it is external domain name like github.com
 	if rrr.HostHeaderOverwrite != "" {
-		//Use user defined overwrite header value, see issue #255
+		// Use user defined overwrite header value, see issue #255
 		outreq.Host = rrr.HostHeaderOverwrite
-	} else if !(rrr.UseTLS && isExternalDomainName(rrr.ProxyDomain)) {
+	} else if !rrr.UseTLS || !isExternalDomainName(rrr.ProxyDomain) {
 		// Always use the original host, see issue #164
 		outreq.Host = rrr.OriginalHost
 	}
@@ -411,7 +411,7 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 	// Rewrite outbound UA top upstream, must be after user headers
 	rewriteUserAgent(outreq.Header, "Zoraxy/"+rrr.Version)
 
-	//Fix proxmox transfer encoding bug if detected Proxmox Cookie
+	// Fix proxmox transfer encoding bug if detected Proxmox Cookie
 	if rrr.DisableChunkedTransferEncoding || domainsniff.IsProxmox(req) {
 		outreq.TransferEncoding = []string{"identity"}
 	}
@@ -491,9 +491,9 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 		setNoCacheHeader(res.Header)
 	}
 
-	//Remove the User-Agent header if exists
+	// Remove the User-Agent header if exists
 	if _, ok := res.Header["User-Agent"]; ok && !rrr.NoRemoveUserAgentHeader {
-		//Server to client request should not contains a User-Agent header
+		// Server to client request should not contains a User-Agent header
 		res.Header.Del("User-Agent")
 	}
 
@@ -508,12 +508,12 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 		}
 	}
 
-	//Add debug X-Proxy-By tracker
+	// Add debug X-Proxy-By tracker
 	if rrr.DevelopmentMode {
 		res.Header.Set("x-proxy-by", "zoraxy/"+rrr.Version)
 	}
 
-	//Custom Location header rewriter functions
+	// Custom Location header rewriter functions
 	if res.Header.Get("Location") != "" {
 		locationRewrite := res.Header.Get("Location")
 		originLocation := res.Header.Get("Location")
@@ -523,14 +523,14 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 			originLocation = decodedOriginLocation
 		}
 		if strings.HasPrefix(originLocation, "http://") || strings.HasPrefix(originLocation, "https://") {
-			//Full path
-			//Replace the forwarded target with expected Host
+			// Full path
+			// Replace the forwarded target with expected Host
 			lr, err := replaceLocationHost(locationRewrite, rrr, req.TLS != nil)
 			if err == nil {
 				locationRewrite = lr
 			}
 		} else if strings.HasPrefix(originLocation, "/") && rrr.PathPrefix != "" {
-			//Back to the root of this proxy host
+			// Back to the root of this proxy host
 			trimmedPrefix := strings.TrimSuffix(rrr.PathPrefix, "/")
 			// Avoid double-prepending if the backend already returns a Location
 			// See issue #1106
@@ -544,11 +544,12 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 				// e.g. PathPrefix=/proxy, backend returns Location: /bar, rewrite to /proxy/bar
 				locationRewrite = trimmedPrefix + originLocation
 			}
-		} else {
-			//Relative path. Do not modifiy location header
 		}
+		// } else {
+		// 	//Relative path. Do not modifiy location header
+		// }
 
-		//Custom redirection to this rproxy relative path
+		// Custom redirection to this rproxy relative path
 		res.Header.Set("Location", locationRewrite)
 	}
 
@@ -586,15 +587,26 @@ func (p *ReverseProxy) ProxyHTTP(rw http.ResponseWriter, req *http.Request, rrr 
 		}
 	}
 
-	//Get flush interval in real time and start copying the request
+	// Get flush interval in real time and start copying the request
 	flushInterval := p.getFlushInterval(req, res)
-	p.copyResponse(rw, res.Body, flushInterval)
+	if err := p.copyResponse(rw, res.Body, flushInterval); err != nil && !isClientAbort(req, err) {
+		p.logf("http: proxy error: %v", err)
+	}
 
 	// close now, instead of defer, to populate res.Trailer
-	res.Body.Close()
+	if err := res.Body.Close(); err != nil && !isClientAbort(req, err) {
+		p.logf("http: proxy error: %v", err)
+	}
 	copyTrailers(rw.Header(), res.Trailer, announcedTrailers)
 
 	return res.StatusCode, nil
+}
+
+// isClientAbort reports whether copying a response failed because the client left early, like
+// a cancelled download or a closed tab. The server cancels the request context in that case.
+// It also does so when its own write timeout cuts the response, which is a real failure.
+func isClientAbort(req *http.Request, err error) bool {
+	return errors.Is(req.Context().Err(), context.Canceled) && !netutils.IsTimeoutError(err)
 }
 
 func (p *ReverseProxy) ProxyHTTPS(rw http.ResponseWriter, req *http.Request, rrr *ResponseRewriteRuleSet) (int, error) {
@@ -655,7 +667,9 @@ func (p *ReverseProxy) ProxyHTTPS(rw http.ResponseWriter, req *http.Request, rrr
 		if p.Verbal {
 			p.logf("http: proxy error: %v", err)
 		}
-		clientConn.Close()
+		if err := clientConn.Close(); err != nil {
+			p.logf("http: proxy error: %v", err)
+		}
 		return http.StatusInternalServerError, err
 	}
 
@@ -696,15 +710,24 @@ func (p *ReverseProxy) ProxyHTTPS(rw http.ResponseWriter, req *http.Request, rrr
 		return http.StatusInternalServerError, err
 	}
 
+	// Both directions close both ends, so the slower one always finds them closed
+	logTunnelError := func(err error) {
+		if err != nil && !netutils.IsConnClosedError(err) {
+			p.logf("http: proxy error: %v", err)
+		}
+	}
+
 	go func() {
-		io.Copy(clientConn, proxyConn)
-		clientConn.Close()
-		proxyConn.Close()
+		_, err := io.Copy(clientConn, proxyConn)
+		logTunnelError(err)
+		logTunnelError(clientConn.Close())
+		logTunnelError(proxyConn.Close())
 	}()
 
-	io.Copy(proxyConn, clientConn)
-	proxyConn.Close()
-	clientConn.Close()
+	_, err = io.Copy(proxyConn, clientConn)
+	logTunnelError(err)
+	logTunnelError(proxyConn.Close())
+	logTunnelError(clientConn.Close())
 
 	return http.StatusOK, nil
 }

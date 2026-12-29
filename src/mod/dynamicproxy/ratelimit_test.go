@@ -8,7 +8,6 @@ import (
 
 	"imuslab.com/zoraxy/mod/access"
 	"imuslab.com/zoraxy/mod/database"
-	"imuslab.com/zoraxy/mod/info/logger"
 )
 
 // newTestRateLimitRouter builds a minimal Router wired with a real access
@@ -24,13 +23,7 @@ func newTestRateLimitRouter(t *testing.T, trustProxyHeaders bool, trustedProxies
 	}
 	t.Cleanup(func() { sysdb.Close() })
 
-	testLogger, err := logger.NewFmtLogger()
-	if err != nil {
-		t.Fatalf("unable to create test logger: %v", err)
-	}
-
 	accessController, err := access.NewAccessController(&access.Options{
-		Logger:             *testLogger,
 		ConfigFolder:       filepath.Join(tmpDir, "access"),
 		TrustedProxiesFile: filepath.Join(tmpDir, "trusted_proxies.json"),
 		Database:           sysdb,
@@ -100,8 +93,8 @@ func TestHandleRateLimit_CountsPerRealClient(t *testing.T) {
 	router := newTestRateLimitRouter(t, true, "104.16.0.0/13")
 	pe := &ProxyEndpoint{RequireRateLimit: true, RateLimit: 3}
 
-	//Exceeded() blocks once the counter reaches the limit, so a limit of 3
-	//lets 2 requests through before the third is rejected
+	// Exceeded() blocks once the counter reaches the limit, so a limit of 3
+	// lets 2 requests through before the third is rejected
 	for i := 0; i < 2; i++ {
 		w := httptest.NewRecorder()
 		r := newTestRequest("104.16.5.1:443", map[string]string{"CF-Connecting-IP": "203.0.113.1"})
@@ -110,7 +103,7 @@ func TestHandleRateLimit_CountsPerRealClient(t *testing.T) {
 		}
 	}
 
-	//A different client through the same edge node must not be affected
+	// A different client through the same edge node must not be affected
 	w := httptest.NewRecorder()
 	r := newTestRequest("104.16.5.1:443", map[string]string{"CF-Connecting-IP": "203.0.113.2"})
 	if err := router.handleRateLimit(w, r, pe); err != nil {
@@ -121,13 +114,13 @@ func TestHandleRateLimit_CountsPerRealClient(t *testing.T) {
 // A spoofed header from a peer that is not on the trusted proxy list must not
 // let a client escape the limiter by rotating the header value.
 func TestHandleRateLimit_SpoofedHeaderFromUntrustedPeerIgnored(t *testing.T) {
-	router := newTestRateLimitRouter(t, true) //no trusted proxies configured
+	router := newTestRateLimitRouter(t, true) // no trusted proxies configured
 	pe := &ProxyEndpoint{RequireRateLimit: true, RateLimit: 3}
 
 	blocked := 0
 	for i := 0; i < 10; i++ {
 		w := httptest.NewRecorder()
-		//Every request claims a different origin IP
+		// Every request claims a different origin IP
 		r := newTestRequest("198.51.100.7:51000", map[string]string{
 			"CF-Connecting-IP": "203.0.113." + string(rune('0'+i)),
 		})

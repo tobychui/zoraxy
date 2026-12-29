@@ -10,7 +10,9 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 
+	zoraxyPlugin "imuslab.com/zoraxy/mod/plugins/zoraxy_plugin"
 	"imuslab.com/zoraxy/mod/utils"
 )
 
@@ -22,11 +24,11 @@ import (
 */
 
 type PluginUpdateInfo struct {
-	PluginID         string `json:"pluginID"`         //The ID of the plugin
-	Name             string `json:"name"`             //The name of the plugin
-	InstalledVersion string `json:"installedVersion"` //The version currently installed
-	LatestVersion    string `json:"latestVersion"`    //The latest version available on the plugin store
-	UpdateAvailable  bool   `json:"updateAvailable"`  //Whether the store version is newer than the installed one
+	PluginID         string `json:"pluginID"`         // The ID of the plugin
+	Name             string `json:"name"`             // The name of the plugin
+	InstalledVersion string `json:"installedVersion"` // The version currently installed
+	LatestVersion    string `json:"latestVersion"`    // The latest version available on the plugin store
+	UpdateAvailable  bool   `json:"updateAvailable"`  // Whether the store version is newer than the installed one
 }
 
 // versionToString formats a plugin version tuple as a string
@@ -82,7 +84,7 @@ func (m *Manager) GetPluginUpdateInfos() []*PluginUpdateInfo {
 	for pluginID, plugin := range m.LoadedPlugins {
 		storeCopy := m.getDownloadablePluginByID(pluginID)
 		if storeCopy == nil {
-			//Not from the plugin store, cannot check for updates
+			// Not from the plugin store, cannot check for updates
 			continue
 		}
 		updateInfos = append(updateInfos, &PluginUpdateInfo{
@@ -95,6 +97,12 @@ func (m *Manager) GetPluginUpdateInfos() []*PluginUpdateInfo {
 	}
 	return updateInfos
 }
+
+// Retry policy used when replacing a plugin binary that may still be locked
+const (
+	replaceAttempts   = 10
+	replaceRetryDelay = 500 * time.Millisecond
+)
 
 // UpdatePlugin downloads the latest binary of an installed plugin from the
 // plugin store and overwrites the existing resources in the plugin folder.
@@ -119,7 +127,7 @@ func (m *Manager) UpdatePlugin(pluginID string) error {
 		return fmt.Errorf("no download URL available for the current platform")
 	}
 
-	//Locate the plugin binary to overwrite
+	// Locate the plugin binary to overwrite
 	entryPoint, err := m.GetPluginEntryPoint(installedPlugin.RootDir)
 	if err != nil {
 		return fmt.Errorf("failed to locate plugin entry point: %w", err)
@@ -129,50 +137,63 @@ func (m *Manager) UpdatePlugin(pluginID string) error {
 		return fmt.Errorf("script based plugins cannot be updated automatically")
 	}
 
-	//Stop the plugin if it is running
+	// Download the new binary to a temporary file next to the current one
+	// so a failed download never corrupts the existing installation.
+	// This is done before stopping the plugin, so a bad download causes no downtime.
+	// The original extension is kept last so the file stays executable on Windows.
+	tmpPath := entryPoint + ".download" + filepath.Ext(entryPoint)
+	err = downloadFileTo(downloadURL, tmpPath)
+	if err != nil {
+		_ = os.Remove(tmpPath)
+		return fmt.Errorf("failed to download plugin update: %w", err)
+	}
+	err = os.Chmod(tmpPath, 0o755)
+	if err != nil {
+		_ = os.Remove(tmpPath)
+		return fmt.Errorf("failed to set executable permissions on downloaded binary: %w", err)
+	}
+
+	// Make sure the download really is a newer build of this plugin
+	err = m.verifyDownloadedPlugin(tmpPath, pluginID, installedPlugin)
+	if err != nil {
+		_ = os.Remove(tmpPath)
+		return err
+	}
+
+	// Stop the plugin if it is running
 	wasRunning := installedPlugin.IsRunning()
 	if wasRunning {
 		err = m.StopPlugin(pluginID)
 		if err != nil {
+			_ = os.Remove(tmpPath)
 			return fmt.Errorf("failed to stop plugin before update: %w", err)
 		}
 	}
 
-	//Download the new binary to a temporary file next to the current one
-	//so a failed download never corrupts the existing installation
-	tmpPath := entryPoint + ".download"
-	err = downloadFileTo(downloadURL, tmpPath)
+	// Replace the old binary with the downloaded one. The old binary is
+	// overwritten only if the rename succeeds, so it is still there on failure.
+	err = renameWithRetry(tmpPath, entryPoint, replaceAttempts, replaceRetryDelay)
 	if err != nil {
-		os.Remove(tmpPath)
-		return fmt.Errorf("failed to download plugin update: %w", err)
+		_ = os.Remove(tmpPath)
+		if wasRunning {
+			if startErr := m.StartPlugin(pluginID); startErr != nil {
+				return fmt.Errorf("failed to replace plugin binary: %w; the old plugin could not be restarted: %v", err, startErr)
+			}
+		}
+		return fmt.Errorf("failed to replace plugin binary, the installed version was kept: %w", err)
 	}
 
-	//Replace the old binary with the downloaded one
-	err = os.Remove(entryPoint)
-	if err != nil {
-		os.Remove(tmpPath)
-		return fmt.Errorf("failed to remove old plugin binary: %w", err)
-	}
-	err = os.Rename(tmpPath, entryPoint)
-	if err != nil {
-		return fmt.Errorf("failed to replace plugin binary: %w", err)
-	}
-	err = os.Chmod(entryPoint, 0755)
-	if err != nil {
-		return fmt.Errorf("failed to set executable permissions: %w", err)
-	}
-
-	//Update the plugin icon if one is provided by the store
+	// Update the plugin icon if one is provided by the store
 	iconURL := strings.TrimSpace(storeCopy.IconPath)
 	if strings.HasPrefix(iconURL, "http://") || strings.HasPrefix(iconURL, "https://") {
 		err = downloadFileTo(iconURL, filepath.Join(installedPlugin.RootDir, "icon.png"))
 		if err != nil {
-			//Icon is not critical, log and continue
+			// Icon is not critical, log and continue
 			m.Log("Failed to update plugin icon for "+pluginID, err)
 		}
 	}
 
-	//Reload the plugin spec from the updated binary
+	// Reload the plugin spec from the updated binary
 	updatedPlugin, err := m.LoadPluginSpec(installedPlugin.RootDir)
 	if err != nil {
 		return fmt.Errorf("plugin updated but failed to reload plugin spec: %w", err)
@@ -180,7 +201,7 @@ func (m *Manager) UpdatePlugin(pluginID string) error {
 
 	m.loadedPluginsMutex.Lock()
 	if updatedPlugin.Spec.ID != pluginID {
-		//Plugin changed its ID after the update, re-register under the new ID
+		// Plugin changed its ID after the update, re-register under the new ID
 		delete(m.LoadedPlugins, pluginID)
 	}
 	installedPlugin.Spec = updatedPlugin.Spec
@@ -188,12 +209,12 @@ func (m *Manager) UpdatePlugin(pluginID string) error {
 	m.LoadedPlugins[updatedPlugin.Spec.ID] = installedPlugin
 	m.loadedPluginsMutex.Unlock()
 
-	//Update the plugin hash list to reflect the new binary
-	m.InitPluginHashList()
+	// Update the plugin hash list to reflect the new binary
+	_ = m.InitPluginHashList()
 
 	m.Log("Plugin "+updatedPlugin.Spec.Name+" updated to v"+versionToString(updatedPlugin.Spec.VersionMajor, updatedPlugin.Spec.VersionMinor, updatedPlugin.Spec.VersionPatch), nil)
 
-	//Restart the plugin if it was running before the update
+	// Restart the plugin if it was running before the update
 	if wasRunning {
 		err = m.StartPlugin(updatedPlugin.Spec.ID)
 		if err != nil {
@@ -204,13 +225,61 @@ func (m *Manager) UpdatePlugin(pluginID string) error {
 	return nil
 }
 
+// verifyDownloadedPlugin introspects a freshly downloaded plugin binary and checks
+// that it is the same plugin and newer than the installed one
+func (m *Manager) verifyDownloadedPlugin(binaryPath string, pluginID string, installedCopy *Plugin) error {
+	downloadedSpec, err := m.GetPluginSpec(binaryPath)
+	if err != nil {
+		return fmt.Errorf("failed to read the specification of the downloaded plugin: %w", err)
+	}
+	return checkDownloadedSpec(downloadedSpec, pluginID, installedCopy)
+}
+
+// checkDownloadedSpec compares the introspection of a downloaded binary with the
+// installed plugin. The version is not required to match the store index, which
+// can lag behind the release assets.
+func checkDownloadedSpec(downloadedSpec *zoraxyPlugin.IntroSpect, pluginID string, installedCopy *Plugin) error {
+	if downloadedSpec.ID != pluginID {
+		return fmt.Errorf("downloaded plugin ID %q does not match the installed plugin ID %q", downloadedSpec.ID, pluginID)
+	}
+
+	downloadedVer := [3]int{downloadedSpec.VersionMajor, downloadedSpec.VersionMinor, downloadedSpec.VersionPatch}
+	installedVer := [3]int{installedCopy.Spec.VersionMajor, installedCopy.Spec.VersionMinor, installedCopy.Spec.VersionPatch}
+	for i := 0; i < 3; i++ {
+		if downloadedVer[i] != installedVer[i] {
+			if downloadedVer[i] > installedVer[i] {
+				return nil
+			}
+			break
+		}
+	}
+	return fmt.Errorf("the download provides v%s, which is not newer than the installed v%s; the new release may not be published yet (or is marked as pre-release), the installed version was kept",
+		versionToString(downloadedVer[0], downloadedVer[1], downloadedVer[2]),
+		versionToString(installedVer[0], installedVer[1], installedVer[2]))
+}
+
+// renameWithRetry renames src over dst, retrying for a while because Windows can
+// keep an executable locked for a short time after its process has been killed
+func renameWithRetry(src string, dst string, attempts int, delay time.Duration) error {
+	var err error
+	for i := 0; i < attempts; i++ {
+		if err = os.Rename(src, dst); err == nil {
+			return nil
+		}
+		if i < attempts-1 {
+			time.Sleep(delay)
+		}
+	}
+	return err
+}
+
 // downloadFileTo downloads the content of the given URL to the given file path
 func downloadFileTo(downloadURL string, destPath string) error {
 	resp, err := http.Get(downloadURL)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("download failed: %s", resp.Status)
@@ -220,7 +289,7 @@ func downloadFileTo(downloadURL string, destPath string) error {
 	if err != nil {
 		return err
 	}
-	defer out.Close()
+	defer func() { _ = out.Close() }()
 
 	_, err = io.Copy(out, resp.Body)
 	return err

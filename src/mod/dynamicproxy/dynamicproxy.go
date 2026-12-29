@@ -16,7 +16,6 @@ import (
 	proxyproto "github.com/c0va23/go-proxyprotocol"
 	"github.com/quic-go/quic-go"
 	"github.com/quic-go/quic-go/http3"
-	"golang.org/x/net/http2"
 
 	"imuslab.com/zoraxy/mod/dynamicproxy/captcha"
 	"imuslab.com/zoraxy/mod/dynamicproxy/dpcore"
@@ -34,28 +33,32 @@ import (
 // ServeTLS silently enables HTTP/2 whenever TLSNextProto is nil, which leaves none
 // of the HTTP/2 parameters reachable. This makes them tunable, and lets HTTP/2 be
 // turned off entirely as a workaround for clients that stall on it. See issue #1231.
-func (router *Router) configureHTTP2(srv *http.Server) error {
+func (router *Router) configureHTTP2(srv *http.Server) {
+	if srv.Protocols == nil {
+		srv.Protocols = new(http.Protocols)
+	}
+
 	if router.Option.DisableHttp2 {
-		//A non-nil TLSNextProto stops ServeTLS from setting up HTTP/2
-		srv.TLSNextProto = make(map[string]func(*http.Server, *tls.Conn, http.Handler))
+		srv.Protocols.SetHTTP1(true)
+		srv.Protocols.SetHTTP2(false)
 		router.Option.Logger.PrintAndLog("dprouter", "HTTP/2 disabled on TLS listener, serving HTTP/1.1 only", nil)
-		return nil
+		return
 	}
 
-	h2s := &http2.Server{
-		MaxConcurrentStreams:         router.Option.H2MaxConcurrentStreams,
-		MaxUploadBufferPerConnection: router.Option.H2MaxUploadBufferPerConnection,
-		MaxUploadBufferPerStream:     router.Option.H2MaxUploadBufferPerStream,
+	srv.Protocols.SetHTTP1(true)
+	srv.Protocols.SetHTTP2(true)
+
+	if router.Option.H2MaxConcurrentStreams == 0 && router.Option.H2MaxReceiveBufferPerConnection == 0 && router.Option.H2MaxReceiveBufferPerStream == 0 {
+		// Nothing to override. If value under Server.HTTP2 is empty or zero
+		// The default value will use, so skipping this keeps the default build byte-for-byte as it was.
+		return
 	}
 
-	if h2s.MaxConcurrentStreams == 0 && h2s.MaxUploadBufferPerConnection == 0 && h2s.MaxUploadBufferPerStream == 0 {
-		//Nothing to override. Leave ServeTLS to install Go's bundled HTTP/2, which
-		//is a different implementation to x/net/http2 that ConfigureServer would set
-		//up, so skipping this keeps the default build byte-for-byte as it was.
-		return nil
+	srv.HTTP2 = &http.HTTP2Config{
+		MaxConcurrentStreams:          router.Option.H2MaxConcurrentStreams,
+		MaxReceiveBufferPerConnection: router.Option.H2MaxReceiveBufferPerConnection,
+		MaxReceiveBufferPerStream:     router.Option.H2MaxReceiveBufferPerStream,
 	}
-
-	return http2.ConfigureServer(srv, h2s)
 }
 
 // getAltSvcValue returns the Alt-Svc header value to advertise HTTP/3 support.
@@ -102,9 +105,9 @@ func (router *Router) startH3Listener(tlsConfig *tls.Config) (*http3.Server, err
 		Addr:      ":" + port,
 		Handler:   router.mux,
 		TLSConfig: h3TLSConfig,
-		//Explicitly disable 0-RTT: quic-go enables Allow0RTT by default when no
-		//QUICConfig is set. Early data is replayable and http3 does not expose an
-		//early-data marker to handlers, so replay gating is not implementable here.
+		// Explicitly disable 0-RTT: quic-go enables Allow0RTT by default when no
+		// QUICConfig is set. Early data is replayable and http3 does not expose an
+		// early-data marker to handlers, so replay gating is not implementable here.
 		QUICConfig: &quic.Config{
 			Allow0RTT: false,
 		},
@@ -127,7 +130,7 @@ func (router *Router) startH3Listener(tlsConfig *tls.Config) (*http3.Server, err
 	router.Option.Logger.PrintAndLog("dprouter", "HTTP/3 (QUIC) listener starting on UDP :"+port, nil)
 
 	go func() {
-		defer udpConn.Close()
+		defer func() { _ = udpConn.Close() }()
 		if err := srv.Serve(udpConn); err != nil && err != http.ErrServerClosed && !errors.Is(err, net.ErrClosed) {
 			router.Option.Logger.PrintAndLog("dprouter", "HTTP/3 listener stopped", err)
 		}
@@ -162,7 +165,7 @@ func NewDynamicProxy(option RouterOption) (*Router, error) {
 // if it is already running in the background
 func (router *Router) UpdateTLSSetting(tlsEnabled bool) {
 	router.Option.UseTls = tlsEnabled
-	router.Restart()
+	_ = router.Restart()
 }
 
 // Update TLS Version in runtime. Will restart proxy server if running.
@@ -184,7 +187,7 @@ func (router *Router) SetTlsCipherProfile(profile TlsCipherProfile) error {
 // Update port 80 listener state
 func (router *Router) UpdatePort80ListenerState(useRedirect bool) {
 	router.Option.ListenOnPort80 = useRedirect
-	router.Restart()
+	_ = router.Restart()
 }
 
 // Get the current port 80 listener state (whether it's actually running)
@@ -199,22 +202,22 @@ func (router *Router) GetPort80ListenerState() bool {
 // Update https redirect, which will require updates
 func (router *Router) UpdateHttpToHttpsRedirectSetting(useRedirect bool) {
 	router.Option.ForceHttpsRedirect = useRedirect
-	router.Restart()
+	_ = router.Restart()
 }
 
 // Start the dynamic routing
 func (router *Router) StartProxyService() error {
-	//Create a new server object
+	// Create a new server object
 	if router.server != nil {
 		return errors.New("reverse proxy server already running")
 	}
 
-	//Check if root route is set
+	// Check if root route is set
 	if router.Root == nil {
 		return errors.New("reverse proxy router root not set")
 	}
 
-	minVersion := tls.VersionTLS12 //Default to TLS 1.2
+	minVersion := tls.VersionTLS12 // Default to TLS 1.2
 	if router.Option.MinTLSVersion != 0 {
 		minVersion = int(router.Option.MinTLSVersion)
 	}
@@ -225,10 +228,10 @@ func (router *Router) StartProxyService() error {
 	}
 	config.GetConfigForClient = router.newMTLSConfigForClient(config)
 
-	//Apply the TLS cipher profile (default = Go defaults, see tlscipherprofile.go)
+	// Apply the TLS cipher profile (default = Go defaults, see tlscipherprofile.go)
 	ApplyTlsCipherProfile(config, router.Option.TlsCipherProfile)
 
-	//Start rate limitor
+	// Start rate limitor
 	err := router.startRateLimterCounterResetTicker()
 	if err != nil {
 		return err
@@ -247,17 +250,15 @@ func (router *Router) StartProxyService() error {
 			IdleTimeout:       time.Duration(router.Option.IdleTimeout) * time.Second,
 		}
 
-		if err := router.configureHTTP2(router.server); err != nil {
-			return err
-		}
+		router.configureHTTP2(router.server)
 
 		router.Running = true
 		if router.Option.Port != 80 && router.Option.ListenOnPort80 && !netutils.CheckIfPortOccupied(80) {
-			//Add a 80 to 443 redirector
+			// Add a 80 to 443 redirector
 			httpServer := &http.Server{
 				Addr: ":80",
 				Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-					//Check if the domain requesting allow non TLS mode
+					// Check if the domain requesting allow non TLS mode
 					domainOnly := r.Host
 					if strings.Contains(r.Host, ":") {
 						hostPath := strings.Split(r.Host, ":")
@@ -265,13 +266,13 @@ func (router *Router) StartProxyService() error {
 					}
 					sep := router.GetProxyEndpointFromHostname(domainOnly)
 					if sep != nil && sep.BypassGlobalTLS {
-						//Allow routing via non-TLS handler
+						// Allow routing via non-TLS handler
 						router.handleNonTLSRequest(w, r, sep)
 						return
 					}
 
 					if router.Option.ForceHttpsRedirect {
-						//Redirect to https is enabled
+						// Redirect to https is enabled
 						protocol := "https://"
 						if router.Option.Port == 443 {
 							http.Redirect(w, r, protocol+r.Host+r.RequestURI, http.StatusTemporaryRedirect)
@@ -279,15 +280,15 @@ func (router *Router) StartProxyService() error {
 							http.Redirect(w, r, protocol+r.Host+":"+strconv.Itoa(router.Option.Port)+r.RequestURI, http.StatusTemporaryRedirect)
 						}
 					} else {
-						//Do not do redirection
+						// Do not do redirection
 						if sep != nil {
-							//Sub-domain exists but not allow non-TLS access
+							// Sub-domain exists but not allow non-TLS access
 							w.WriteHeader(http.StatusBadRequest)
-							w.Write([]byte("400 - Bad Request"))
+							_, _ = w.Write([]byte("400 - Bad Request"))
 						} else {
-							//No defined sub-domain
+							// No defined sub-domain
 							if router.Root.DefaultSiteOption == DefaultSite_NoResponse {
-								//No response. Just close the connection
+								// No response. Just close the connection
 								hijacker, ok := w.(http.Hijacker)
 								if !ok {
 									w.Header().Set("Connection", "close")
@@ -298,16 +299,13 @@ func (router *Router) StartProxyService() error {
 									w.Header().Set("Connection", "close")
 									return
 								}
-								conn.Close()
+								_ = conn.Close()
 							} else {
-								//Default behavior
+								// Default behavior
 								router.mux.ServeHTTP(w, r)
 							}
-
 						}
-
 					}
-
 				}),
 				ReadHeaderTimeout: time.Duration(router.Option.ReadHeaderTimeout) * time.Second,
 				WriteTimeout:      time.Duration(router.Option.WriteTimeout) * time.Second,
@@ -316,22 +314,22 @@ func (router *Router) StartProxyService() error {
 
 			router.Option.Logger.PrintAndLog("dprouter", "Starting HTTP-to-HTTPS redirector (port 80)", nil)
 
-			//Create a redirection stop channel
+			// Create a redirection stop channel
 			stopChan := make(chan bool)
 
-			//Start a blocking wait for shutting down the http to https redirection server
+			// Start a blocking wait for shutting down the http to https redirection server
 			go func() {
 				<-stopChan
 				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 				defer cancel()
-				httpServer.Shutdown(ctx)
+				_ = httpServer.Shutdown(ctx)
 				router.Option.Logger.PrintAndLog("dprouter", "HTTP to HTTPS redirection listener stopped", nil)
 			}()
 
-			//Start the http server that listens to port 80 and redirect to 443
+			// Start the http server that listens to port 80 and redirect to 443
 			go func() {
 				if err := httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-					//Unable to startup port 80 listener. Handle shutdown process gracefully
+					// Unable to startup port 80 listener. Handle shutdown process gracefully
 					stopChan <- true
 					// Disable port 80 listening to avoid terminating the whole process
 					router.Option.ListenOnPort80 = false
@@ -343,7 +341,7 @@ func (router *Router) StartProxyService() error {
 			router.tlsRedirectStop = stopChan
 		}
 
-		//Start the TLS server
+		// Start the TLS server
 		router.Option.Logger.PrintAndLog("dprouter", "Reverse proxy service started in the background (TLS mode)", nil)
 		// Fixed #1206: passing the router.server into go routine to prevent nil pointer exception
 		go func(srv *http.Server) {
@@ -364,10 +362,9 @@ func (router *Router) StartProxyService() error {
 				finalListener = ln
 			}
 
-		if err := srv.ServeTLS(finalListener, "", ""); err != nil && err != http.ErrServerClosed {
-			router.Option.Logger.PrintAndLog("dprouter", "Could not start proxy server", err)
-		}
-
+			if err := srv.ServeTLS(finalListener, "", ""); err != nil && err != http.ErrServerClosed {
+				router.Option.Logger.PrintAndLog("dprouter", "Could not start proxy server", err)
+			}
 		}(router.server)
 
 		// Start HTTP/3 (QUIC) listener alongside the TLS server
@@ -377,7 +374,7 @@ func (router *Router) StartProxyService() error {
 		}
 		router.h3Server = h3Srv
 	} else {
-		//Serve with non TLS mode
+		// Serve with non TLS mode
 		router.tlsListener = nil
 		if router.Option.EnableH3 {
 			router.Option.Logger.PrintAndLog("dprouter", "HTTP/3 (QUIC) requires TLS; skipping QUIC listener in plain HTTP mode", nil)
@@ -394,7 +391,7 @@ func (router *Router) StartProxyService() error {
 		router.Option.Logger.PrintAndLog("dprouter", "Reverse proxy service started in the background (Plain HTTP mode)", nil)
 
 		go func(srv *http.Server) {
-			srv.ListenAndServe()
+			_ = srv.ListenAndServe()
 		}(router.server) // Fixed #1206
 	}
 
@@ -407,10 +404,10 @@ func (router *Router) StartProxyService() error {
 // handleNonTLSRequest handles HTTP requests for endpoints that allow plain HTTP access
 // This is the common handler logic used by both port 80 listener and secondary listeners
 func (router *Router) handleNonTLSRequest(w http.ResponseWriter, r *http.Request, sep *ProxyEndpoint) {
-	//Access Check (blacklist / whitelist)
+	// Access Check (blacklist / whitelist)
 	ruleID := sep.AccessFilterUUID
 	if sep.AccessFilterUUID == "" {
-		//Use default rule
+		// Use default rule
 		ruleID = "default"
 	}
 	accessRule, err := router.Option.AccessController.GetAccessRuleByID(ruleID)
@@ -421,7 +418,7 @@ func (router *Router) handleNonTLSRequest(w http.ResponseWriter, r *http.Request
 		}
 	}
 
-	//Client certificates cannot be verified over plain HTTP
+	// Client certificates cannot be verified over plain HTTP
 	if handled, _, _ := router.checkMTLS(w, r, sep); handled {
 		return
 	}
@@ -438,23 +435,23 @@ func (router *Router) handleNonTLSRequest(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	//Validate authentication using all configured auth methods (Basic, ForwardAuth, OAuth2, ZorxAuth)
+	// Validate authentication using all configured auth methods (Basic, ForwardAuth, OAuth2, ZorxAuth)
 	proxyHandler := router.mux.(*ProxyHandler)
 	if handleAuthProviderRouting(sep, w, r, proxyHandler) {
 		return
 	}
 
-	//Check if any virtual directory rules matches
+	// Check if any virtual directory rules matches
 	proxyingPath := strings.TrimSpace(r.RequestURI)
 	targetProxyEndpoint := sep.GetVirtualDirectoryHandlerFromRequestURI(proxyingPath)
 	if targetProxyEndpoint != nil && !targetProxyEndpoint.Disabled {
-		//Virtual directory routing rule found. Route via vdir mode
+		// Virtual directory routing rule found. Route via vdir mode
 		router.mux.(*ProxyHandler).vdirRequest(w, r, targetProxyEndpoint)
 		return
 	} else if !strings.HasSuffix(proxyingPath, "/") && sep.ProxyType != ProxyTypeRoot {
 		potentialProxtEndpoint := sep.GetVirtualDirectoryHandlerFromRequestURI(proxyingPath + "/")
 		if potentialProxtEndpoint != nil && !potentialProxtEndpoint.Disabled {
-			//Missing tailing slash. Redirect to target proxy endpoint
+			// Missing tailing slash. Redirect to target proxy endpoint
 			http.Redirect(w, r, r.RequestURI+"/", http.StatusTemporaryRedirect)
 			if sep.shouldLogRequest(true) {
 				clientIP := router.GetClientIPForEndpoint(r, sep)
@@ -479,12 +476,12 @@ func (router *Router) handleNonTLSRequest(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	//Rewrite host only after auth and routing, which need the original Host
+	// Rewrite host only after auth and routing, which need the original Host
 	originalHostHeader := r.Host
 	if r.URL != nil {
 		r.Host = r.URL.Host
 	} else {
-		//Fallback when the upstream proxy screw something up in the header
+		// Fallback when the upstream proxy screw something up in the header
 		r.URL, _ = url.Parse(originalHostHeader)
 	}
 
@@ -493,7 +490,7 @@ func (router *Router) handleNonTLSRequest(w http.ResponseWriter, r *http.Request
 		endpointProxyRewriteRules = sep.HeaderRewriteRules
 	}
 
-	selectedUpstream.ServeHTTP(w, r, &dpcore.ResponseRewriteRuleSet{
+	_, _ = selectedUpstream.ServeHTTP(w, r, &dpcore.ResponseRewriteRuleSet{
 		ProxyDomain:             selectedUpstream.OriginIpOrDomain,
 		OriginalHost:            originalHostHeader,
 		UseTLS:                  selectedUpstream.RequireTLS,
@@ -520,7 +517,7 @@ func (router *Router) handleCaptchaGating(w http.ResponseWriter, r *http.Request
 	clientIP := router.GetClientIPForEndpoint(r, sep)
 
 	if r.URL.Path == captcha.VerifyPath {
-		captcha.HandleVerification(w, r, sep.CaptchaConfig, router.captchaSessionStore, clientIP)
+		_ = captcha.HandleVerification(w, r, sep.CaptchaConfig, router.captchaSessionStore, clientIP)
 		return true, false
 	}
 
@@ -593,7 +590,7 @@ func (router *Router) startSecondaryListeners() {
 						w.Header().Set("Connection", "close")
 						return
 					}
-					conn.Close()
+					_ = conn.Close()
 				} else {
 					// Default behavior - return 404
 					http.NotFound(w, r)
@@ -618,7 +615,7 @@ func (router *Router) startSecondaryListeners() {
 			<-stopChan
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			secondaryServer.Shutdown(ctx)
+			_ = secondaryServer.Shutdown(ctx)
 		}(addr)
 
 		// Start the server
@@ -693,7 +690,7 @@ func (router *Router) StopProxyService() error {
 			if err != nil {
 				router.Option.Logger.PrintAndLog("dprouter", "Graceful shutdown timeout, forcing close", err)
 				// Force close if graceful shutdown times out
-				srv.Close()
+				_ = srv.Close()
 			}
 		}(router.server)
 	}
@@ -708,12 +705,12 @@ func (router *Router) StopProxyService() error {
 			err := srv.Shutdown(ctx)
 			if err != nil {
 				router.Option.Logger.PrintAndLog("dprouter", "HTTP/3 graceful shutdown timeout, forcing close", err)
-				srv.Close()
+				_ = srv.Close()
 			}
 			// quic-go does not close a caller-supplied PacketConn; close it so
 			// the serve goroutine unblocks (idempotent, close errors ignored)
 			if conn != nil {
-				conn.Close()
+				_ = conn.Close()
 			}
 		}(router.h3Server, router.h3Conn)
 	}
@@ -773,7 +770,7 @@ func (router *Router) StopProxyService() error {
 // Restart safely restarts the proxy server
 func (router *Router) Restart() error {
 	if router.restarting {
-		//Already restarting
+		// Already restarting
 		return errors.New("proxy server is restarting in progress")
 	}
 	router.restarting = true
@@ -818,7 +815,7 @@ Load routing from RP
 */
 func (router *Router) LoadProxy(matchingDomain string) (*ProxyEndpoint, error) {
 	var targetProxyEndpoint *ProxyEndpoint
-	router.ProxyEndpoints.Range(func(key, value interface{}) bool {
+	router.ProxyEndpoints.Range(func(key, value any) bool {
 		key, ok := key.(string)
 		if !ok {
 			return true
@@ -856,7 +853,7 @@ func CopyEndpoint(endpoint *ProxyEndpoint) *ProxyEndpoint {
 
 func (r *Router) GetProxyEndpointsAsMap() map[string]*ProxyEndpoint {
 	m := make(map[string]*ProxyEndpoint)
-	r.ProxyEndpoints.Range(func(key, value interface{}) bool {
+	r.ProxyEndpoints.Range(func(key, value any) bool {
 		k, ok := key.(string)
 		if !ok {
 			return true
@@ -877,7 +874,7 @@ func (r *Router) GetProxyEndpointsAsMap() map[string]*ProxyEndpoint {
 func (r *Router) GetCommonListeningPorts() map[string][]string {
 	portMap := make(map[string][]string)
 
-	r.ProxyEndpoints.Range(func(key, value interface{}) bool {
+	r.ProxyEndpoints.Range(func(key, value any) bool {
 		domain, ok := key.(string)
 		if !ok {
 			return true

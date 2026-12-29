@@ -12,12 +12,13 @@ import (
 	"time"
 
 	proxyproto "github.com/pires/go-proxyproto"
+	"imuslab.com/zoraxy/mod/netutils"
 )
 
-func isValidIP(ip string) bool {
-	parsedIP := net.ParseIP(ip)
-	return parsedIP != nil
-}
+// func isValidIP(ip string) bool {
+// 	parsedIP := net.ParseIP(ip)
+// 	return parsedIP != nil
+// }
 
 func isValidPort(port string) bool {
 	portInt, err := strconv.Atoi(port)
@@ -35,12 +36,25 @@ func isValidPort(port string) bool {
 func (c *ProxyRelayInstance) connCopy(conn1 net.Conn, conn2 net.Conn, wg *sync.WaitGroup, accumulator *int64) {
 	defer wg.Done()
 	n, _ := io.Copy(conn1, conn2)
-	*accumulator += n //Add to accumulator
+	*accumulator += n // Add to accumulator
 	// Close both ends whether the copy ended with EOF or an error (e.g. the other
 	// direction already closed the socket), so the opposite copy returns too.
-	conn1.Close()
-	conn2.Close()
+	// The slower direction always finds both ends closed, that is not a failure.
+	if err := conn1.Close(); err != nil && !netutils.IsConnClosedError(err) {
+		c.LogMsg("[x] failed to close connection", err)
+	}
+	if err := conn2.Close(); err != nil && !netutils.IsConnClosedError(err) {
+		c.LogMsg("[x] failed to close connection", err)
+	}
 	c.LogMsg("[←] close the connect at local:["+conn1.LocalAddr().String()+"] and remote:["+conn1.RemoteAddr().String()+"]", nil)
+}
+
+// isIPv4Pair reports whether both addresses can be written as IPv4 in a PROXY
+// header. This includes IPv4-mapped IPv6 addresses, which is how a dual-stack
+// listener may report its IPv4 clients. A header carries a single address
+// family, so any other pair has to be written as IPv6.
+func isIPv4Pair(src, dst net.IP) bool {
+	return src.To4() != nil && dst.To4() != nil
 }
 
 func WriteProxyProtocolHeader(dst net.Conn, src net.Conn, version ProxyProtocolVersion) error {
@@ -50,10 +64,15 @@ func WriteProxyProtocolHeader(dst net.Conn, src net.Conn, version ProxyProtocolV
 		return errors.New("invalid TCP address for proxy protocol")
 	}
 
+	transport := proxyproto.TCPv6
+	if isIPv4Pair(clientAddr.IP, proxyAddr.IP) {
+		transport = proxyproto.TCPv4
+	}
+
 	header := proxyproto.Header{
 		Version:           byte(convertProxyProtocolVersionToInt(version)),
 		Command:           proxyproto.PROXY,
-		TransportProtocol: proxyproto.TCPv4,
+		TransportProtocol: transport,
 		SourceAddr:        clientAddr,
 		DestinationAddr:   proxyAddr,
 	}
@@ -87,13 +106,17 @@ func (c *ProxyRelayInstance) accept(listener net.Listener) (net.Conn, error) {
 		if accessRule != nil {
 			if !accessRule.AllowConnectionAccess(conn) {
 				time.Sleep(300 * time.Millisecond)
-				conn.Close()
+				if err := conn.Close(); err != nil {
+					c.LogMsg("[x] Failed to close rejected connection", err)
+				}
 				c.LogMsg("[x] Connection from "+addr.IP.String()+" rejected by access control policy", nil)
 				return nil, errors.New("Connection from " + addr.IP.String() + " rejected by access control policy")
 			}
 		} else if !c.parent.Options.AccessControlHandler(conn) {
 			time.Sleep(300 * time.Millisecond)
-			conn.Close()
+			if err := conn.Close(); err != nil {
+				c.LogMsg("[x] Failed to close rejected connection", err)
+			}
 			c.LogMsg("[x] Connection from "+addr.IP.String()+" rejected by access control policy", nil)
 			return nil, errors.New("Connection from " + addr.IP.String() + " rejected by access control policy")
 		}
@@ -124,10 +147,10 @@ server -> portB
 func (c *ProxyRelayInstance) Port2host(allowPort string, targetAddress string, stopChan chan bool) error {
 	listenerStartingAddr := allowPort
 	if isValidPort(allowPort) {
-		//number only, e.g. 8080
+		// number only, e.g. 8080
 		listenerStartingAddr = "0.0.0.0:" + allowPort
 	} else if strings.HasPrefix(allowPort, ":") && isValidPort(allowPort[1:]) {
-		//port number starting with :, e.g. :8080
+		// port number starting with :, e.g. :8080
 		listenerStartingAddr = "0.0.0.0" + allowPort
 	}
 
@@ -138,22 +161,24 @@ func (c *ProxyRelayInstance) Port2host(allowPort string, targetAddress string, s
 
 	targetAddress = strings.TrimSpace(targetAddress)
 
-	//Start stop handler
+	// Start stop handler
 	go func() {
 		<-stopChan
 		c.LogMsg("[x] Received stop signal. Exiting Port to Host forwarder", nil)
-		server.Close()
+		if err := server.Close(); err != nil {
+			c.LogMsg("[x] Failed to close listener", err)
+		}
 	}()
 
-	//Start blocking loop for accepting connections
+	// Start blocking loop for accepting connections
 	for {
 		conn, err := c.accept(server)
 		if err != nil {
 			if errors.Is(err, net.ErrClosed) {
-				//Terminate by stop chan. Exit listener loop
+				// Terminate by stop chan. Exit listener loop
 				return nil
 			}
-			//Connection error. Retry
+			// Connection error. Retry
 			continue
 		}
 
@@ -163,7 +188,9 @@ func (c *ProxyRelayInstance) Port2host(allowPort string, targetAddress string, s
 			if err != nil {
 				// temporarily unavailable, don't use fatal.
 				c.LogMsg("[x] connect target address ["+targetAddress+"] failed. retry in "+strconv.Itoa(c.Timeout)+" seconds.", nil)
-				conn.Close()
+				if err := conn.Close(); err != nil {
+					c.LogMsg("[x] failed to close connection", err)
+				}
 				c.LogMsg("[←] close the connect at local:["+conn.LocalAddr().String()+"] and remote:["+conn.RemoteAddr().String()+"]", nil)
 				time.Sleep(time.Duration(c.Timeout) * time.Second)
 				return
@@ -175,8 +202,12 @@ func (c *ProxyRelayInstance) Port2host(allowPort string, targetAddress string, s
 				err = WriteProxyProtocolHeader(target, conn, c.ProxyProtocolVersion)
 				if err != nil {
 					c.LogMsg("[x] Write proxy protocol header failed: "+err.Error(), nil)
-					target.Close()
-					conn.Close()
+					if err := target.Close(); err != nil {
+						c.LogMsg("[x] failed to close target connection", err)
+					}
+					if err := conn.Close(); err != nil {
+						c.LogMsg("[x] failed to close connection", err)
+					}
 					c.LogMsg("[←] close the connect at local:["+conn.LocalAddr().String()+"] and remote:["+conn.RemoteAddr().String()+"]", nil)
 					time.Sleep(time.Duration(c.Timeout) * time.Second)
 					return
