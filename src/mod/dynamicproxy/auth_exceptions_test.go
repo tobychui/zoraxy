@@ -25,8 +25,12 @@ func newAuthExceptionHandler(t *testing.T, forwardResponseHeaders ...string) *Pr
 	}
 	if len(forwardResponseHeaders) > 0 {
 		// The forward auth router reads its response header list from the database
-		db.NewTable(forward.DatabaseTable)
-		db.Write(forward.DatabaseTable, forward.DatabaseKeyResponseHeaders, strings.Join(forwardResponseHeaders, ","))
+		if err := db.NewTable(forward.DatabaseTable); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Write(forward.DatabaseTable, forward.DatabaseKeyResponseHeaders, strings.Join(forwardResponseHeaders, ",")); err != nil {
+			t.Fatal(err)
+		}
 	}
 	t.Cleanup(func() { db.Close() })
 	l, err := logger.NewFmtLogger()

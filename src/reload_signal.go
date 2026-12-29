@@ -27,7 +27,7 @@ func SetupReloadHandler() (stop func()) {
 	go func() {
 		defer close(done)
 		for range c {
-			runProxyReload("SIGHUP")
+			_, _ = runProxyReload("SIGHUP") // it logs its own errors
 		}
 	}()
 	return func() {
