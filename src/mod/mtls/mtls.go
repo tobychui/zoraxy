@@ -27,9 +27,9 @@ import (
 )
 
 const (
-	ModeOff      = "off"      //Do not ask clients for a certificate
-	ModeOptional = "optional" //Verify the certificate if the client sends one, but do not require it
-	ModeRequired = "required" //Reject clients without a valid certificate
+	ModeOff      = "off"      // Do not ask clients for a certificate
+	ModeOptional = "optional" // Verify the certificate if the client sends one, but do not require it
+	ModeRequired = "required" // Reject clients without a valid certificate
 )
 
 var validCAName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._ -]{0,63}$`)
@@ -44,7 +44,7 @@ type CAInfo struct {
 	Expired     bool
 	IsCA        bool
 	CertCount   int
-	Fingerprint string //SHA-256 of the first certificate in the bundle
+	Fingerprint string // SHA-256 of the first certificate in the bundle
 }
 
 type Manager struct {
@@ -52,12 +52,12 @@ type Manager struct {
 	logger *logger.Logger
 
 	mu         sync.RWMutex
-	generation uint64 //Bumped whenever the CA store changes, use to invalidate cached TLS configs
+	generation uint64 // Bumped whenever the CA store changes, use to invalidate cached TLS configs
 	poolCache  map[string]*x509.CertPool
 }
 
 func NewManager(dir string, logger *logger.Logger) (*Manager, error) {
-	if err := os.MkdirAll(dir, 0775); err != nil {
+	if err := os.MkdirAll(dir, 0o775); err != nil {
 		return nil, err
 	}
 	return &Manager{
@@ -122,7 +122,7 @@ func (m *Manager) AddCA(name string, pemData []byte) error {
 		return err
 	}
 
-	//Re-encode so only the certificate blocks are persisted
+	// Re-encode so only the certificate blocks are persisted
 	var out []byte
 	for _, c := range certs {
 		out = append(out, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: c.Raw})...)
@@ -133,7 +133,7 @@ func (m *Manager) AddCA(name string, pemData []byte) error {
 	if _, err := os.Stat(path); err == nil {
 		return errors.New("a CA with this name already exists")
 	}
-	if err := os.WriteFile(path, out, 0644); err != nil {
+	if err := os.WriteFile(path, out, 0o644); err != nil {
 		return err
 	}
 	m.invalidateLocked()

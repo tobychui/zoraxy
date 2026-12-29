@@ -23,13 +23,13 @@ func TestChunkedResponseReachesClientBeforeUpstreamFinishes(t *testing.T) {
 		chunkBody  = "chunk"
 	)
 
-	//Upstream streams small chunks slowly and never sets a Content-Length
+	// Upstream streams small chunks slowly and never sets a Content-Length
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		io.Copy(io.Discard, r.Body)
+		_, _ = io.Copy(io.Discard, r.Body)
 		w.Header().Set("Content-Type", "application/zip")
 		w.WriteHeader(http.StatusOK)
 		for i := 0; i < chunkCount; i++ {
-			w.Write([]byte(chunkBody))
+			_, _ = w.Write([]byte(chunkBody))
 			w.(http.Flusher).Flush()
 			time.Sleep(chunkDelay)
 		}
@@ -41,14 +41,14 @@ func TestChunkedResponseReachesClientBeforeUpstreamFinishes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	//A flush interval far longer than the test would ever wait. If the streamed
-	//response is not detected, the chunks are batched behind this instead.
+	// A flush interval far longer than the test would ever wait. If the streamed
+	// response is not detected, the chunks are batched behind this instead.
 	proxy := dpcore.NewDynamicProxyCore(upstreamURL, "", &dpcore.DpcoreOptions{
 		FlushInterval: 10 * time.Second,
 	})
 
 	front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		proxy.ServeHTTP(w, r, &dpcore.ResponseRewriteRuleSet{
+		_, _ = proxy.ServeHTTP(w, r, &dpcore.ResponseRewriteRuleSet{
 			ProxyDomain:  upstreamURL.Host,
 			OriginalHost: r.Host,
 		})
@@ -60,24 +60,24 @@ func TestChunkedResponseReachesClientBeforeUpstreamFinishes(t *testing.T) {
 		t.Fatal(err)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept-Encoding", "gzip, deflate, br, zstd") //As a browser would send
+	req.Header.Set("Accept-Encoding", "gzip, deflate, br, zstd") // As a browser would send
 
 	start := time.Now()
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
-	//Time to the first byte of the body, which is what stalls in issue #1231
+	// Time to the first byte of the body, which is what stalls in issue #1231
 	buf := make([]byte, len(chunkBody))
 	if _, err := io.ReadFull(resp.Body, buf); err != nil {
 		t.Fatalf("reading first chunk: %v", err)
 	}
 	firstChunk := time.Since(start)
 
-	//The upstream runs for chunkCount*chunkDelay. Arriving well inside that window
-	//is only possible if the chunk was passed through rather than buffered.
+	// The upstream runs for chunkCount*chunkDelay. Arriving well inside that window
+	// is only possible if the chunk was passed through rather than buffered.
 	if firstChunk > chunkDelay-200*time.Millisecond {
 		t.Errorf("first chunk took %v, expected it to arrive promptly; the response is being buffered until the upstream finishes", firstChunk)
 	}

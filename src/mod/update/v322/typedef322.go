@@ -36,11 +36,11 @@ We need to merge both Authelia and Authentik into the Forward Auth provider, and
 */
 //The updated structure of the authentication provider
 type AuthenticationProviderV322 struct {
-	AuthMethod AuthMethod //The authentication method to use
+	AuthMethod AuthMethod // The authentication method to use
 	/* Basic Auth Settings */
-	BasicAuthCredentials    []*BasicAuthCredentials   //Basic auth credentials
-	BasicAuthExceptionRules []*BasicAuthExceptionRule //Path to exclude in a basic auth enabled proxy target
-	BasicAuthGroupIDs       []string                  //Group IDs that are allowed to access this endpoint
+	BasicAuthCredentials    []*BasicAuthCredentials   // Basic auth credentials
+	BasicAuthExceptionRules []*BasicAuthExceptionRule // Path to exclude in a basic auth enabled proxy target
+	BasicAuthGroupIDs       []string                  // Group IDs that are allowed to access this endpoint
 
 	/* Forward Auth Settings */
 	ForwardAuthURL                    string   // Full URL of the Forward Auth endpoint. Example: https://auth.example.com/api/authz/forward-auth
@@ -52,42 +52,42 @@ type AuthenticationProviderV322 struct {
 
 // A proxy endpoint record, a general interface for handling inbound routing
 type ProxyEndpointv322 struct {
-	ProxyType            ProxyType               //The type of this proxy, see const def
-	RootOrMatchingDomain string                  //Matching domain for host, also act as key
-	MatchingDomainAlias  []string                //A list of domains that alias to this rule
-	ActiveOrigins        []*loadbalance.Upstream //Activated Upstream or origin servers IP or domain to proxy to
-	InactiveOrigins      []*loadbalance.Upstream //Disabled Upstream or origin servers IP or domain to proxy to
-	UseStickySession     bool                    //Use stick session for load balancing
-	UseActiveLoadBalance bool                    //Use active loadbalancing, default passive
-	Disabled             bool                    //If the rule is disabled
+	ProxyType            ProxyType               // The type of this proxy, see const def
+	RootOrMatchingDomain string                  // Matching domain for host, also act as key
+	MatchingDomainAlias  []string                // A list of domains that alias to this rule
+	ActiveOrigins        []*loadbalance.Upstream // Activated Upstream or origin servers IP or domain to proxy to
+	InactiveOrigins      []*loadbalance.Upstream // Disabled Upstream or origin servers IP or domain to proxy to
+	UseStickySession     bool                    // Use stick session for load balancing
+	UseActiveLoadBalance bool                    // Use active loadbalancing, default passive
+	Disabled             bool                    // If the rule is disabled
 
-	//Inbound TLS/SSL Related
-	BypassGlobalTLS bool //Bypass global TLS setting options if TLS Listener enabled (parent.tlsListener != nil)
+	// Inbound TLS/SSL Related
+	BypassGlobalTLS bool // Bypass global TLS setting options if TLS Listener enabled (parent.tlsListener != nil)
 
-	//Virtual Directories
+	// Virtual Directories
 	VirtualDirectories []*VirtualDirectoryEndpoint
 
-	//Custom Headers
+	// Custom Headers
 	HeaderRewriteRules           *HeaderRewriteRules
-	EnableWebsocketCustomHeaders bool //Enable custom headers for websocket connections as well (default only http reqiests)
+	EnableWebsocketCustomHeaders bool // Enable custom headers for websocket connections as well (default only http reqiests)
 
-	//Authentication
+	// Authentication
 	AuthenticationProvider *AuthenticationProviderV322
 
 	// Rate Limiting
 	RequireRateLimit bool
 	RateLimit        int64 // Rate limit in requests per second
 
-	//Uptime Monitor
-	DisableUptimeMonitor bool //Disable uptime monitor for this endpoint
+	// Uptime Monitor
+	DisableUptimeMonitor bool // Disable uptime monitor for this endpoint
 
-	//Access Control
-	AccessFilterUUID string //Access filter ID
+	// Access Control
+	AccessFilterUUID string // Access filter ID
 
-	//Fallback routing logic (Special Rule Sets Only)
-	DefaultSiteOption int    //Fallback routing logic options
-	DefaultSiteValue  string //Fallback routing target, optional
+	// Fallback routing logic (Special Rule Sets Only)
+	DefaultSiteOption int    // Fallback routing logic options
+	DefaultSiteValue  string // Fallback routing target, optional
 
-	//Internal Logic Elements
+	// Internal Logic Elements
 	Tags []string // Tags for the proxy endpoint
 }

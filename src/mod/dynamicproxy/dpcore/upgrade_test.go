@@ -26,19 +26,19 @@ func newUpgradeUpstream(t *testing.T, respondUpType string) *httptest.Server {
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 
-		brw.WriteString("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: " + respondUpType + "\r\n\r\n")
-		brw.WriteString("SERVER-HELLO")
-		brw.Flush()
+		_, _ = brw.WriteString("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: " + respondUpType + "\r\n\r\n")
+		_, _ = brw.WriteString("SERVER-HELLO")
+		_ = brw.Flush()
 
-		conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+		_ = conn.SetReadDeadline(time.Now().Add(3 * time.Second))
 		buf := make([]byte, 64)
 		n, err := conn.Read(buf)
 		if err != nil {
 			return
 		}
-		conn.Write([]byte("ECHO:" + string(buf[:n])))
+		_, _ = conn.Write([]byte("ECHO:" + string(buf[:n])))
 	}))
 	t.Cleanup(srv.Close)
 	return srv
@@ -57,7 +57,7 @@ func newUpgradeProxy(t *testing.T, upstream string, rrr *ResponseRewriteRuleSet)
 		rules := *rrr
 		rules.ProxyDomain = target.Host
 		rules.OriginalHost = r.Host
-		core.ServeHTTP(w, r, &rules)
+		_, _ = core.ServeHTTP(w, r, &rules)
 	}))
 	t.Cleanup(srv.Close)
 	return srv
@@ -70,14 +70,14 @@ func dialUpgrade(t *testing.T, addr string, upType string) (net.Conn, *bufio.Rea
 	if err != nil {
 		t.Fatalf("failed to dial proxy: %v", err)
 	}
-	t.Cleanup(func() { conn.Close() })
+	t.Cleanup(func() { _ = conn.Close() })
 
 	_, err = conn.Write([]byte("POST /ts2021 HTTP/1.1\r\nHost: hs.example.com\r\nConnection: Upgrade\r\nUpgrade: " + upType + "\r\nContent-Length: 0\r\n\r\n"))
 	if err != nil {
 		t.Fatalf("failed to write upgrade request: %v", err)
 	}
 
-	conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+	_ = conn.SetReadDeadline(time.Now().Add(3 * time.Second))
 	br := bufio.NewReader(conn)
 	statusLine, err := br.ReadString('\n')
 	if err != nil {
@@ -127,7 +127,7 @@ func TestUpgradeTunnelsBidirectionally(t *testing.T) {
 				t.Fatalf("failed to write after upgrade: %v", err)
 			}
 
-			conn.SetReadDeadline(time.Now().Add(3 * time.Second))
+			_ = conn.SetReadDeadline(time.Now().Add(3 * time.Second))
 			echo := make([]byte, len("ECHO:CLIENT-HELLO"))
 			if _, err := br.Read(echo); err != nil {
 				t.Fatalf("upstream did not echo client bytes, tunnel is not bidirectional: %v", err)
@@ -154,7 +154,7 @@ func TestNonUpgradeRequestIsUnaffected(t *testing.T) {
 		if r.Header.Get("Upgrade") != "" {
 			t.Errorf("unexpected upgrade header on a plain request: %q", r.Header.Get("Upgrade"))
 		}
-		w.Write([]byte("plain response"))
+		_, _ = w.Write([]byte("plain response"))
 	}))
 	defer upstream.Close()
 
@@ -163,7 +163,7 @@ func TestNonUpgradeRequestIsUnaffected(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to send plain request: %v", err)
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("expected 200 for a plain request, got %d", res.StatusCode)
@@ -212,7 +212,7 @@ func TestUpgradeIsBlockedByDefault(t *testing.T) {
 
 func TestUpgradeGateAllowsPlainRequest(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("plain response"))
+		_, _ = w.Write([]byte("plain response"))
 	}))
 	defer upstream.Close()
 
@@ -221,7 +221,7 @@ func TestUpgradeGateAllowsPlainRequest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to send plain request: %v", err)
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("expected a plain request to be unaffected by the upgrade gate, got %d", res.StatusCode)

@@ -8,6 +8,7 @@ import (
 	"imuslab.com/zoraxy/mod/auth"
 	"imuslab.com/zoraxy/mod/netutils"
 	"imuslab.com/zoraxy/mod/pathmatch"
+	"imuslab.com/zoraxy/mod/utils"
 )
 
 /*
@@ -46,6 +47,12 @@ func handleAuthProviderRouting(sep *ProxyEndpoint, w http.ResponseWriter, r *htt
 			return true
 		}
 	case AuthMethodForward:
+		if zorxAuthExceptionMatched(sep.AuthenticationProvider.ZorxAuthExceptionRules, r) {
+			// Exempt by an exception rule, skip the forward auth round trip.
+			// The client skipped the login, so drop any identity headers it sent
+			h.Parent.Option.ForwardAuthRouter.ClearResponseHeaders(r)
+			return false
+		}
 		err := h.handleForwardAuth(w, r)
 		if err != nil {
 			if sep.shouldLogRequest(false) {
@@ -55,6 +62,10 @@ func handleAuthProviderRouting(sep *ProxyEndpoint, w http.ResponseWriter, r *htt
 			return true
 		}
 	case AuthMethodOauth2:
+		if zorxAuthExceptionMatched(sep.AuthenticationProvider.ZorxAuthExceptionRules, r) {
+			// Exempt by an exception rule, skip the OAuth2 login redirect
+			return false
+		}
 		err := h.handleOAuth2Auth(w, r)
 		if err != nil {
 			if sep.shouldLogRequest(false) {
@@ -74,13 +85,13 @@ func handleAuthProviderRouting(sep *ProxyEndpoint, w http.ResponseWriter, r *htt
 		}
 	}
 
-	//No authentication provider, do not need to handle
+	// No authentication provider, do not need to handle
 	return false
 }
 
 /* Basic Auth */
 func (h *ProxyHandler) handleBasicAuthRouting(w http.ResponseWriter, r *http.Request, pe *ProxyEndpoint) error {
-	//Wrapper for oop style
+	// Wrapper for oop style
 	return handleBasicAuth(w, r, pe)
 }
 
@@ -98,7 +109,12 @@ func basicAuthExceptionMatched(pe *ProxyEndpoint, r *http.Request) bool {
 		exceptionType := exceptionRule.RuleType
 		switch exceptionType {
 		case AuthExceptionType_Paths:
-			//Path matching is case sensitive unless the rule opts out of it
+			if exceptionRule.RFC2396PathMatching && pathmatch.RequestPathIsAmbiguous(requestTarget) {
+				// An RFC 2396 backend may serve a path outside this prefix, e.g. Tomcat
+				// serves "/public/..;/admin" as "/admin", so the exception cannot apply
+				continue
+			}
+			// Path matching is case sensitive unless the rule opts out of it
 			matched := pathmatch.RequestPathWithinPrefix(requestTarget, exceptionRule.PathPrefix)
 			if exceptionRule.CaseInsensitive {
 				matched = pathmatch.RequestPathWithinPrefixFold(requestTarget, exceptionRule.PathPrefix)
@@ -135,11 +151,23 @@ func basicAuthExceptionMatched(pe *ProxyEndpoint, r *http.Request) bool {
 				}
 			}
 		default:
-			//Unknown exception type, skip this rule
+			// Unknown exception type, skip this rule
 			continue
 		}
 	}
 	return false
+}
+
+// setBasicAuthIdentityHeaders sets the X-Remote-User header to the authenticated user.
+func setBasicAuthIdentityHeaders(r *http.Request, user string) {
+	names := []string{"X-Remote-User", "Remote-User"}
+	for name := range r.Header {
+		if utils.HeaderNameIn(name, names) {
+			r.Header[name] = []string{user}
+		}
+	}
+	utils.ProtectFromHopByHop(r.Header, names)
+	r.Header.Set("X-Remote-User", user)
 }
 
 // Handle basic auth logic
@@ -153,19 +181,19 @@ func handleBasicAuth(w http.ResponseWriter, r *http.Request, pe *ProxyEndpoint) 
 	if !ok {
 		w.Header().Set("WWW-Authenticate", `Basic realm="Restricted"`)
 		w.WriteHeader(401)
-		w.Write([]byte("401 - Unauthorized"))
+		_, _ = w.Write([]byte("401 - Unauthorized"))
 		return errors.New("unauthorized")
 	}
 
-	//Check for the credentials to see if there is one matching
+	// Check for the credentials to see if there is one matching
 	hashedPassword := auth.Hash(p)
 	matchingFound := false
 	for _, cred := range pe.AuthenticationProvider.BasicAuthCredentials {
 		if u == cred.Username && hashedPassword == cred.PasswordHash {
 			matchingFound = true
 
-			//Set the X-Remote-User header
-			r.Header.Set("X-Remote-User", u)
+			// Set the X-Remote-User header, replacing any alternative spelling of it
+			setBasicAuthIdentityHeaders(r, u)
 			break
 		}
 	}
@@ -173,7 +201,7 @@ func handleBasicAuth(w http.ResponseWriter, r *http.Request, pe *ProxyEndpoint) 
 	if !matchingFound {
 		w.Header().Set("WWW-Authenticate", `Basic realm="Restricted"`)
 		w.WriteHeader(401)
-		w.Write([]byte("401 - Unauthorized"))
+		_, _ = w.Write([]byte("401 - Unauthorized"))
 		return errors.New("unauthorized")
 	}
 

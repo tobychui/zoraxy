@@ -16,7 +16,7 @@ import (
 )
 
 type Database struct {
-	Db          interface{} //This will be nil on openwrt, leveldb.DB on x64 platforms or bolt.DB on other platforms
+	Db          any // This will be nil on openwrt, leveldb.DB on x64 platforms or bolt.DB on other platforms
 	BackendType dbinc.BackendType
 	Backend     dbinc.Backend
 }
@@ -30,17 +30,17 @@ func NewDatabase(dbfile string, backendType dbinc.BackendType) (*Database, error
 
 // Get the recommended backend type for the current system
 func GetRecommendedBackendType() dbinc.BackendType {
-	//Check if the system is running on RISCV hardware
+	// Check if the system is running on RISCV hardware
 	if runtime.GOARCH == "riscv64" {
-		//RISCV hardware, currently only support FS emulated database
+		// RISCV hardware, currently only support FS emulated database
 		return dbinc.BackendFSOnly
 	} else if runtime.GOOS == "windows" || (runtime.GOOS == "linux" && runtime.GOARCH == "amd64") {
-		//Powerful hardware
+		// Powerful hardware
 		return dbinc.BackendBoltDB
 		//return dbinc.BackendLevelDB
 	}
 
-	//Default to BoltDB, the safest option
+	// Default to BoltDB, the safest option
 	return dbinc.BackendBoltDB
 }
 
@@ -79,7 +79,7 @@ Write to database with given tablename and key. Example Usage:
 
 err := sysdb.Write("MyTable", "username/message",thisDemo);
 */
-func (d *Database) Write(tableName string, key string, value interface{}) error {
+func (d *Database) Write(tableName string, key string, value any) error {
 	return d.write(tableName, key, value)
 }
 
@@ -93,7 +93,7 @@ func (d *Database) Write(tableName string, key string, value interface{}) error 
 	err := sysdb.Read("MyTable", "username/message",&thisDemo);
 */
 
-func (d *Database) Read(tableName string, key string, assignee interface{}) error {
+func (d *Database) Read(tableName string, key string, assignee any) error {
 	return d.read(tableName, key, assignee)
 }
 
@@ -136,6 +136,12 @@ func (d *Database) Delete(tableName string, key string) error {
 
 func (d *Database) ListTable(tableName string) ([][][]byte, error) {
 	return d.listTable(tableName)
+}
+
+// ListKeys returns only the keys of a table. Use this instead of ListTable
+// when the values are large or when the table is modified while looping
+func (d *Database) ListKeys(tableName string) ([]string, error) {
+	return d.listKeys(tableName)
 }
 
 /*

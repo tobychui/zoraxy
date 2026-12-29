@@ -11,20 +11,20 @@ import (
 
 func (s *Store) search(ip string) string {
 	if strings.Contains(ip, ",") {
-		//This is a CF proxied request. We only need the front part
-		//Example 219.71.102.145, 172.71.139.178
+		// This is a CF proxied request. We only need the front part
+		// Example 219.71.102.145, 172.71.139.178
 		ip = strings.Split(ip, ",")[0]
 		ip = strings.TrimSpace(ip)
 	}
 
-	//Get the current dataset snapshot, it might be swapped out by a
-	//database update while this lookup is running
+	// Get the current dataset snapshot, it might be swapped out by a
+	// database update while this lookup is running
 	dataset := s.dataset.Load()
 	if dataset == nil {
 		return ""
 	}
 
-	//Search in geotrie tree
+	// Search in geotrie tree
 	cc := ""
 	if netutils.IsIPv6(ip) {
 		if dataset.geotrieIpv6 == nil {

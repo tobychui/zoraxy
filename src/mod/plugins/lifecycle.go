@@ -25,20 +25,20 @@ func (m *Manager) StartPlugin(pluginID string) error {
 		return err
 	}
 
-	//Get the plugin Entry point
+	// Get the plugin Entry point
 	pluginEntryPoint, err := m.GetPluginEntryPoint(thisPlugin.RootDir)
 	if err != nil {
-		//Plugin removed after introspect?
+		// Plugin removed after introspect?
 		return err
 	}
 
-	//Get the absolute path of the plugin entry point to prevent messing up with the cwd
+	// Get the absolute path of the plugin entry point to prevent messing up with the cwd
 	absolutePath, err := filepath.Abs(pluginEntryPoint)
 	if err != nil {
 		return err
 	}
 
-	//Prepare plugin start configuration
+	// Prepare plugin start configuration
 	pluginConfiguration := zoraxyPlugin.ConfigureSpec{
 		Port:         getRandomPortNumber(),
 		RuntimeConst: *m.Options.SystemConst,
@@ -57,7 +57,7 @@ func (m *Manager) StartPlugin(pluginID string) error {
 
 	js, _ := json.Marshal(pluginConfiguration)
 
-	//Start the plugin with given configuration
+	// Start the plugin with given configuration
 	m.Log("Starting plugin "+thisPlugin.Spec.Name+" at :"+strconv.Itoa(pluginConfiguration.Port), nil)
 	cmd := exec.Command(absolutePath, "-configure="+string(js))
 	cmd.Dir = filepath.Dir(absolutePath)
@@ -79,7 +79,7 @@ func (m *Manager) StartPlugin(pluginID string) error {
 	// may already belong to a newer process after a restart.
 	pid := cmd.Process.Pid
 
-	//Create a goroutine to handle the STDOUT of the plugin
+	// Create a goroutine to handle the STDOUT of the plugin
 	go func() {
 		buf := make([]byte, 1)
 		lineBuf := ""
@@ -105,7 +105,7 @@ func (m *Manager) StartPlugin(pluginID string) error {
 		}
 	}()
 
-	//Create a goroutine to handle the STDERR of the plugin
+	// Create a goroutine to handle the STDERR of the plugin
 	go func() {
 		buf := make([]byte, 1)
 		lineBuf := ""
@@ -131,23 +131,23 @@ func (m *Manager) StartPlugin(pluginID string) error {
 		}
 	}()
 
-	//Create a goroutine to wait for the plugin to exit
+	// Create a goroutine to wait for the plugin to exit
 	go func() {
 		err := cmd.Wait()
 		if err != nil {
-			//In theory this should not happen except for a crash
+			// In theory this should not happen except for a crash
 			m.Log("plugin "+thisPlugin.Spec.ID+" encounted a fatal error. Disabling plugin...", err)
 
-			//Set the plugin state to disabled
+			// Set the plugin state to disabled
 			thisPlugin.Enabled = false
 
-			//Generate a new static forwarder radix tree
+			// Generate a new static forwarder radix tree
 			m.UpdateTagsToPluginMaps()
 			return
 		}
 	}()
 
-	//Create a UI forwarder if the plugin has UI
+	// Create a UI forwarder if the plugin has UI
 	err = m.StartUIHandlerForPlugin(thisPlugin, pluginConfiguration.Port)
 	if err != nil {
 		return err
@@ -174,12 +174,12 @@ func (m *Manager) StartPlugin(pluginID string) error {
 		}
 	}
 
-	//Create a new static forwarder router for each of the static capture paths
+	// Create a new static forwarder router for each of the static capture paths
 	thisPlugin.StartAllStaticPathRouters()
 
-	//If the plugin contains dynamic capture, create a dynamic capture handler
+	// If the plugin contains dynamic capture, create a dynamic capture handler
 	if thisPlugin.AcceptDynamicRoute() {
-		thisPlugin.StartDynamicForwardRouter()
+		_ = thisPlugin.StartDynamicForwardRouter()
 	}
 
 	return nil
@@ -242,7 +242,7 @@ func (m *Manager) StopPlugin(pluginID string) error {
 		return err
 	}
 
-	//Make a GET request to plugin ui path /term to gracefully stop the plugin
+	// Make a GET request to plugin ui path /term to gracefully stop the plugin
 	if thisPlugin.uiProxy != nil {
 		uiRelativePath := thisPlugin.Spec.UIPath
 		if !strings.HasPrefix(uiRelativePath, "/") {
@@ -258,7 +258,7 @@ func (m *Manager) StopPlugin(pluginID string) error {
 			// Plugin does not support termination request, do it the hard way
 			m.Log("Plugin "+thisPlugin.Spec.ID+" termination request failed. Force shutting down", nil)
 		} else {
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			if resp.StatusCode != http.StatusOK {
 				if resp.StatusCode == http.StatusNotFound {
 					m.Log("Plugin "+thisPlugin.Spec.ID+" does not support termination request", nil)
@@ -270,17 +270,17 @@ func (m *Manager) StopPlugin(pluginID string) error {
 	}
 
 	if runtime.GOOS == "windows" && thisPlugin.process != nil {
-		//There is no SIGTERM in windows, kill the process directly
+		// There is no SIGTERM in windows, kill the process directly
 		time.Sleep(300 * time.Millisecond)
-		thisPlugin.process.Process.Kill()
+		_ = thisPlugin.process.Process.Kill()
 	} else {
-		//Send SIGTERM to the plugin process, if it is still running
+		// Send SIGTERM to the plugin process, if it is still running
 		err = thisPlugin.process.Process.Signal(syscall.SIGTERM)
 		if err != nil {
 			m.Log("Failed to send Interrupt signal to plugin "+thisPlugin.Spec.Name+": "+err.Error(), nil)
 		}
 
-		//Wait for the plugin to stop
+		// Wait for the plugin to stop
 		for range 5 {
 			time.Sleep(1 * time.Second)
 			if thisPlugin.process.ProcessState != nil && thisPlugin.process.ProcessState.Exited() {
@@ -290,22 +290,22 @@ func (m *Manager) StopPlugin(pluginID string) error {
 		}
 		if thisPlugin.process.ProcessState == nil || !thisPlugin.process.ProcessState.Exited() {
 			m.Log("Plugin "+thisPlugin.Spec.Name+" failed to stop gracefully, killing it", nil)
-			thisPlugin.process.Process.Kill()
+			_ = thisPlugin.process.Process.Kill()
 		}
 	}
 
-	//Remove the UI proxy
+	// Remove the UI proxy
 	thisPlugin.uiProxy = nil
 	thisPlugin.Enabled = false
 	thisPlugin.StopAllStaticPathRouters()
 	thisPlugin.StopDynamicForwardRouter()
 
-	//Clean up API key
+	// Clean up API key
 	err = m.Options.APIKeyManager.RevokeAPIKeysForPlugin(thisPlugin.Spec.ID)
 	if err != nil {
 		m.Log("Failed to revoke API keys for plugin "+thisPlugin.Spec.Name, err)
 	}
-	//Unsubscribe from all events
+	// Unsubscribe from all events
 	err = eventsystem.Publisher.UnregisterSubscriber(eventsystem.ListenerID(thisPlugin.Spec.ID))
 	if err != nil {
 		m.Log("Failed to unsubscribe plugin "+thisPlugin.Spec.Name+" from events", err)

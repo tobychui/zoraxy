@@ -10,11 +10,13 @@ import (
 	"imuslab.com/zoraxy/mod/plugins/zoraxy_plugin/events"
 )
 
-type ListenerID string
-type Listener interface {
-	Notify(event events.Event) error
-	GetID() ListenerID
-}
+type (
+	ListenerID string
+	Listener   interface {
+		Notify(event events.Event) error
+		GetID() ListenerID
+	}
+)
 
 // eventManager manages event subscriptions and dispatching events to listeners
 type eventManager struct {
@@ -171,7 +173,7 @@ func (em *eventManager) emitTo(listenerIDs []ListenerID, event events.Event) {
 	// Unregister any listeners that no longer exist, asynchronously
 	go func() {
 		for _, id := range listenersToUnregister {
-			em.UnregisterSubscriber(id)
+			_ = em.UnregisterSubscriber(id)
 		}
 	}()
 }

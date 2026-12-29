@@ -1,901 +1,1169 @@
-<!DOCTYPE html>
+<!doctype html>
 <html>
-    <head>
-        <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="viewport" content="user-scalable=no, width=device-width, initial-scale=1, maximum-scale=1"/>
-        <meta charset="UTF-8">
-        <meta name="theme-color" content="#4b75ff">
-        <meta name="zoraxy.csrf.Token" content="{{.csrfToken}}">
-        <link rel="icon" type="image/png" href="./favicon.png" />
-        <title>Control Panel | Zoraxy</title>
-        <link rel="stylesheet" href="script/semantic/semantic.min.css">
-        <script src="script/jquery-3.6.0.min.js"></script>
-        <script src="script/semantic/semantic.min.js"></script>
-        <script src="script/tablesort.js"></script>
-        <script src="script/countryCode.js"></script>
-        <script src="script/chart.js"></script>
-        <script src="script/utils.js"></script>
-        <link rel="stylesheet" href="script/jsvectormap/jsvectormap.min.css">
-        <script src="script/jsvectormap/jsvectormap.min.js"></script>
-        <script src="script/jsvectormap/world.js"></script>
-        <link rel="stylesheet" href="main.css">
-        <link rel="stylesheet" href="darktheme.css">
-    </head>
-    <body>
-        <script src="script/darktheme.js"></script>
-        <div class="menubar">
-            <div class="item">
-                <img class="logo" src="img/logo.svg">
-            </div>
+  <head>
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="viewport"
+      content="user-scalable=no, width=device-width, initial-scale=1, maximum-scale=1"
+    />
+    <meta charset="UTF-8" />
+    <meta name="theme-color" content="#4b75ff" />
+    <meta name="zoraxy.csrf.Token" content="{{.csrfToken}}" />
+    <link rel="icon" type="image/png" href="./favicon.png" />
+    <title>Control Panel | Zoraxy</title>
+    <link rel="stylesheet" href="script/semantic/semantic.min.css" />
+    <script src="script/jquery-3.6.0.min.js"></script>
+    <script src="script/semantic/semantic.min.js"></script>
+    <script src="script/tablesort.js"></script>
+    <script src="script/countryCode.js"></script>
+    <script src="script/chart.js"></script>
+    <script src="script/utils.js"></script>
+    <link rel="stylesheet" href="script/jsvectormap/jsvectormap.min.css" />
+    <script src="script/jsvectormap/jsvectormap.min.js"></script>
+    <script src="script/jsvectormap/world.js"></script>
+    <link rel="stylesheet" href="main.css" />
+    <link rel="stylesheet" href="darktheme.css" />
+  </head>
+  <body>
+    <script src="script/darktheme.js"></script>
+    <div class="menubar">
+      <div class="item">
+        <img class="logo" src="img/logo.svg" />
+      </div>
 
-            <div class="ui right floated buttons menutoggle" style="padding-top: 2px;">
-                <button id="sidemenuBtn" class="ui basic icon button" onclick="$('.toolbar').fadeToggle('fast');"><i class="content icon"></i></button>
+      <div class="ui right floated buttons menutoggle" style="padding-top: 2px">
+        <button
+          id="sidemenuBtn"
+          class="ui basic icon button"
+          onclick="$('.toolbar').fadeToggle('fast')"
+        >
+          <i class="content icon"></i>
+        </button>
+      </div>
+      <div
+        id="logoutButtonWrapper"
+        class="ui right floated buttons"
+        style="padding-top: 2px; padding-right: 0.4em"
+      >
+        <button class="ui basic white icon button" onclick="logout()">
+          <i class="sign-out icon"></i>
+        </button>
+      </div>
+      <div
+        id="themeModeSelector"
+        class="ui right floated icon buttons"
+        style="margin-top: 2px; margin-right: 0.4em"
+      >
+        <button
+          class="ui icon button themeModeButton"
+          data-theme-mode="light"
+          title="Light theme"
+          onclick="selectThemeMode('light')"
+        >
+          <i class="sun icon"></i>
+        </button>
+        <button
+          class="ui icon button themeModeButton"
+          data-theme-mode="dark"
+          title="Dark theme"
+          onclick="selectThemeMode('dark')"
+        >
+          <i class="moon icon"></i>
+        </button>
+        <button
+          class="ui icon button themeModeButton"
+          data-theme-mode="system"
+          title="Follow system theme"
+          onclick="selectThemeMode('system')"
+        >
+          <i class="desktop icon"></i>
+        </button>
+      </div>
+    </div>
+    <div class="wrapper">
+      <div class="toolbar">
+        <div id="mainmenu" class="ui secondary vertical menu">
+          <!-- Recent Items Section -->
+          <div
+            class="recent-section-header menugroup-header"
+            onclick="toggleMenuGroup('recent')"
+          >
+            <img
+              class="menugroup-icon theme-icon-light"
+              src="img/icons/recent_black.svg"
+              alt="Recent"
+            />
+            <img
+              class="menugroup-icon theme-icon-dark"
+              src="img/icons/recent_white.svg"
+              alt="Recent"
+            />
+            <span style="flex: 1; margin-left: 0.35em">Recent</span>
+            <i
+              class="chevron down icon menugroup-chevron"
+              id="chevron-recent"
+            ></i>
+          </div>
+          <div id="group-recent">
+            <div class="recent-empty-hint">No recent items</div>
+          </div>
+          <div class="ui divider recent-section-divider"></div>
+
+          <a class="item" tag="qstart">
+            <i class="simplistic magic icon"></i>Quick Start
+          </a>
+          <a class="item active" tag="status">
+            <i class="simplistic info circle icon"></i>Status
+          </a>
+          <a class="item" tag="globalsettings">
+            <i class="arrow alternate circle right icon"></i>Ingress
+          </a>
+          <a class="item" tag="setroot">
+            <i class="simplistic home icon"></i> Default Site
+          </a>
+
+          <!-- Reverse Proxy Group -->
+          <div class="menugroup-container">
+            <div
+              class="menugroup-header"
+              onclick="toggleMenuGroup('reverseproxy')"
+            >
+              <img
+                class="menugroup-icon theme-icon-light"
+                src="img/icons/proxy_black.svg"
+                alt="Reverse Proxy"
+              />
+              <img
+                class="menugroup-icon theme-icon-dark"
+                src="img/icons/proxy_white.svg"
+                alt="Reverse Proxy"
+              />
+              <span>Reverse Proxy</span>
+              <i
+                class="chevron down icon menugroup-chevron"
+                id="chevron-reverseproxy"
+              ></i>
             </div>
-            <div id="logoutButtonWrapper" class="ui right floated buttons" style="padding-top: 2px; padding-right: 0.4em;">
-                <button class="ui basic white icon button" onclick="logout();"><i class="sign-out icon"></i></button>
+            <div class="menugroup-items" id="group-reverseproxy">
+              <a class="item" tag="httprp" tab_group="reverseproxy">
+                <i class="simplistic sitemap icon"></i> HTTP Proxy
+              </a>
+              <a class="item" tag="vdir" tab_group="reverseproxy">
+                <i class="simplistic folder icon"></i> Virtual Directory
+              </a>
+              <a class="item" tag="rules" tab_group="reverseproxy">
+                <i class="simplistic plus square icon"></i> Create Proxy Rule
+              </a>
+              <a class="item" tag="streamproxy" tab_group="reverseproxy">
+                <i class="simplistic exchange icon"></i> Stream Proxy
+              </a>
             </div>
-            <div id="themeModeSelector" class="ui right floated icon buttons" style="margin-top: 2px; margin-right: 0.4em;">
-                <button class="ui icon button themeModeButton" data-theme-mode="light" title="Light theme" onclick="selectThemeMode('light');"><i class="sun icon"></i></button>
-                <button class="ui icon button themeModeButton" data-theme-mode="dark" title="Dark theme" onclick="selectThemeMode('dark');"><i class="moon icon"></i></button>
-                <button class="ui icon button themeModeButton" data-theme-mode="system" title="Follow system theme" onclick="selectThemeMode('system');"><i class="desktop icon"></i></button>
+          </div>
+
+          <!-- Access & Connections Group -->
+          <div class="menugroup-container">
+            <div
+              class="menugroup-header"
+              onclick="toggleMenuGroup('accessconn')"
+            >
+              <img
+                class="menugroup-icon theme-icon-light"
+                src="img/icons/access_black.svg"
+                alt="Access and Connections"
+              />
+              <img
+                class="menugroup-icon theme-icon-dark"
+                src="img/icons/access_white.svg"
+                alt="Access and Connections"
+              />
+              <span>Access & Connections</span>
+              <i
+                class="chevron down icon menugroup-chevron"
+                id="chevron-accessconn"
+              ></i>
             </div>
+            <div class="menugroup-items" id="group-accessconn">
+              <a class="item" tag="redirectset" tab_group="accessconn">
+                <i class="simplistic level up alternate icon"></i> Redirection
+              </a>
+              <a class="item" tag="access" tab_group="accessconn">
+                <i class="simplistic ban icon"></i> Access Control
+              </a>
+              <a class="item" tag="trustproxy" tab_group="accessconn">
+                <i class="shield alternate icon"></i> Trusted Proxy
+              </a>
+            </div>
+          </div>
+
+          <!-- Security Group -->
+          <div class="menugroup-container">
+            <div class="menugroup-header" onclick="toggleMenuGroup('security')">
+              <img
+                class="menugroup-icon theme-icon-light"
+                src="img/icons/security_black.svg"
+                alt="Security"
+              />
+              <img
+                class="menugroup-icon theme-icon-dark"
+                src="img/icons/security_white.svg"
+                alt="Security"
+              />
+              <span>Security</span>
+              <i
+                class="chevron down icon menugroup-chevron"
+                id="chevron-security"
+              ></i>
+            </div>
+            <div class="menugroup-items" id="group-security">
+              <a class="item" tag="cert" tab_group="security">
+                <i class="simplistic lock icon"></i> TLS / SSL certificates
+              </a>
+              <a class="item" tag="acme" tab_group="security">
+                <i class="simplistic asterisk icon"></i> ACME Client
+              </a>
+              <a class="item" tag="mtls" tab_group="security">
+                <i class="simplistic id card icon"></i> mTLS
+              </a>
+              <a class="item" tag="sso" tab_group="security">
+                <i class="simplistic user circle icon"></i> SSO / OAuth2
+              </a>
+            </div>
+          </div>
+
+          <!-- Services Group -->
+          <div class="menugroup-container">
+            <div class="menugroup-header" onclick="toggleMenuGroup('services')">
+              <img
+                class="menugroup-icon theme-icon-light"
+                src="img/icons/service_black.svg"
+                alt="Services"
+              />
+              <img
+                class="menugroup-icon theme-icon-dark"
+                src="img/icons/service_white.svg"
+                alt="Services"
+              />
+              <span>Services</span>
+              <i
+                class="chevron down icon menugroup-chevron"
+                id="chevron-services"
+              ></i>
+            </div>
+            <div class="menugroup-items" id="group-services">
+              <a class="item" tag="webserv" tab_group="services">
+                <i class="simplistic globe icon"></i> Static Web Server
+              </a>
+              <a class="item" tag="utm" tab_group="services">
+                <i class="simplistic time icon"></i> Uptime Monitor
+              </a>
+            </div>
+          </div>
+
+          <!-- Networking Group -->
+          <div class="menugroup-container">
+            <div
+              class="menugroup-header"
+              onclick="toggleMenuGroup('networking')"
+            >
+              <img
+                class="menugroup-icon theme-icon-light"
+                src="img/icons/lan_black.svg"
+                alt="Networking"
+              />
+              <img
+                class="menugroup-icon theme-icon-dark"
+                src="img/icons/lan_white.svg"
+                alt="Networking"
+              />
+              <span>Networking</span>
+              <i
+                class="chevron down icon menugroup-chevron"
+                id="chevron-networking"
+              ></i>
+            </div>
+            <div class="menugroup-items" id="group-networking">
+              <a class="item" tag="networktool" tab_group="networking">
+                <i class="simplistic terminal icon"></i> Network Tools
+              </a>
+              <a class="item" tag="iface" tab_group="networking">
+                <i class="wifi icon"></i> Network Interfaces
+              </a>
+            </div>
+          </div>
+
+          <!-- Others Group -->
+          <div class="menugroup-container">
+            <div class="menugroup-header" onclick="toggleMenuGroup('others')">
+              <img
+                class="menugroup-icon theme-icon-light"
+                src="img/icons/others_black.svg"
+                alt="Others"
+              />
+              <img
+                class="menugroup-icon theme-icon-dark"
+                src="img/icons/others_white.svg"
+                alt="Others"
+              />
+              <span>Others</span>
+              <i
+                class="chevron down icon menugroup-chevron"
+                id="chevron-others"
+              ></i>
+            </div>
+            <div class="menugroup-items" id="group-others">
+              <a class="item" tag="stats" tab_group="others">
+                <i class="simplistic database icon"></i> Statistical Analysis
+              </a>
+              <a class="item" tag="errorpages" tab_group="others">
+                <i class="simplistic file code outline icon"></i> Error Pages
+              </a>
+              <a class="item" tag="utils" tab_group="others">
+                <i class="simplistic paperclip icon"></i> Utilities
+              </a>
+            </div>
+          </div>
+          <div class="ui divider"></div>
+          <!-- App Store -->
+          <a class="item" tag="appstore">
+            <i class="simplistic shopping bag icon"></i> App Store
+          </a>
+          <!-- Plugin Manager -->
+          <a class="item" tag="plugins">
+            <i class="simplistic puzzle piece icon"></i> Plugin Manager
+          </a>
+          <!-- Installed Plugins -->
+          <cx id="pluginMenu">
+            <a
+              class="item"
+              style="pointer-events: none; user-select: none; opacity: 0.6"
+            >
+              <i class="green circle check icon"></i> No Plugins Installed
+            </a>
+          </cx>
+          <!-- Add more components here -->
         </div>
-        <div class="wrapper">
-            <div class="toolbar">
-                <div id="mainmenu" class="ui secondary vertical menu">
-                    <!-- Recent Items Section -->
-                    <div class="recent-section-header menugroup-header" onclick="toggleMenuGroup('recent')">
-                        <img class="menugroup-icon theme-icon-light" src="img/icons/recent_black.svg" alt="Recent">
-                        <img class="menugroup-icon theme-icon-dark" src="img/icons/recent_white.svg" alt="Recent">
-                        <span style="flex:1; margin-left:0.35em;">Recent</span>
-                        <i class="chevron down icon menugroup-chevron" id="chevron-recent"></i>
-                    </div>
-                    <div id="group-recent">
-                        <div class="recent-empty-hint">No recent items</div>
-                    </div>
-                    <div class="ui divider recent-section-divider"></div>
+      </div>
+      <div class="contentWindow">
+        <!-- Quick Start -->
+        <div id="qstart" class="functiontab" target="quickstart.html"></div>
 
-                    <a class="item" tag="qstart">
-                        <i class="simplistic magic icon"></i>Quick Start
-                    </a>
-                    <a class="item active" tag="status">
-                        <i class="simplistic info circle icon"></i>Status
-                    </a>
-                    <a class="item" tag="globalsettings">
-                        <i class="arrow alternate circle right icon"></i>Ingress
-                    </a>
-                    <a class="item" tag="setroot">
-                        <i class="simplistic home icon"></i> Default Site
-                    </a>
-
-                    <!-- Reverse Proxy Group -->
-                    <div class="menugroup-container">
-                        <div class="menugroup-header" onclick="toggleMenuGroup('reverseproxy')">
-                            <img class="menugroup-icon theme-icon-light" src="img/icons/proxy_black.svg" alt="Reverse Proxy">
-                            <img class="menugroup-icon theme-icon-dark" src="img/icons/proxy_white.svg" alt="Reverse Proxy">
-                            <span>Reverse Proxy</span>
-                            <i class="chevron down icon menugroup-chevron" id="chevron-reverseproxy"></i>
-                        </div>
-                        <div class="menugroup-items" id="group-reverseproxy">
-                            <a class="item" tag="httprp" tab_group="reverseproxy">
-                                <i class="simplistic sitemap icon"></i> HTTP Proxy
-                            </a>
-                            <a class="item" tag="vdir" tab_group="reverseproxy">
-                                <i class="simplistic folder icon"></i> Virtual Directory
-                            </a>
-                            <a class="item" tag="rules" tab_group="reverseproxy">
-                                <i class="simplistic plus square icon"></i> Create Proxy Rule
-                            </a>
-                            <a class="item" tag="streamproxy" tab_group="reverseproxy">
-                                <i class="simplistic exchange icon"></i> Stream Proxy
-                            </a>
-                        </div>
-                    </div>
-
-                    <!-- Access & Connections Group -->
-                    <div class="menugroup-container">
-                        <div class="menugroup-header" onclick="toggleMenuGroup('accessconn')">
-                            <img class="menugroup-icon theme-icon-light" src="img/icons/access_black.svg" alt="Access and Connections">
-                            <img class="menugroup-icon theme-icon-dark" src="img/icons/access_white.svg" alt="Access and Connections">
-                            <span>Access & Connections</span>
-                            <i class="chevron down icon menugroup-chevron" id="chevron-accessconn"></i>
-                        </div>
-                        <div class="menugroup-items" id="group-accessconn">
-                            <a class="item" tag="redirectset" tab_group="accessconn">
-                                <i class="simplistic level up alternate icon"></i> Redirection
-                            </a>
-                            <a class="item" tag="access" tab_group="accessconn">
-                                <i class="simplistic ban icon"></i> Access Control
-                            </a>
-                             <a class="item" tag="trustproxy" tab_group="accessconn">
-                                <i class="shield alternate icon"></i> Trusted Proxy
-                            </a>
-                        </div>
-                    </div>
-
-                    <!-- Security Group -->
-                    <div class="menugroup-container">
-                        <div class="menugroup-header" onclick="toggleMenuGroup('security')">
-                            <img class="menugroup-icon theme-icon-light" src="img/icons/security_black.svg" alt="Security">
-                            <img class="menugroup-icon theme-icon-dark" src="img/icons/security_white.svg" alt="Security">
-                            <span>Security</span>
-                            <i class="chevron down icon menugroup-chevron" id="chevron-security"></i>
-                        </div>
-                        <div class="menugroup-items" id="group-security">
-                            <a class="item" tag="cert" tab_group="security">
-                                <i class="simplistic lock icon"></i> TLS / SSL certificates
-                            </a>
-                            <a class="item" tag="acme" tab_group="security">
-                                <i class="simplistic asterisk icon"></i> ACME Client
-                            </a>
-                            <a class="item" tag="mtls" tab_group="security">
-                                <i class="simplistic id card icon"></i> mTLS
-                            </a>
-                            <a class="item" tag="sso" tab_group="security">
-                                <i class="simplistic user circle icon"></i> SSO / OAuth2
-                            </a>
-                        </div>
-                    </div>
-
-                    <!-- Services Group -->
-                    <div class="menugroup-container">
-                        <div class="menugroup-header" onclick="toggleMenuGroup('services')">
-                            <img class="menugroup-icon theme-icon-light" src="img/icons/service_black.svg" alt="Services">
-                            <img class="menugroup-icon theme-icon-dark" src="img/icons/service_white.svg" alt="Services">
-                            <span>Services</span>
-                            <i class="chevron down icon menugroup-chevron" id="chevron-services"></i>
-                        </div>
-                        <div class="menugroup-items" id="group-services">
-                            <a class="item" tag="webserv" tab_group="services">
-                                <i class="simplistic globe icon"></i> Static Web Server
-                            </a>
-                            <a class="item" tag="utm" tab_group="services">
-                                <i class="simplistic time icon"></i> Uptime Monitor
-                            </a>
-                        </div>
-                    </div>
-
-                    <!-- Networking Group -->
-                    <div class="menugroup-container">
-                        <div class="menugroup-header" onclick="toggleMenuGroup('networking')">
-                            <img class="menugroup-icon theme-icon-light" src="img/icons/lan_black.svg" alt="Networking">
-                            <img class="menugroup-icon theme-icon-dark" src="img/icons/lan_white.svg" alt="Networking">
-                            <span>Networking</span>
-                            <i class="chevron down icon menugroup-chevron" id="chevron-networking"></i>
-                        </div>
-                        <div class="menugroup-items" id="group-networking">
-                            <a class="item" tag="networktool" tab_group="networking">
-                                <i class="simplistic terminal icon"></i> Network Tools
-                            </a>
-                            <a class="item" tag="iface" tab_group="networking">
-                                <i class="wifi icon"></i> Network Interfaces
-                            </a>
-                        </div>
-                    </div>
-
-                    <!-- Others Group -->
-                    <div class="menugroup-container">
-                        <div class="menugroup-header" onclick="toggleMenuGroup('others')">
-                            <img class="menugroup-icon theme-icon-light" src="img/icons/others_black.svg" alt="Others">
-                            <img class="menugroup-icon theme-icon-dark" src="img/icons/others_white.svg" alt="Others">
-                            <span>Others</span>
-                            <i class="chevron down icon menugroup-chevron" id="chevron-others"></i>
-                        </div>
-                        <div class="menugroup-items" id="group-others">
-                            <a class="item" tag="stats" tab_group="others">
-                                <i class="simplistic database icon"></i> Statistical Analysis
-                            </a>
-                            <a class="item" tag="errorpages" tab_group="others">
-                                <i class="simplistic file code outline icon"></i> Error Pages
-                            </a>
-                            <a class="item" tag="utils" tab_group="others">
-                                <i class="simplistic paperclip icon"></i> Utilities
-                            </a>
-                        </div>
-                    </div>
-                    <div class="ui divider"></div>
-                    <!-- App Store -->
-                    <a class="item" tag="appstore">
-                        <i class="simplistic shopping bag icon"></i> App Store
-                    </a>
-                    <!-- Plugin Manager -->
-                    <a class="item" tag="plugins">
-                        <i class="simplistic puzzle piece icon"></i> Plugin Manager
-                    </a>
-                    <!-- Installed Plugins -->
-                    <cx id="pluginMenu">
-                        <a class="item" style="pointer-events: none; user-select: none; opacity: 0.6;">
-                            <i class="green circle check icon"></i> No Plugins Installed
-                        </a>
-                    </cx>
-                    <!-- Add more components here -->
-                </div>
-            </div>
-            <div class="contentWindow">
-                <!-- Quick Start -->
-                <div id="qstart" class="functiontab" target="quickstart.html"></div>
-
-                <!-- Status Tab -->
-                <div id="status" class="functiontab" target="status.html" style="display: block ;">
-                    <br><br><div class="ui active centered inline loader"></div>
-                </div>
-
-                <!-- Ingress Settings Tab -->
-                <div id="globalsettings" class="functiontab" target="globalsettings.html"></div>
-
-                <!-- Virtual Directory Tab -->
-                <div id="vdir" class="functiontab" target="vdir.html"></div>
-
-                <!-- Subdomain Proxy -->
-                <div id="httprp" class="functiontab" target="httprp.html"></div>
-
-                <!-- Create Rules -->
-                <div id="rules" class="functiontab" target="rules.html"></div>
-
-                <!-- Set default site -->
-                <div id="setroot" class="functiontab" target="rproot.html"></div>
-
-                <!-- Set TLS cert -->
-                <div id="cert" class="functiontab" target="cert.html"></div>
-
-                <!-- ACME Settings -->
-                <div id="acme" class="functiontab" target="acme.html"></div>
-
-                <!-- mTLS (client certificate authentication) -->
-                <div id="mtls" class="functiontab" target="mtls.html"></div>
-
-                <!-- Redirections -->
-                <div id="redirectset" class="functiontab" target="redirection.html"></div>
-                
-                <!-- Blacklist -->
-                <div id="access" class="functiontab" target="access.html"></div>
-
-                 <!-- Trusted Proxy -->
-                <div id="trustproxy" class="functiontab" target="trustedproxy.html"></div>
-
-                <!-- SSO / Oauth services -->
-                <div id="sso" class="functiontab" target="sso.html"></div>
-
-                <!-- TCP Proxy -->
-                <div id="streamproxy" class="functiontab" target="streamprox.html"></div>
-
-                <!-- Web Server -->
-                <div id="webserv" class="functiontab" target="webserv.html"></div>
-
-                <!-- App Store -->
-                <div id="appstore" class="functiontab" target="appstore.html"></div>
-
-                <!-- Plugins -->
-                <div id="plugins" class="functiontab" target="plugins.html"></div>
-
-                <!-- Up Time Monitor -->
-                <div id="utm" class="functiontab" target="uptime.html"></div>
-
-                <!-- Network Tools -->
-                <div id="networktool" class="functiontab" target="networktools.html"></div>
-
-                <!-- Interface -->
-                <div id="iface" class="functiontab" target="iface.html"></div>
-
-                <!-- Statistic Tools -->
-                <div id="stats" class="functiontab" target="stats.html"></div>
-
-                <!-- Error Page Templates -->
-                <div id="errorpages" class="functiontab" target="errorpages.html"></div>
-
-                <!-- Utilities -->
-                <div id="utils" class="functiontab" target="utils.html"></div>
-
-                <!-- Plugin Context Menu -->
-                <div id="pluginContextWindow" class="functiontab" target="plugincontext.html"></div>
-
-
-                </div>
-            </div>
-            </div>
-        </div>
-        <div class="sideWrapper" style="display:none;">
-            <div class="fadingBackground" onclick="hideSideWrapper();"></div>
-            <div class="content">
-                <div class="sideWrapperMenu"></div>
-                <iframe src="snippet/placeholder.html"></iframe>
-            </div>
-        </div>
-        <br>
-        <div class="ui divider"></div>
-        <div class="ui container" style="color: grey; font-size: 90%; padding-bottom: 1em;">
-            <p><a href="https://zoraxy.aroz.org" target="_blank">Zoraxy</a> <span class="zrversion"></span> © 2021 - <span class="year"></span> tobychui. Licensed under AGPL</p>
-        </div>
-        
-        <div id="messageBox" class="ui green floating big compact message">
-            <p><i class="green check circle icon"></i> There are no messages</p>
-        </div>
-        
-        <div id="confirmBox" style="display:none;">
-            <div class="ui top attached progress">
-                <div class="bar" style="width: 100%; min-width: 0px;"></div>
-            </div>
-            <div class="confirmBoxBody">
-                <button class="ui red basic mini circular icon right floated button" style="margin-left: 0.4em;"><i class="ui times icon"></i></button>
-                <button class="ui green basic mini circular icon right floated button"><i class="ui check icon"></i></button>
-                <div class="questionToConfirm">Confirm Exit?</div>
-            </div>
+        <!-- Status Tab -->
+        <div
+          id="status"
+          class="functiontab"
+          target="status.html"
+          style="display: block"
+        >
+          <br /><br />
+          <div class="ui active centered inline loader"></div>
         </div>
 
-        <div id="tourModal" class="nofocus" position="center">
-            <h4 class="tourStepTitle">Welcome to Zoraxy Tour</h4>
-            <p class="tourStepContent">This is a simplified tour to show some of what it can do.
-                Use your keyboard or click the next button to get going.</p>
-            <div class="ui divider"></div>
-            <div class="ui equal width grid" align="center">
-                <div class="column"><button onclick="previousTourStep();" class="ui basic small disabled button tourStepButtonBack">Back</button></div>
-                <div class="column"><p style="margin-top: 0.4em">Steps <span class="tourStepCounter">1 / 9</span></p></div>
-                <div class="column nextStepAvaible"><button onclick="nextTourStep();" class="ui basic right floated small button tourStepButtonNext">Next</button></div>
-                <div class="column nextStepFinish"><button onclick="endTourFocus();" class="ui right floated small button tourStepButtonFinish">Finish</button></div>
-            </div>
-            <button onclick="endTourFocus();" class="ui circular small icon button tourCloseButton"><i class="ui times icon"></i></button>
-        </div>
-        <div id="tourModalOverlay" style="display:none;"></div>
+        <!-- Ingress Settings Tab -->
+        <div
+          id="globalsettings"
+          class="functiontab"
+          target="globalsettings.html"
+        ></div>
 
-        <br><br>
-        <script>
-           /* 
+        <!-- Virtual Directory Tab -->
+        <div id="vdir" class="functiontab" target="vdir.html"></div>
+
+        <!-- Subdomain Proxy -->
+        <div id="httprp" class="functiontab" target="httprp.html"></div>
+
+        <!-- Create Rules -->
+        <div id="rules" class="functiontab" target="rules.html"></div>
+
+        <!-- Set default site -->
+        <div id="setroot" class="functiontab" target="rproot.html"></div>
+
+        <!-- Set TLS cert -->
+        <div id="cert" class="functiontab" target="cert.html"></div>
+
+        <!-- ACME Settings -->
+        <div id="acme" class="functiontab" target="acme.html"></div>
+
+        <!-- mTLS (client certificate authentication) -->
+        <div id="mtls" class="functiontab" target="mtls.html"></div>
+
+        <!-- Redirections -->
+        <div
+          id="redirectset"
+          class="functiontab"
+          target="redirection.html"
+        ></div>
+
+        <!-- Blacklist -->
+        <div id="access" class="functiontab" target="access.html"></div>
+
+        <!-- Trusted Proxy -->
+        <div
+          id="trustproxy"
+          class="functiontab"
+          target="trustedproxy.html"
+        ></div>
+
+        <!-- SSO / Oauth services -->
+        <div id="sso" class="functiontab" target="sso.html"></div>
+
+        <!-- TCP Proxy -->
+        <div
+          id="streamproxy"
+          class="functiontab"
+          target="streamprox.html"
+        ></div>
+
+        <!-- Web Server -->
+        <div id="webserv" class="functiontab" target="webserv.html"></div>
+
+        <!-- App Store -->
+        <div id="appstore" class="functiontab" target="appstore.html"></div>
+
+        <!-- Plugins -->
+        <div id="plugins" class="functiontab" target="plugins.html"></div>
+
+        <!-- Up Time Monitor -->
+        <div id="utm" class="functiontab" target="uptime.html"></div>
+
+        <!-- Network Tools -->
+        <div
+          id="networktool"
+          class="functiontab"
+          target="networktools.html"
+        ></div>
+
+        <!-- Interface -->
+        <div id="iface" class="functiontab" target="iface.html"></div>
+
+        <!-- Statistic Tools -->
+        <div id="stats" class="functiontab" target="stats.html"></div>
+
+        <!-- Error Page Templates -->
+        <div id="errorpages" class="functiontab" target="errorpages.html"></div>
+
+        <!-- Utilities -->
+        <div id="utils" class="functiontab" target="utils.html"></div>
+
+        <!-- Plugin Context Menu -->
+        <div
+          id="pluginContextWindow"
+          class="functiontab"
+          target="plugincontext.html"
+        ></div>
+      </div>
+    </div>
+    <div class="sideWrapper" style="display: none">
+      <div class="fadingBackground" onclick="hideSideWrapper()"></div>
+      <div class="content">
+        <div class="sideWrapperMenu"></div>
+        <iframe src="snippet/placeholder.html"></iframe>
+      </div>
+    </div>
+    <br />
+    <div class="ui divider"></div>
+    <div
+      class="ui container"
+      style="color: grey; font-size: 90%; padding-bottom: 1em"
+    >
+      <p>
+        <a href="https://zoraxy.aroz.org" target="_blank">Zoraxy</a>
+        <span class="zrversion"></span> © 2021 -
+        <span class="year"></span> tobychui. Licensed under AGPL
+      </p>
+    </div>
+
+    <div id="messageBox" class="ui green floating big compact message">
+      <p><i class="green check circle icon"></i> There are no messages</p>
+    </div>
+
+    <div id="confirmBox" style="display: none">
+      <div class="ui top attached progress">
+        <div class="bar" style="width: 100%; min-width: 0px"></div>
+      </div>
+      <div class="confirmBoxBody">
+        <button
+          class="ui red basic mini circular icon right floated button"
+          style="margin-left: 0.4em"
+        >
+          <i class="ui times icon"></i>
+        </button>
+        <button class="ui green basic mini circular icon right floated button">
+          <i class="ui check icon"></i>
+        </button>
+        <div class="questionToConfirm">Confirm Exit?</div>
+      </div>
+    </div>
+
+    <div id="tourModal" class="nofocus" position="center">
+      <h4 class="tourStepTitle">Welcome to Zoraxy Tour</h4>
+      <p class="tourStepContent">
+        This is a simplified tour to show some of what it can do. Use your
+        keyboard or click the next button to get going.
+      </p>
+      <div class="ui divider"></div>
+      <div class="ui equal width grid" align="center">
+        <div class="column">
+          <button
+            onclick="previousTourStep()"
+            class="ui basic small disabled button tourStepButtonBack"
+          >
+            Back
+          </button>
+        </div>
+        <div class="column">
+          <p style="margin-top: 0.4em">
+            Steps <span class="tourStepCounter">1 / 9</span>
+          </p>
+        </div>
+        <div class="column nextStepAvaible">
+          <button
+            onclick="nextTourStep()"
+            class="ui basic right floated small button tourStepButtonNext"
+          >
+            Next
+          </button>
+        </div>
+        <div class="column nextStepFinish">
+          <button
+            onclick="endTourFocus()"
+            class="ui right floated small button tourStepButtonFinish"
+          >
+            Finish
+          </button>
+        </div>
+      </div>
+      <button
+        onclick="endTourFocus()"
+        class="ui circular small icon button tourCloseButton"
+      >
+        <i class="ui times icon"></i>
+      </button>
+    </div>
+    <div id="tourModalOverlay" style="display: none"></div>
+
+    <br /><br />
+    <script>
+      /* 
                 Plugin Manager State 
            
                 As some initiation must be done before the plugin manager
                 loaded up the plugin list, this state here tells the plugin
                 manager to do some actions after the plugin list is initiated
            */
-            var plugin_manager_state = {
-                initated: false, //Whether the plugin manager has been initiated
-                initCallback: undefined, //Callback to be called when the plugin manager is initiated
-                listUpdateCallback:  undefined //Callback to be called when the plugin list is updated
-            }
+      var plugin_manager_state = {
+        initated: false, //Whether the plugin manager has been initiated
+        initCallback: undefined, //Callback to be called when the plugin manager is initiated
+        listUpdateCallback: undefined, //Callback to be called when the plugin list is updated
+      };
 
-
-            /*
+      /*
                 Loader function
 
                 Load all the components view from the 
                 components/ directory into their corrisponding divs
             */
-            let loadingComponents = 0;
-            
-            function initTabs(callback=undefined){
-                $('.functiontab').each(function(){
-                    let loadTarget = $(this).attr("target");
-                    if (loadTarget != undefined){
-                        $(this).load("./components/" + loadTarget, function(){
-                            loadingComponents--;
-                        });
-                        loadingComponents++;
-                    }else{
-                        $(this).html(`<p>Unable to load components for this tab</p>`);
-                    }
-                })
-                if (callback != undefined){
-                    waitInit(callback);
-                }
-            }
+      let loadingComponents = 0;
 
-            function waitInit(callback = undefined, retryCount = 0){
-                if (loadingComponents > 0 && retryCount < 5){
-                    setTimeout(function(){
-                        waitInit(callback, retryCount++);
-                    }, 300);
-                }else if (loadingComponents == 0){
-                    callback();
-                }else{
-                    alert("Missing component. Please check if your installation is complete.")
-                }
-            }
-
-            initTabs(function(){
-                initRPStaste();
-
-                // Initialize collapsible group states and recent items before any tab navigation
-                initMenuGroupStates();
-                renderRecentItems();
-
-                if (window.location.hash.length > 1){
-                    let tabID = window.location.hash.substr(1);
-                    if (tabID.startsWith("{")) {
-                        tabID = decodeURIComponent(tabID);
-                        //Zoraxy v3.2.x plugin context window
-                        try {
-                            let parsedData = JSON.parse(tabID);
-                            tabID = parsedData.tabID;
-                            
-                            //Open the plugin context window
-                            if (tabID == "pluginContextWindow"){
-                                let pluginID = parsedData.pluginID;
-                                if (pluginID == undefined){
-                                    //Do not swap page
-                                    return;
-                                }
-                                if (!openPluginTabByID(pluginID)){
-                                    //Let the plugin manager to load the plugin list first
-                                    plugin_manager_state.initCallback = function(){
-                                        let pid = pluginID;
-                                        openPluginTabByID(pid);
-                                    }
-                                }
-                               
-                            }
-                        } catch (e) {
-                            console.error("Invalid JSON data:", e);
-                        }
-                    }else{
-                        openTabById(tabID);
-                    }
-                }else{
-                    openTabById("status");
-                }
-                $(".ui.dropdown").dropdown();
-                $(".ui.checkbox").checkbox();
-
-                //Click on the current tab
-                $("#mainmenu").find(".item").each(function(){
-                    $(this).on("click", function(event){
-                        let tabid = $(this).attr("tag");
-                        openTabById(tabid, $(this));
-                    });
-                });
-
-                //Initialize all table that is sortable
-                $('table').tablesort();
-
-                // Menu is fully initialized; future tab switches will be recorded in recent history
-                _menuInitDone = true;
+      function initTabs(callback = undefined) {
+        $(".functiontab").each(function () {
+          let loadTarget = $(this).attr("target");
+          if (loadTarget != undefined) {
+            $(this).load("./components/" + loadTarget, function () {
+              loadingComponents--;
             });
+            loadingComponents++;
+          } else {
+            $(this).html(`<p>Unable to load components for this tab</p>`);
+          }
+        });
+        if (callback != undefined) {
+          waitInit(callback);
+        }
+      }
 
-            //Function to open a plugin tab by its plugin id
-            function openPluginTabByID(pluginID, tabID="pluginContextWindow"){
-                let button = $("#pluginMenu").find(`[pluginid="${pluginID}"]`);
-                if (button.length == 0){
-                    return false;
+      function waitInit(callback = undefined, retryCount = 0) {
+        if (loadingComponents > 0 && retryCount < 5) {
+          setTimeout(function () {
+            waitInit(callback, retryCount++);
+          }, 300);
+        } else if (loadingComponents == 0) {
+          callback();
+        } else {
+          alert(
+            "Missing component. Please check if your installation is complete.",
+          );
+        }
+      }
+
+      initTabs(function () {
+        initRPStaste();
+
+        // Initialize collapsible group states and recent items before any tab navigation
+        initMenuGroupStates();
+        renderRecentItems();
+
+        if (window.location.hash.length > 1) {
+          let tabID = window.location.hash.substr(1);
+          if (tabID.startsWith("{")) {
+            tabID = decodeURIComponent(tabID);
+            //Zoraxy v3.2.x plugin context window
+            try {
+              let parsedData = JSON.parse(tabID);
+              tabID = parsedData.tabID;
+
+              //Open the plugin context window
+              if (tabID == "pluginContextWindow") {
+                let pluginID = parsedData.pluginID;
+                if (pluginID == undefined) {
+                  //Do not swap page
+                  return;
                 }
-                openTabById(tabID, button);
-                loadPluginUIContextIfAvailable();
-                return true;
+                if (!openPluginTabByID(pluginID)) {
+                  //Let the plugin manager to load the plugin list first
+                  plugin_manager_state.initCallback = function () {
+                    let pid = pluginID;
+                    openPluginTabByID(pid);
+                  };
+                }
+              }
+            } catch (e) {
+              console.error("Invalid JSON data:", e);
             }
+          } else {
+            openTabById(tabID);
+          }
+        } else {
+          openTabById("status");
+        }
+        $(".ui.dropdown").dropdown();
+        $(".ui.checkbox").checkbox();
 
-            //Hide the logout button if the management interface is started in noauth mode
-            function initLogoutButtonState() {
-                $.get("/api/auth/authEnabled", function(authEnabled) {
-                    if (authEnabled === false) {
-                        //noauth mode, logout is a no-op. Hide the button to avoid confusion
-                        $("#logoutButtonWrapper").hide();
-                    }
-                });
-            }
-            initLogoutButtonState();
-
-            function logout() {
-                $.get("/api/auth/logout", function(response) {
-                    if (response === "OK") {
-                        setTimeout(function(){
-                            window.location.href = "/login.html";
-                        }, 300);
-                    }
-                });
-            }
-
-            //Apply a theme mode ("light", "dark" or "system") chosen with the theme selector
-            function selectThemeMode(mode){
-                setThemeMode(mode);
-                applyThemeToFrames($("body").hasClass("darkTheme"));
-            }
-
-            //Pass the theme to the pages loaded in iframes. Pages that load darktheme.js
-            //also read the stored theme themselves, this updates the ones that are already open
-            function applyThemeToFrames(isDark){
-                let frames = [];
-                //Check if the snippet iframe is opened. If yes, set the theme to the iframe
-                if ($(".sideWrapper").is(":visible")){
-                    frames.push($(".sideWrapper iframe")[0]);
-                }
-                $("#httprpEditModal .wrapper_frame").each(function(){
-                    frames.push($(this)[0]);
-                });
-                if ($("#pluginContextLoader").is(":visible")){
-                    frames.push($("#pluginContextLoader")[0]);
-                }
-                frames.forEach(function(frame){
-                    if (frame.contentWindow.setDarkTheme){
-                        frame.contentWindow.setDarkTheme(isDark);
-                    }
-                });
-
-                // Set the theme for traffic flow diagram
-                $("#trafficFlowDiagram")[0].contentWindow.document.body.classList.toggle("darkTheme", isDark);
-            }
-
-            function getTabButtonById(targetTabId){
-                let targetTabBtn = undefined;
-                $("#mainmenu").find(".item").each(function(){
-                    let tabid = $(this).attr("tag");
-                    
-                    if (tabid == targetTabId){
-                        targetTabBtn = $(this);
-                    }
-                });
-
-                return targetTabBtn;
-            }
-
-            //Select and open a tab by its tag id
-            let tabSwitchEventBind = {}; //Bind event to tab switch by tabid
-            function openTabById(tabID, object=undefined){
-                let targetBtn = object;
-                if (object == undefined){
-                    //Search tab by its tap id
-                    targetBtn = getTabButtonById(tabID);
-                }
-                if (targetBtn == undefined){
-                    alert("Invalid tabid given");
-                    return;
-                }
-                if (window.innerWidth < 750){
-                    //RWD mode, hide toolbar
-                    $(".toolbar").fadeOut('fast');
-                }
-
-                $("#mainmenu").find(".item").removeClass("active");
-                $(targetBtn).addClass("active");
-                $(".functiontab").hide();
-                $("#" + tabID).fadeIn('fast', function(){
-                    setTimeout(function(){
-                        if (tabSwitchEventBind[tabID]){
-                            tabSwitchEventBind[tabID]();
-                        }
-                    },100)
-                });
-                $('html,body').animate({scrollTop: 0}, 'fast');
-
-                if (tabID == "pluginContextWindow"){
-                    let statePayload = {
-                        tabID: tabID,
-                        pluginID: $(targetBtn).attr("pluginid")
-                    }
-
-                    window.location.hash = JSON.stringify(statePayload);
-                    loadPluginUIContextIfAvailable();
-                }else{
-                    window.location.hash = tabID;
-                }
-
-                // Update document title
-                var tabLabel = $(targetBtn).clone().children('i').remove().end().text().trim();
-                document.title = (tabLabel ? tabLabel + ' | ' : '') + 'Zoraxy';
-
-                // Expand the group containing this tab if it is collapsed
-                expandGroupContaining(tabID);
-                // Record in recent navigation history (skip during initial page load)
-                if (_menuInitDone) { recordRecentTab(tabID, $(targetBtn)); }
-            }
-
-            $(window).on("resize", function(){
-                if (window.innerWidth >= 750 && $(".toolbar").is(":visible") == false){
-                    $(".toolbar").show();
-                }
+        //Click on the current tab
+        $("#mainmenu")
+          .find(".item")
+          .each(function () {
+            $(this).on("click", function (event) {
+              let tabid = $(this).attr("tag");
+              openTabById(tabid, $(this));
             });
+          });
 
-            function msgbox(message, succ=true, delayDuration=3000){
-                let icon = `<i class="ui info circle icon"></i>`;
-                if (succ){
-                    $("#messageBox").attr("class", "ui green floating compact message")
-                    icon = `<i class="ui green circle check icon"></i>`;
-                }else{
-                    message = message.capitalize();
-                    $("#messageBox").attr("class", "ui red floating compact message")
-                    icon = `<i class="ui red circle times icon"></i>`;
-                }
-                $("#messageBox").html(`${icon} ${message}`);
-                $("#messageBox").finish().fadeIn("fast").delay(delayDuration).fadeOut("fast");
+        //Initialize all table that is sortable
+        $("table").tablesort();
+
+        // Menu is fully initialized; future tab switches will be recorded in recent history
+        _menuInitDone = true;
+      });
+
+      //Function to open a plugin tab by its plugin id
+      function openPluginTabByID(pluginID, tabID = "pluginContextWindow") {
+        let button = $("#pluginMenu").find(`[pluginid="${pluginID}"]`);
+        if (button.length == 0) {
+          return false;
+        }
+        openTabById(tabID, button);
+        loadPluginUIContextIfAvailable();
+        return true;
+      }
+
+      //Hide the logout button if the management interface is started in noauth mode
+      function initLogoutButtonState() {
+        $.get("/api/auth/authEnabled", function (authEnabled) {
+          if (authEnabled === false) {
+            //noauth mode, logout is a no-op. Hide the button to avoid confusion
+            $("#logoutButtonWrapper").hide();
+          }
+        });
+      }
+      initLogoutButtonState();
+
+      function logout() {
+        $.get("/api/auth/logout", function (response) {
+          if (response === "OK") {
+            setTimeout(function () {
+              window.location.href = "/login.html";
+            }, 300);
+          }
+        });
+      }
+
+      //Apply a theme mode ("light", "dark" or "system") chosen with the theme selector
+      function selectThemeMode(mode) {
+        setThemeMode(mode);
+        applyThemeToFrames($("body").hasClass("darkTheme"));
+      }
+
+      //Pass the theme to the pages loaded in iframes. Pages that load darktheme.js
+      //also read the stored theme themselves, this updates the ones that are already open
+      function applyThemeToFrames(isDark) {
+        let frames = [];
+        //Check if the snippet iframe is opened. If yes, set the theme to the iframe
+        if ($(".sideWrapper").is(":visible")) {
+          frames.push($(".sideWrapper iframe")[0]);
+        }
+        $("#httprpEditModal .wrapper_frame").each(function () {
+          frames.push($(this)[0]);
+        });
+        if ($("#pluginContextLoader").is(":visible")) {
+          frames.push($("#pluginContextLoader")[0]);
+        }
+        frames.forEach(function (frame) {
+          if (frame.contentWindow.setDarkTheme) {
+            frame.contentWindow.setDarkTheme(isDark);
+          }
+        });
+
+        // Set the theme for traffic flow diagram
+        $(
+          "#trafficFlowDiagram",
+        )[0].contentWindow.document.body.classList.toggle("darkTheme", isDark);
+      }
+
+      function getTabButtonById(targetTabId) {
+        let targetTabBtn = undefined;
+        $("#mainmenu")
+          .find(".item")
+          .each(function () {
+            let tabid = $(this).attr("tag");
+
+            if (tabid == targetTabId) {
+              targetTabBtn = $(this);
             }
+          });
 
-            function confirmBox(question_to_confirm, callback, delaytime=15) {
-                
-                var progressBar = $("#confirmBox .bar");
-                var questionElement = $("#confirmBox .questionToConfirm");
-                
-                //Just to make sure there are no animation runnings
-                progressBar.stop();
+        return targetTabBtn;
+      }
 
-                // Update the question to confirm
-                questionElement.text(question_to_confirm);
+      //Select and open a tab by its tag id
+      let tabSwitchEventBind = {}; //Bind event to tab switch by tabid
+      function openTabById(tabID, object = undefined) {
+        let targetBtn = object;
+        if (object == undefined) {
+          //Search tab by its tap id
+          targetBtn = getTabButtonById(tabID);
+        }
+        if (targetBtn == undefined) {
+          alert("Invalid tabid given");
+          return;
+        }
+        if (window.innerWidth < 750) {
+          //RWD mode, hide toolbar
+          $(".toolbar").fadeOut("fast");
+        }
 
-                // Start the progress bar animation
-                progressBar.css("width", "100%");
-                progressBar.animate({ width: "0%", easing: "linear" }, delaytime * 1000, function() {
-                    // Animation complete, invoke the callback with undefined
-                    callback(undefined);
-
-                    //Unset the event listener
-                    $("#confirmBox .ui.green.button").off("click");
-
-                    // Hide the confirm box
-                    $("#confirmBox").hide();
-                });
-
-                // Bind click event to "Yes" button
-                $("#confirmBox .ui.green.button").on("click", function() {
-                    // Stop the progress bar animation
-                    progressBar.stop();
-
-                    // Invoke the callback with true
-                    callback(true);
-
-                    // Hide the confirm box
-                    $("#confirmBox").hide();
-
-                    //Unset the event listener
-                    $("#confirmBox .ui.green.button").off("click");
-                });
-
-                // Bind click event to "No" button
-                $("#confirmBox .ui.red.button").on("click", function() {
-                    // Stop the progress bar animation
-                    progressBar.stop();
-
-                    // Invoke the callback with false
-                    callback(false);
-
-                    // Hide the confirm box
-                    $("#confirmBox").hide();
-
-                     //Unset the event listener
-                    $("#confirmBox .ui.red.button").off("click");
-                });
-
-                // Show the confirm box
-                $("#confirmBox").show().transition('jiggle');
+        $("#mainmenu").find(".item").removeClass("active");
+        $(targetBtn).addClass("active");
+        $(".functiontab").hide();
+        $("#" + tabID).fadeIn("fast", function () {
+          setTimeout(function () {
+            if (tabSwitchEventBind[tabID]) {
+              tabSwitchEventBind[tabID]();
             }
+          }, 100);
+        });
+        $("html,body").animate({ scrollTop: 0 }, "fast");
 
-            /*
+        if (tabID == "pluginContextWindow") {
+          let statePayload = {
+            tabID: tabID,
+            pluginID: $(targetBtn).attr("pluginid"),
+          };
+
+          window.location.hash = JSON.stringify(statePayload);
+          loadPluginUIContextIfAvailable();
+        } else {
+          window.location.hash = tabID;
+        }
+
+        // Update document title
+        var tabLabel = $(targetBtn)
+          .clone()
+          .children("i")
+          .remove()
+          .end()
+          .text()
+          .trim();
+        document.title = (tabLabel ? tabLabel + " | " : "") + "Zoraxy";
+
+        // Expand the group containing this tab if it is collapsed
+        expandGroupContaining(tabID);
+        // Record in recent navigation history (skip during initial page load)
+        if (_menuInitDone) {
+          recordRecentTab(tabID, $(targetBtn));
+        }
+      }
+
+      $(window).on("resize", function () {
+        if (window.innerWidth >= 750 && $(".toolbar").is(":visible") == false) {
+          $(".toolbar").show();
+        }
+      });
+
+      function msgbox(message, succ = true, delayDuration = 3000) {
+        let icon = `<i class="ui info circle icon"></i>`;
+        if (succ) {
+          $("#messageBox").attr("class", "ui green floating compact message");
+          icon = `<i class="ui green circle check icon"></i>`;
+        } else {
+          message = message.capitalize();
+          $("#messageBox").attr("class", "ui red floating compact message");
+          icon = `<i class="ui red circle times icon"></i>`;
+        }
+        $("#messageBox").html(`${icon} ${message}`);
+        $("#messageBox")
+          .finish()
+          .fadeIn("fast")
+          .delay(delayDuration)
+          .fadeOut("fast");
+      }
+
+      function confirmBox(question_to_confirm, callback, delaytime = 15) {
+        var progressBar = $("#confirmBox .bar");
+        var questionElement = $("#confirmBox .questionToConfirm");
+
+        //Just to make sure there are no animation runnings
+        progressBar.stop();
+
+        //Drop the handlers of earlier prompts, or their callbacks fire again with this answer
+        $("#confirmBox .ui.button").off("click");
+
+        // Update the question to confirm
+        questionElement.text(question_to_confirm);
+
+        // Start the progress bar animation
+        progressBar.css("width", "100%");
+        progressBar.animate(
+          { width: "0%", easing: "linear" },
+          delaytime * 1000,
+          function () {
+            // Animation complete, invoke the callback with undefined
+            callback(undefined);
+
+            //Unset the event listener
+            $("#confirmBox .ui.green.button").off("click");
+
+            // Hide the confirm box
+            $("#confirmBox").hide();
+          },
+        );
+
+        // Bind click event to "Yes" button
+        $("#confirmBox .ui.green.button").on("click", function () {
+          // Stop the progress bar animation
+          progressBar.stop();
+
+          // Invoke the callback with true
+          callback(true);
+
+          // Hide the confirm box
+          $("#confirmBox").hide();
+
+          //Unset the event listener
+          $("#confirmBox .ui.green.button").off("click");
+        });
+
+        // Bind click event to "No" button
+        $("#confirmBox .ui.red.button").on("click", function () {
+          // Stop the progress bar animation
+          progressBar.stop();
+
+          // Invoke the callback with false
+          callback(false);
+
+          // Hide the confirm box
+          $("#confirmBox").hide();
+
+          //Unset the event listener
+          $("#confirmBox .ui.red.button").off("click");
+        });
+
+        // Show the confirm box
+        $("#confirmBox").show().transition("jiggle");
+      }
+
+      /*
                 Toggles for side wrapper
             */
 
-            function showSideWrapper(scriptpath="", extendedMode=false){
-                if (scriptpath != ""){
-                    $(".sideWrapper iframe").attr("src", scriptpath);
-                }
+      function showSideWrapper(scriptpath = "", extendedMode = false) {
+        if (scriptpath != "") {
+          $(".sideWrapper iframe").attr("src", scriptpath);
+        }
 
-                if ($(".sideWrapper .content").transition("is animating") || $(".sideWrapper .content").transition("is visible")){
-                    return
-                }
+        if (
+          $(".sideWrapper .content").transition("is animating") ||
+          $(".sideWrapper .content").transition("is visible")
+        ) {
+          return;
+        }
 
-                if (extendedMode){
-                    $(".sideWrapper").addClass("extendedMode");
-                }else{
-                    $(".sideWrapper").removeClass("extendedMode");
-                }
-                $(".sideWrapper").show();
-                $(".sideWrapper .fadingBackground").fadeIn("fast");
-                $(".sideWrapper .content").transition('slide left in', 300);
-                $("body").css("overflow", "hidden");
-            }
+        if (extendedMode) {
+          $(".sideWrapper").addClass("extendedMode");
+        } else {
+          $(".sideWrapper").removeClass("extendedMode");
+        }
+        $(".sideWrapper").show();
+        $(".sideWrapper .fadingBackground").fadeIn("fast");
+        $(".sideWrapper .content").transition("slide left in", 300);
+        $("body").css("overflow", "hidden");
+      }
 
-            function hideSideWrapper(discardFrameContent = false){
-                if ($("#httprpEditModal").length && $("#httprpEditModal").is(":visible")) {
-                    //HTTP Proxy Rule editor side wrapper implementation
-                    $("#httprpEditModal .editor_side_wrapper").hide();
-                } 
+      function hideSideWrapper(discardFrameContent = false) {
+        if (
+          $("#httprpEditModal").length &&
+          $("#httprpEditModal").is(":visible")
+        ) {
+          //HTTP Proxy Rule editor side wrapper implementation
+          $("#httprpEditModal .editor_side_wrapper").hide();
+        }
 
-                //Original side wrapper implementation
-                if (discardFrameContent){
-                    $(".sideWrapper iframe").attr("src", "snippet/placeholder.html");
-                }
-                if ($(".sideWrapper .content").transition("is animating") || !$(".sideWrapper .content").transition("is visible")){
-                    return
-                }
-                $(".sideWrapper .content").transition('slide left out', 300, function(){
-                    $(".sideWrapper .fadingBackground").fadeOut("fast", function(){
-                        $(".sideWrapper").hide(); 
-                    });
-                });
-                $("body").css("overflow", "auto");
-            }
+        //Original side wrapper implementation
+        if (discardFrameContent) {
+          $(".sideWrapper iframe").attr("src", "snippet/placeholder.html");
+        }
+        if (
+          $(".sideWrapper .content").transition("is animating") ||
+          !$(".sideWrapper .content").transition("is visible")
+        ) {
+          return;
+        }
+        $(".sideWrapper .content").transition(
+          "slide left out",
+          300,
+          function () {
+            $(".sideWrapper .fadingBackground").fadeOut("fast", function () {
+              $(".sideWrapper").hide();
+            });
+          },
+        );
+        $("body").css("overflow", "auto");
+      }
 
-            /* Utilities */
-            $(".year").text(new Date().getFullYear());
+      /* Utilities */
+      $(".year").text(new Date().getFullYear());
 
-            /* 
+      /* 
                 Collapsible Side Menu Groups
             */
-            var _menuInitDone = false;
+      var _menuInitDone = false;
 
-            // Build tab → group map at runtime from tab_group attributes on menu items
-            var TAB_TO_GROUP = (function() {
-                var map = {};
-                $('#mainmenu [tab_group]').each(function() {
-                    var tabID  = $(this).attr('tag');
-                    var group  = $(this).attr('tab_group');
-                    if (tabID && group) { map[tabID] = group; }
-                });
-                return map;
-            })();
+      // Build tab → group map at runtime from tab_group attributes on menu items
+      var TAB_TO_GROUP = (function () {
+        var map = {};
+        $("#mainmenu [tab_group]").each(function () {
+          var tabID = $(this).attr("tag");
+          var group = $(this).attr("tab_group");
+          if (tabID && group) {
+            map[tabID] = group;
+          }
+        });
+        return map;
+      })();
 
-            function getMenuGroupStates() {
-                try { return JSON.parse(localStorage.getItem('zoraxy_menu_groups') || '{}'); }
-                catch(e) { return {}; }
+      function getMenuGroupStates() {
+        try {
+          return JSON.parse(localStorage.getItem("zoraxy_menu_groups") || "{}");
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function saveMenuGroupStates(states) {
+        localStorage.setItem("zoraxy_menu_groups", JSON.stringify(states));
+      }
+
+      function toggleMenuGroup(groupId) {
+        var $items = $("#group-" + groupId);
+        var $chevron = $("#chevron-" + groupId);
+        var states = getMenuGroupStates();
+        if ($items.is(":hidden")) {
+          $items.slideDown(180);
+          $chevron.removeClass("collapsed");
+          states[groupId] = true;
+        } else {
+          $items.slideUp(180);
+          $chevron.addClass("collapsed");
+          states[groupId] = false;
+        }
+        saveMenuGroupStates(states);
+      }
+
+      // Build the list of collapsible group IDs at runtime from the DOM
+      // (any element with class "menugroup-items" and an id of "group-*" is a group)
+      var COLLAPSIBLE_GROUPS = (function () {
+        var groups = [];
+        $(".menugroup-items").each(function () {
+          var id = $(this).attr("id") || "";
+          if (id.startsWith("group-")) {
+            groups.push(id.slice("group-".length));
+          }
+        });
+        return groups;
+      })();
+
+      function expandGroupContaining(tabID) {
+        var groupId = TAB_TO_GROUP[tabID];
+        if (!groupId) return;
+        var states = getMenuGroupStates();
+        COLLAPSIBLE_GROUPS.forEach(function (gid) {
+          var $items = $("#group-" + gid);
+          var $chevron = $("#chevron-" + gid);
+          if (gid === groupId) {
+            // Ensure the parent group is expanded
+            if ($items.is(":hidden")) {
+              $items.slideDown(180);
+              $chevron.removeClass("collapsed");
             }
-
-            function saveMenuGroupStates(states) {
-                localStorage.setItem('zoraxy_menu_groups', JSON.stringify(states));
+            states[gid] = true;
+          } else {
+            // Collapse all other groups
+            if ($items.is(":visible")) {
+              $items.slideUp(180);
+              $chevron.addClass("collapsed");
             }
+            states[gid] = false;
+          }
+        });
+        saveMenuGroupStates(states);
+      }
 
-            function toggleMenuGroup(groupId) {
-                var $items   = $('#group-' + groupId);
-                var $chevron = $('#chevron-' + groupId);
-                var states   = getMenuGroupStates();
-                if ($items.is(':hidden')) {
-                    $items.slideDown(180);
-                    $chevron.removeClass('collapsed');
-                    states[groupId] = true;
-                } else {
-                    $items.slideUp(180);
-                    $chevron.addClass('collapsed');
-                    states[groupId] = false;
-                }
-                saveMenuGroupStates(states);
-            }
+      function initMenuGroupStates() {
+        var states = getMenuGroupStates();
+        // Discover all group containers from DOM (includes recent + all menugroup-items)
+        $('#mainmenu [id^="group-"]').each(function () {
+          var gid = $(this).attr("id").slice("group-".length);
+          if (states[gid] === false) {
+            $(this).hide();
+            $("#chevron-" + gid).addClass("collapsed");
+          }
+        });
+      }
 
-            // Build the list of collapsible group IDs at runtime from the DOM
-            // (any element with class "menugroup-items" and an id of "group-*" is a group)
-            var COLLAPSIBLE_GROUPS = (function() {
-                var groups = [];
-                $('.menugroup-items').each(function() {
-                    var id = $(this).attr('id') || '';
-                    if (id.startsWith('group-')) {
-                        groups.push(id.slice('group-'.length));
-                    }
-                });
-                return groups;
-            })();
+      /* Recent Items */
+      var RECENT_DISPLAY_MAX = 5; // max number of (non-pinned) recent items shown
+      var RECENT_HISTORY_MAX = 15; // how many recent entries to retain in storage
 
-            function expandGroupContaining(tabID) {
-                var groupId = TAB_TO_GROUP[tabID];
-                if (!groupId) return;
-                var states = getMenuGroupStates();
-                COLLAPSIBLE_GROUPS.forEach(function(gid) {
-                    var $items   = $('#group-' + gid);
-                    var $chevron = $('#chevron-' + gid);
-                    if (gid === groupId) {
-                        // Ensure the parent group is expanded
-                        if ($items.is(':hidden')) {
-                            $items.slideDown(180);
-                            $chevron.removeClass('collapsed');
-                        }
-                        states[gid] = true;
-                    } else {
-                        // Collapse all other groups
-                        if ($items.is(':visible')) {
-                            $items.slideUp(180);
-                            $chevron.addClass('collapsed');
-                        }
-                        states[gid] = false;
-                    }
-                });
-                saveMenuGroupStates(states);
-            }
+      function getRecentTabs() {
+        try {
+          return JSON.parse(localStorage.getItem("zoraxy_recent_tabs") || "[]");
+        } catch (e) {
+          return [];
+        }
+      }
 
-            function initMenuGroupStates() {
-                var states = getMenuGroupStates();
-                // Discover all group containers from DOM (includes recent + all menugroup-items)
-                $('#mainmenu [id^="group-"]').each(function() {
-                    var gid = $(this).attr('id').slice('group-'.length);
-                    if (states[gid] === false) {
-                        $(this).hide();
-                        $('#chevron-' + gid).addClass('collapsed');
-                    }
-                });
-            }
+      function getPinnedTabs() {
+        try {
+          return JSON.parse(localStorage.getItem("zoraxy_pinned_tabs") || "[]");
+        } catch (e) {
+          return [];
+        }
+      }
 
-            /* Recent Items */
-            var RECENT_DISPLAY_MAX = 5; // max number of (non-pinned) recent items shown
-            var RECENT_HISTORY_MAX = 15; // how many recent entries to retain in storage
+      function savePinnedTabs(pinned) {
+        localStorage.setItem("zoraxy_pinned_tabs", JSON.stringify(pinned));
+      }
 
-            function getRecentTabs() {
-                try { return JSON.parse(localStorage.getItem('zoraxy_recent_tabs') || '[]'); }
-                catch(e) { return []; }
-            }
+      function isTabPinned(tabID) {
+        return getPinnedTabs().some(function (t) {
+          return t.tag === tabID;
+        });
+      }
 
-            function getPinnedTabs() {
-                try { return JSON.parse(localStorage.getItem('zoraxy_pinned_tabs') || '[]'); }
-                catch(e) { return []; }
-            }
+      function pinTab(tabID, label, icon) {
+        if (!tabID || isTabPinned(tabID)) return;
+        var pinned = getPinnedTabs();
+        pinned.push({ tag: tabID, label: label, icon: icon });
+        savePinnedTabs(pinned);
+        renderRecentItems();
+      }
 
-            function savePinnedTabs(pinned) {
-                localStorage.setItem('zoraxy_pinned_tabs', JSON.stringify(pinned));
-            }
+      function unpinTab(tabID) {
+        var pinned = getPinnedTabs().filter(function (t) {
+          return t.tag !== tabID;
+        });
+        savePinnedTabs(pinned);
+        renderRecentItems();
+      }
 
-            function isTabPinned(tabID) {
-                return getPinnedTabs().some(function(t) { return t.tag === tabID; });
-            }
+      function recordRecentTab(tabID, $btn) {
+        if (!tabID || tabID === "pluginContextWindow") return;
+        // Extract label (strip icon element text) and icon class
+        var label = $btn.clone().children("i").remove().end().text().trim();
+        var iconClass = $btn.children("i").first().attr("class") || "";
+        var recent = getRecentTabs().filter(function (t) {
+          return t.tag !== tabID;
+        });
+        recent.unshift({ tag: tabID, label: label, icon: iconClass });
+        recent = recent.slice(0, RECENT_HISTORY_MAX);
+        localStorage.setItem("zoraxy_recent_tabs", JSON.stringify(recent));
+        renderRecentItems();
+      }
 
-            function pinTab(tabID, label, icon) {
-                if (!tabID || isTabPinned(tabID)) return;
-                var pinned = getPinnedTabs();
-                pinned.push({ tag: tabID, label: label, icon: icon });
-                savePinnedTabs(pinned);
-                renderRecentItems();
-            }
+      // Build a single recent/pinned menu entry. `pinned` controls whether
+      // the pin toggle is shown as active (filled) and which action it fires.
+      function buildRecentItem(tab, pinned) {
+        var $item = $('<a class="recent-item"></a>');
+        $item.append($('<i style="margin-top: -8px;"></i>').addClass(tab.icon));
+        $item.append(
+          $('<span class="recent-item-label"></span>').text(tab.label),
+        );
+        $item.attr("title", tab.label);
+        $item.on("click", function () {
+          openTabById(tab.tag);
+        });
 
-            function unpinTab(tabID) {
-                var pinned = getPinnedTabs().filter(function(t) { return t.tag !== tabID; });
-                savePinnedTabs(pinned);
-                renderRecentItems();
-            }
+        var $pin = $('<i class="thumbtack icon recent-pin-toggle"></i>');
+        if (pinned) {
+          $pin.addClass("pinned");
+          $pin.attr("title", "Unpin");
+        } else {
+          $pin.attr("title", "Pin to top");
+        }
+        $pin.on("click", function (e) {
+          e.stopPropagation();
+          if (pinned) {
+            unpinTab(tab.tag);
+          } else {
+            pinTab(tab.tag, tab.label, tab.icon);
+          }
+        });
+        $item.append($pin);
+        return $item;
+      }
 
-            function recordRecentTab(tabID, $btn) {
-                if (!tabID || tabID === 'pluginContextWindow') return;
-                // Extract label (strip icon element text) and icon class
-                var label     = $btn.clone().children('i').remove().end().text().trim();
-                var iconClass = $btn.children('i').first().attr('class') || '';
-                var recent    = getRecentTabs().filter(function(t) { return t.tag !== tabID; });
-                recent.unshift({ tag: tabID, label: label, icon: iconClass });
-                recent = recent.slice(0, RECENT_HISTORY_MAX);
-                localStorage.setItem('zoraxy_recent_tabs', JSON.stringify(recent));
-                renderRecentItems();
-            }
+      function renderRecentItems() {
+        var $container = $("#group-recent");
+        $container.empty();
 
-            // Build a single recent/pinned menu entry. `pinned` controls whether
-            // the pin toggle is shown as active (filled) and which action it fires.
-            function buildRecentItem(tab, pinned) {
-                var $item = $('<a class="recent-item"></a>');
-                $item.append($('<i style="margin-top: -8px;"></i>').addClass(tab.icon));
-                $item.append($('<span class="recent-item-label"></span>').text(tab.label));
-                $item.attr('title', tab.label);
-                $item.on('click', function() { openTabById(tab.tag); });
+        var pinned = getPinnedTabs();
+        var pinnedTags = pinned.map(function (t) {
+          return t.tag;
+        });
 
-                var $pin = $('<i class="thumbtack icon recent-pin-toggle"></i>');
-                if (pinned) {
-                    $pin.addClass('pinned');
-                    $pin.attr('title', 'Unpin');
-                } else {
-                    $pin.attr('title', 'Pin to top');
-                }
-                $pin.on('click', function(e) {
-                    e.stopPropagation();
-                    if (pinned) {
-                        unpinTab(tab.tag);
-                    } else {
-                        pinTab(tab.tag, tab.label, tab.icon);
-                    }
-                });
-                $item.append($pin);
-                return $item;
-            }
+        // Pinned items always shown on top (and do not count towards the
+        // recent display limit).
+        pinned.forEach(function (tab) {
+          $container.append(buildRecentItem(tab, true));
+        });
 
-            function renderRecentItems() {
-                var $container = $('#group-recent');
-                $container.empty();
+        // Recent items, excluding anything already pinned, capped at the
+        // display limit.
+        var recent = getRecentTabs()
+          .filter(function (t) {
+            return pinnedTags.indexOf(t.tag) === -1;
+          })
+          .slice(0, RECENT_DISPLAY_MAX);
 
-                var pinned = getPinnedTabs();
-                var pinnedTags = pinned.map(function(t) { return t.tag; });
+        recent.forEach(function (tab) {
+          $container.append(buildRecentItem(tab, false));
+        });
 
-                // Pinned items always shown on top (and do not count towards the
-                // recent display limit).
-                pinned.forEach(function(tab) {
-                    $container.append(buildRecentItem(tab, true));
-                });
-
-                // Recent items, excluding anything already pinned, capped at the
-                // display limit.
-                var recent = getRecentTabs().filter(function(t) {
-                    return pinnedTags.indexOf(t.tag) === -1;
-                }).slice(0, RECENT_DISPLAY_MAX);
-
-                recent.forEach(function(tab) {
-                    $container.append(buildRecentItem(tab, false));
-                });
-
-                if (pinned.length === 0 && recent.length === 0) {
-                    $container.html('<div class="recent-empty-hint">No recent items</div>');
-                }
-            }
-        </script>
-    </body>
+        if (pinned.length === 0 && recent.length === 0) {
+          $container.html(
+            '<div class="recent-empty-hint">No recent items</div>',
+          );
+        }
+      }
+    </script>
+  </body>
 </html>

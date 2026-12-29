@@ -44,7 +44,7 @@ func HandleScanPort(w http.ResponseWriter, r *http.Request) {
 func HandleIpScan(w http.ResponseWriter, r *http.Request) {
 	cidr, err := utils.PostPara(r, "cidr")
 	if err != nil {
-		//Ip range mode
+		// Ip range mode
 		start, err := utils.PostPara(r, "start")
 		if err != nil {
 			utils.SendErrorResponse(w, "missing start ip")
@@ -66,7 +66,7 @@ func HandleIpScan(w http.ResponseWriter, r *http.Request) {
 		js, _ := json.Marshal(discoveredHosts)
 		utils.SendJSONResponse(w, string(js))
 	} else {
-		//CIDR mode
+		// CIDR mode
 		discoveredHosts, err := ScanCIDRRange(cidr)
 		if err != nil {
 			utils.SendErrorResponse(w, err.Error())

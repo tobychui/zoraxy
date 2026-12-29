@@ -64,10 +64,10 @@ func filterSupportedCipherSuites(suites []uint16) []uint16 {
 func ApplyTlsCipherProfile(config *tls.Config, profile TlsCipherProfile) {
 	switch profile {
 	case TlsCipherProfileIntermediate:
-		//Restrict the TLS 1.2 cipher suites to the Mozilla intermediate list
+		// Restrict the TLS 1.2 cipher suites to the Mozilla intermediate list
 		config.CipherSuites = filterSupportedCipherSuites(mozillaIntermediateCipherSuites)
 	case TlsCipherProfileModern:
-		//Modern profile: TLS 1.3 only (TLS 1.3 suites are not configurable)
+		// Modern profile: TLS 1.3 only (TLS 1.3 suites are not configurable)
 		config.MinVersion = tls.VersionTLS13
 	}
 }

@@ -2,6 +2,8 @@ package dbbolt_test
 
 import (
 	"os"
+	"path/filepath"
+	"slices"
 	"testing"
 
 	"imuslab.com/zoraxy/mod/database/dbbolt"
@@ -9,7 +11,11 @@ import (
 
 func TestNewBoltDatabase(t *testing.T) {
 	dbfile := "test.db"
-	defer os.Remove(dbfile)
+	defer func() {
+		if err := os.Remove(dbfile); err != nil {
+			t.Errorf("Failed to remove test database: %v", err)
+		}
+	}()
 
 	db, err := dbbolt.NewBoltDatabase(dbfile)
 	if err != nil {
@@ -24,7 +30,11 @@ func TestNewBoltDatabase(t *testing.T) {
 
 func TestNewTable(t *testing.T) {
 	dbfile := "test.db"
-	defer os.Remove(dbfile)
+	defer func() {
+		if err := os.Remove(dbfile); err != nil {
+			t.Errorf("Failed to remove test database: %v", err)
+		}
+	}()
 
 	db, err := dbbolt.NewBoltDatabase(dbfile)
 	if err != nil {
@@ -40,7 +50,11 @@ func TestNewTable(t *testing.T) {
 
 func TestTableExists(t *testing.T) {
 	dbfile := "test.db"
-	defer os.Remove(dbfile)
+	defer func() {
+		if err := os.Remove(dbfile); err != nil {
+			t.Errorf("Failed to remove test database: %v", err)
+		}
+	}()
 
 	db, err := dbbolt.NewBoltDatabase(dbfile)
 	if err != nil {
@@ -63,5 +77,26 @@ func TestTableExists(t *testing.T) {
 	exists = db.TableExists(nonExistentTable)
 	if exists {
 		t.Fatalf("Expected table %s to not exist", nonExistentTable)
+	}
+}
+
+func TestListKeys(t *testing.T) {
+	db, err := dbbolt.NewBoltDatabase(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatalf("Failed to create new Bolt database: %v", err)
+	}
+	defer db.Close()
+
+	if _, err := db.ListKeys("testTable"); err == nil {
+		t.Error("Expected an error for a table that does not exist")
+	}
+	for _, key := range []string{"key1", "key2"} {
+		if err := db.Write("testTable", key, "value"); err != nil {
+			t.Fatalf("Failed to write: %v", err)
+		}
+	}
+	keys, err := db.ListKeys("testTable")
+	if err != nil || !slices.Equal(keys, []string{"key1", "key2"}) {
+		t.Errorf("Unexpected result: %v, %v", keys, err)
 	}
 }

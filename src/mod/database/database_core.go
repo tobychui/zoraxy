@@ -13,7 +13,7 @@ import (
 
 func newDatabase(dbfile string, backendType dbinc.BackendType) (*Database, error) {
 	if backendType == dbinc.BackendFSOnly {
-		return nil, errors.New("Unsupported backend type for this platform")
+		return nil, errors.New("unsupported backend type for this platform")
 	}
 
 	if backendType == dbinc.BackendLevelDB {
@@ -45,11 +45,11 @@ func (d *Database) dropTable(tableName string) error {
 	return d.Backend.DropTable(tableName)
 }
 
-func (d *Database) write(tableName string, key string, value interface{}) error {
+func (d *Database) write(tableName string, key string, value any) error {
 	return d.Backend.Write(tableName, key, value)
 }
 
-func (d *Database) read(tableName string, key string, assignee interface{}) error {
+func (d *Database) read(tableName string, key string, assignee any) error {
 	return d.Backend.Read(tableName, key, assignee)
 }
 
@@ -63,6 +63,10 @@ func (d *Database) delete(tableName string, key string) error {
 
 func (d *Database) listTable(tableName string) ([][][]byte, error) {
 	return d.Backend.ListTable(tableName)
+}
+
+func (d *Database) listKeys(tableName string) ([]string, error) {
+	return d.Backend.ListKeys(tableName)
 }
 
 func (d *Database) close() {

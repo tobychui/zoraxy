@@ -20,11 +20,11 @@ func (m *RouteManager) IsTargetOnline(upstreamIP string) bool {
 
 // Notify the host online state, should be called from uptime monitor
 func (m *RouteManager) NotifyHostOnlineState(upstreamIP string, isOnline bool) {
-	//if the upstream IP contains http or https, strip it
+	// if the upstream IP contains http or https, strip it
 	upstreamIP = strings.TrimPrefix(upstreamIP, "http://")
 	upstreamIP = strings.TrimPrefix(upstreamIP, "https://")
 
-	//Check previous state and update
+	// Check previous state and update
 	if m.IsTargetOnline(upstreamIP) == isOnline {
 		return
 	}

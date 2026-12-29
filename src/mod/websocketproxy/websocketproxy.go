@@ -16,6 +16,7 @@ import (
 	"github.com/gorilla/websocket"
 	"imuslab.com/zoraxy/mod/dynamicproxy/rewrite"
 	"imuslab.com/zoraxy/mod/info/logger"
+	"imuslab.com/zoraxy/mod/netutils"
 )
 
 const defaultWebsocketTimeout = 300 * time.Second
@@ -63,14 +64,14 @@ type WebsocketProxy struct {
 
 // Additional options for websocket proxy runtime
 type Options struct {
-	SkipTLSValidation              bool                         //Skip backend TLS validation
-	SkipOriginCheck                bool                         //Skip origin check
-	CopyAllHeaders                 bool                         //Copy all headers from incoming request to backend request
-	UserDefinedHeaders             []*rewrite.UserDefinedHeader //User defined headers
-	Logger                         *logger.Logger               //Logger, can be nil
-	Timeout                        int64                        //Connection timeout in seconds, its meaning depends on EnableTimeoutRefreshOnActivity
-	EnableTimeoutRefreshOnActivity bool                         //true: Timeout is an idle timeout, 0 means 300 seconds. false: Timeout is the max connection lifetime, 0 means no limit
-	RawByteForwarding              bool                         //Copy bytes as-is after the handshake instead of re-sending each message, see rawforward.go
+	SkipTLSValidation              bool                         // Skip backend TLS validation
+	SkipOriginCheck                bool                         // Skip origin check
+	CopyAllHeaders                 bool                         // Copy all headers from incoming request to backend request
+	UserDefinedHeaders             []*rewrite.UserDefinedHeader // User defined headers
+	Logger                         *logger.Logger               // Logger, can be nil
+	Timeout                        int64                        // Connection timeout in seconds, its meaning depends on EnableTimeoutRefreshOnActivity
+	EnableTimeoutRefreshOnActivity bool                         // true: Timeout is an idle timeout, 0 means 300 seconds. false: Timeout is the max connection lifetime, 0 means no limit
+	RawByteForwarding              bool                         // Copy bytes as-is after the handshake instead of re-sending each message, see rawforward.go
 }
 
 // ProxyHandler returns a new http.Handler interface that reverse proxies the
@@ -109,10 +110,19 @@ func (w *WebsocketProxy) Println(messsage string, err error) {
 	log.Println("[websocketproxy] [system:info]"+messsage, err)
 }
 
+// logCloseError logs an error from ending a connection. A connection that is already
+// closed or has run out of time is how a session normally ends, so that is not logged.
+func (w *WebsocketProxy) logCloseError(message string, err error) {
+	if err == nil || errors.Is(err, websocket.ErrCloseSent) || netutils.IsConnClosedError(err) || netutils.IsTimeoutError(err) {
+		return
+	}
+	w.Println(message, err)
+}
+
 // DefaultDirector is the default implementation of Director, which copies
 // all headers from the incoming request to the outgoing request.
 func DefaultDirector(r *http.Request, h http.Header) {
-	//Copy all header values from request to target header
+	// Copy all header values from request to target header
 	for k, vv := range r.Header {
 		for _, v := range vv {
 			h.Set(k, v)
@@ -156,13 +166,13 @@ func (w *WebsocketProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 	dialer := w.Dialer
 	if w.Dialer == nil {
 		if w.Options.SkipTLSValidation {
-			//Disable TLS secure check if target allow skip verification
-			//Work on a copy, DefaultDialer is a pointer shared by all proxy rules
+			// Disable TLS secure check if target allow skip verification
+			// Work on a copy, DefaultDialer is a pointer shared by all proxy rules
 			bypassDialer := *websocket.DefaultDialer
 			bypassDialer.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
 			dialer = &bypassDialer
 		} else {
-			//Just use the default dialer come with gorilla websocket
+			// Just use the default dialer come with gorilla websocket
 			dialer = DefaultDialer
 		}
 	}
@@ -221,11 +231,11 @@ func (w *WebsocketProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 			UserDefinedHeaders: rewrittenUserDefinedHeaders,
 		})
 		for _, headerValuePair := range upstreamHeaders {
-			//Skip empty header pairs
+			// Skip empty header pairs
 			if len(headerValuePair) < 2 {
 				continue
 			}
-			//Do not copy Upgrade and Connection headers, it will be handled by the upgrader
+			// Do not copy Upgrade and Connection headers, it will be handled by the upgrader
 			if strings.EqualFold(headerValuePair[0], "Upgrade") || strings.EqualFold(headerValuePair[0], "Connection") {
 				continue
 			}
@@ -266,18 +276,20 @@ func (w *WebsocketProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 		}
 		return
 	}
-	defer connBackend.Close()
+	defer func() {
+		w.logCloseError("Couldn't close backend connection", connBackend.Close())
+	}()
 
-	//Use a copy of the upgrader for this connection. The upgrader might be
-	//a shared instance (e.g. DefaultUpgrader) across all proxy endpoints,
-	//so mutating it here will leak the settings of this proxy rule to others
+	// Use a copy of the upgrader for this connection. The upgrader might be
+	// a shared instance (e.g. DefaultUpgrader) across all proxy endpoints,
+	// so mutating it here will leak the settings of this proxy rule to others
 	baseUpgrader := w.Upgrader
 	if baseUpgrader == nil {
 		baseUpgrader = DefaultUpgrader
 	}
 	upgrader := *baseUpgrader
 
-	//Fixing issue #107 by bypassing request origin check
+	// Fixing issue #107 by bypassing request origin check
 	if w.Options.SkipOriginCheck {
 		upgrader.CheckOrigin = func(r *http.Request) bool {
 			return true
@@ -300,7 +312,9 @@ func (w *WebsocketProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 		w.Println("Couldn't upgrade incoming request", err)
 		return
 	}
-	defer connPub.Close()
+	defer func() {
+		w.logCloseError("Couldn't close client connection", connPub.Close())
+	}()
 
 	// Determine the connection timeout
 	connTimeout := w.connectionTimeout()
@@ -332,7 +346,7 @@ func (w *WebsocketProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 					_ = dst.WriteControl(websocket.CloseMessage, m, time.Now().Add(closeRelayTimeout))
 				}
 				errc <- err
-				dst.WriteMessage(websocket.CloseMessage, m)
+				w.logCloseError("Couldn't send close message", dst.WriteMessage(websocket.CloseMessage, m))
 				break
 			}
 
@@ -369,10 +383,9 @@ func (w *WebsocketProxy) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 	}
 	if e, ok := err.(*websocket.CloseError); !ok || e.Code == websocket.CloseAbnormalClosure {
 		if w.Verbal {
-			//Only print message on verbal mode
+			// Only print message on verbal mode
 			log.Printf(message, err)
 		}
-
 	}
 }
 
@@ -402,7 +415,11 @@ func copyHeader(dst, src http.Header) {
 func copyResponse(rw http.ResponseWriter, resp *http.Response) error {
 	copyHeader(rw.Header(), resp.Header)
 	rw.WriteHeader(resp.StatusCode)
-	defer resp.Body.Close()
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			log.Printf("websocketproxy: Couldn't close backend response body: %v", err)
+		}
+	}()
 
 	_, err := io.Copy(rw, resp.Body)
 	return err

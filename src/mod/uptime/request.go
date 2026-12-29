@@ -50,17 +50,16 @@ func (m *Monitor) getWebsiteStatusWithLatency(target *Target, timeout time.Durat
 	diff := end - start
 	succ := false
 	if statusCode >= 200 && statusCode < 300 {
-		//OK
+		// OK
 		succ = true
 	} else if statusCode >= 300 && statusCode < 400 {
-		//Redirection code
+		// Redirection code
 		succ = true
 	} else {
 		succ = false
 	}
 	m.Config.OnlineStateNotify(target.URL, true)
 	return succ, diff, statusCode
-
 }
 
 func (m *Monitor) getWebsiteStatus(url string, skipTLSVerification bool, timeout time.Duration, method string) (int, error) {
@@ -103,7 +102,7 @@ func (m *Monitor) getWebsiteStatus(url string, skipTLSVerification bool, timeout
 
 	resp, err := client.Do(req)
 	if err != nil {
-		//Try replace the http with https and vise versa
+		// Try replace the http with https and vise versa
 		rewriteURL := ""
 		if strings.Contains(url, "https://") {
 			rewriteURL = strings.ReplaceAll(url, "https://", "http://")
@@ -126,16 +125,22 @@ func (m *Monitor) getWebsiteStatus(url string, skipTLSVerification bool, timeout
 		resp, err = client.Do(req)
 		if err != nil {
 			if strings.Contains(err.Error(), "http: server gave HTTP response to HTTPS client") {
-				//Invalid downstream reverse proxy settings, but it is online
-				//return SSL handshake failed
+				// Invalid downstream reverse proxy settings, but it is online
+				// return SSL handshake failed
 				return 525, nil
 			}
 			return 0, err
 		}
 	}
-	defer resp.Body.Close()
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			m.Config.Logger.PrintAndLog(LOG_MODULE_NAME, "Failed to close response body", err)
+		}
+	}()
 	// Drain the response body so OS close the connection with FIN instead of RST
-	io.Copy(io.Discard, resp.Body)
+	if _, err := io.Copy(io.Discard, resp.Body); err != nil {
+		m.Config.Logger.PrintAndLog(LOG_MODULE_NAME, "Failed to drain response body", err)
+	}
 	status_code := resp.StatusCode
 	return status_code, nil
 }

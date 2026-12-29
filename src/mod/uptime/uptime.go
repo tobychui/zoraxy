@@ -12,7 +12,7 @@ import (
 
 // Create a new uptime monitor
 func NewUptimeMonitor(config *Config) (*Monitor, error) {
-	//Create new monitor object
+	// Create new monitor object
 	thisMonitor := Monitor{
 		Config:          config,
 		OnlineStatusLog: map[string][]*Record{},
@@ -25,19 +25,19 @@ func NewUptimeMonitor(config *Config) (*Monitor, error) {
 	copy(thisMonitor.onlineTargets, config.Targets)
 
 	if config.Logger == nil {
-		//Use default fmt to log if logger is nil
+		// Use default fmt to log if logger is nil
 		config.Logger, _ = logger.NewFmtLogger()
 	}
 
 	if len(config.Targets) > 0 {
-		//Initialize the OnlineStatusLog map with empty slices for each target
+		// Initialize the OnlineStatusLog map with empty slices for each target
 		for _, target := range config.Targets {
 			thisMonitor.OnlineStatusLog[target.ID] = []*Record{}
 		}
 	}
 
 	if config.OnlineStateNotify == nil {
-		//Use default notify function if not provided
+		// Use default notify function if not provided
 		config.OnlineStateNotify = defaultNotify
 	}
 
@@ -76,7 +76,7 @@ func NewUptimeMonitor(config *Config) (*Monitor, error) {
 // list using the offline timeout setting, these will not go into the online status log
 func (m *Monitor) shadowPingTargets() {
 	m.targetMutex.Lock()
-	var targets []*Target = m.offlineTargets
+	targets := m.offlineTargets
 	m.targetMutex.Unlock()
 	m.pingTargets(time.Duration(m.Config.OfflineCheckTimeout)*time.Second, targets, false)
 }
@@ -337,9 +337,11 @@ func (m *Monitor) HandleUptimeLogRead(w http.ResponseWriter, r *http.Request) {
 		js, _ := json.Marshal(m.OnlineStatusLog)
 		m.logMutex.RUnlock()
 		w.Header().Set("Content-Type", "application/json")
-		w.Write(js)
+		if _, err := w.Write(js); err != nil {
+			m.Config.Logger.PrintAndLog(LOG_MODULE_NAME, "Failed to write uptime log response", err)
+		}
 	} else {
-		//Check if that id exists
+		// Check if that id exists
 		m.logMutex.RLock()
 		log, ok := m.OnlineStatusLog[id]
 		m.logMutex.RUnlock()
@@ -350,7 +352,8 @@ func (m *Monitor) HandleUptimeLogRead(w http.ResponseWriter, r *http.Request) {
 
 		js, _ := json.MarshalIndent(log, "", " ")
 		w.Header().Set("Content-Type", "application/json")
-		w.Write(js)
+		if _, err := w.Write(js); err != nil {
+			m.Config.Logger.PrintAndLog(LOG_MODULE_NAME, "Failed to write uptime log response", err)
+		}
 	}
-
 }

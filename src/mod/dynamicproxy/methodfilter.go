@@ -41,36 +41,36 @@ const (
 // Other methods of the IANA HTTP Method Registry (WebDAV, CalDAV,
 // versioning, bindings, ...), which have no constant in net/http
 const (
-	MethodACL               HTTPMethod = "ACL"               //RFC 3744
-	MethodBaselineControl   HTTPMethod = "BASELINE-CONTROL"  //RFC 3253
-	MethodBind              HTTPMethod = "BIND"              //RFC 5842
-	MethodCheckin           HTTPMethod = "CHECKIN"           //RFC 3253
-	MethodCheckout          HTTPMethod = "CHECKOUT"          //RFC 3253
-	MethodCopy              HTTPMethod = "COPY"              //RFC 4918
-	MethodLabel             HTTPMethod = "LABEL"             //RFC 3253
-	MethodLink              HTTPMethod = "LINK"              //RFC 2068
-	MethodLock              HTTPMethod = "LOCK"              //RFC 4918
-	MethodMerge             HTTPMethod = "MERGE"             //RFC 3253
-	MethodMkactivity        HTTPMethod = "MKACTIVITY"        //RFC 3253
-	MethodMkcalendar        HTTPMethod = "MKCALENDAR"        //RFC 4791
-	MethodMkcol             HTTPMethod = "MKCOL"             //RFC 4918
-	MethodMkredirectref     HTTPMethod = "MKREDIRECTREF"     //RFC 4437
-	MethodMkworkspace       HTTPMethod = "MKWORKSPACE"       //RFC 3253
-	MethodMove              HTTPMethod = "MOVE"              //RFC 4918
-	MethodOrderpatch        HTTPMethod = "ORDERPATCH"        //RFC 3648
-	MethodPropfind          HTTPMethod = "PROPFIND"          //RFC 4918
-	MethodProppatch         HTTPMethod = "PROPPATCH"         //RFC 4918
-	MethodQuery             HTTPMethod = "QUERY"             //RFC 10008
-	MethodRebind            HTTPMethod = "REBIND"            //RFC 5842
-	MethodReport            HTTPMethod = "REPORT"            //RFC 3253
-	MethodSearch            HTTPMethod = "SEARCH"            //RFC 5323
-	MethodUnbind            HTTPMethod = "UNBIND"            //RFC 5842
-	MethodUncheckout        HTTPMethod = "UNCHECKOUT"        //RFC 3253
-	MethodUnlink            HTTPMethod = "UNLINK"            //RFC 2068
-	MethodUnlock            HTTPMethod = "UNLOCK"            //RFC 4918
-	MethodUpdate            HTTPMethod = "UPDATE"            //RFC 3253
-	MethodUpdateredirectref HTTPMethod = "UPDATEREDIRECTREF" //RFC 4437
-	MethodVersionControl    HTTPMethod = "VERSION-CONTROL"   //RFC 3253
+	MethodACL               HTTPMethod = "ACL"               // RFC 3744
+	MethodBaselineControl   HTTPMethod = "BASELINE-CONTROL"  // RFC 3253
+	MethodBind              HTTPMethod = "BIND"              // RFC 5842
+	MethodCheckin           HTTPMethod = "CHECKIN"           // RFC 3253
+	MethodCheckout          HTTPMethod = "CHECKOUT"          // RFC 3253
+	MethodCopy              HTTPMethod = "COPY"              // RFC 4918
+	MethodLabel             HTTPMethod = "LABEL"             // RFC 3253
+	MethodLink              HTTPMethod = "LINK"              // RFC 2068
+	MethodLock              HTTPMethod = "LOCK"              // RFC 4918
+	MethodMerge             HTTPMethod = "MERGE"             // RFC 3253
+	MethodMkactivity        HTTPMethod = "MKACTIVITY"        // RFC 3253
+	MethodMkcalendar        HTTPMethod = "MKCALENDAR"        // RFC 4791
+	MethodMkcol             HTTPMethod = "MKCOL"             // RFC 4918
+	MethodMkredirectref     HTTPMethod = "MKREDIRECTREF"     // RFC 4437
+	MethodMkworkspace       HTTPMethod = "MKWORKSPACE"       // RFC 3253
+	MethodMove              HTTPMethod = "MOVE"              // RFC 4918
+	MethodOrderpatch        HTTPMethod = "ORDERPATCH"        // RFC 3648
+	MethodPropfind          HTTPMethod = "PROPFIND"          // RFC 4918
+	MethodProppatch         HTTPMethod = "PROPPATCH"         // RFC 4918
+	MethodQuery             HTTPMethod = "QUERY"             // RFC 10008
+	MethodRebind            HTTPMethod = "REBIND"            // RFC 5842
+	MethodReport            HTTPMethod = "REPORT"            // RFC 3253
+	MethodSearch            HTTPMethod = "SEARCH"            // RFC 5323
+	MethodUnbind            HTTPMethod = "UNBIND"            // RFC 5842
+	MethodUncheckout        HTTPMethod = "UNCHECKOUT"        // RFC 3253
+	MethodUnlink            HTTPMethod = "UNLINK"            // RFC 2068
+	MethodUnlock            HTTPMethod = "UNLOCK"            // RFC 4918
+	MethodUpdate            HTTPMethod = "UPDATE"            // RFC 3253
+	MethodUpdateredirectref HTTPMethod = "UPDATEREDIRECTREF" // RFC 4437
+	MethodVersionControl    HTTPMethod = "VERSION-CONTROL"   // RFC 3253
 )
 
 // RegisteredHTTPMethods lists the methods that can be used in an allow-list:
@@ -134,7 +134,7 @@ func ParseAllowedMethods(raw string) ([]HTTPMethod, error) {
 // this endpoint. Methods are case-sensitive (RFC 9110 section 9.1).
 func (ep *ProxyEndpoint) IsMethodAllowed(method HTTPMethod) bool {
 	if len(ep.AllowedMethods) == 0 {
-		//No allow-list set, all methods are allowed
+		// No allow-list set, all methods are allowed
 		return true
 	}
 	for _, allowedMethod := range ep.AllowedMethods {

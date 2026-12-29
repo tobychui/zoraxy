@@ -8,12 +8,14 @@ package auth
 import (
 	"crypto/rand"
 	"crypto/sha512"
+	"encoding/hex"
 	"errors"
 	"net/http"
 	"net/mail"
 	"strings"
-
-	"encoding/hex"
+	"sync"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/gorilla/sessions"
 	db "imuslab.com/zoraxy/mod/database"
@@ -21,13 +23,18 @@ import (
 	"imuslab.com/zoraxy/mod/utils"
 )
 
+// Maximum number of characters allowed when changing a username
+const maxUsernameLength = 64
+
 type AuthAgent struct {
-	//Session related
+	// Session related
 	SessionName             string
 	SessionStore            *sessions.CookieStore
 	Database                *db.Database
 	LoginRedirectionHandler func(http.ResponseWriter, *http.Request)
 	Logger                  *logger.Logger
+
+	renameMutex sync.Mutex // Prevent concurrent renames from duplicating an account
 }
 
 type AuthEndpoints struct {
@@ -49,7 +56,7 @@ func NewAuthenticationAgent(sessionName string, key []byte, sysdb *db.Database, 
 		panic(err)
 	}
 
-	//Create a new AuthAgent object
+	// Create a new AuthAgent object
 	newAuthAgent := AuthAgent{
 		SessionName:             sessionName,
 		SessionStore:            store,
@@ -58,18 +65,22 @@ func NewAuthenticationAgent(sessionName string, key []byte, sysdb *db.Database, 
 		Logger:                  systemLogger,
 	}
 
-	//Return the authAgent
+	// Return the authAgent
 	return &newAuthAgent
 }
 
 func GetSessionKey(sysdb *db.Database, logger *logger.Logger) (string, error) {
-	sysdb.NewTable("auth")
+	if err := sysdb.NewTable("auth"); err != nil {
+		logger.PrintAndLog("auth", "Failed to create auth table", err)
+	}
 	sessionKey := ""
 	if !sysdb.KeyExists("auth", "sessionkey") {
 		key := make([]byte, 32)
 		rand.Read(key)
 		sessionKey = string(key)
-		sysdb.Write("auth", "sessionkey", sessionKey)
+		if err := sysdb.Write("auth", "sessionkey", sessionKey); err != nil {
+			logger.PrintAndLog("auth", "Failed to write authentication session key to database", err)
+		}
 		logger.PrintAndLog("auth", "New authentication session key generated", nil)
 	} else {
 		logger.PrintAndLog("auth", "Authentication session key loaded from database", nil)
@@ -84,54 +95,53 @@ func GetSessionKey(sysdb *db.Database, logger *logger.Logger) (string, error) {
 // This function will handle an http request and redirect to the given login address if not logged in
 func (a *AuthAgent) HandleCheckAuth(w http.ResponseWriter, r *http.Request, handler func(http.ResponseWriter, *http.Request)) {
 	if a.CheckAuth(r) {
-		//User already logged in
+		// User already logged in
 		handler(w, r)
 	} else {
-		//User not logged in
+		// User not logged in
 		a.LoginRedirectionHandler(w, r)
 	}
 }
 
 // Handle login request, require POST username and password
 func (a *AuthAgent) HandleLogin(w http.ResponseWriter, r *http.Request) {
-
-	//Get username from request using POST mode
+	// Get username from request using POST mode
 	username, err := utils.PostPara(r, "username")
 	if err != nil {
-		//Username not defined
+		// Username not defined
 		a.Logger.PrintAndLog("auth", r.RemoteAddr+" trying to login with username: "+username, nil)
 		utils.SendErrorResponse(w, "Username not defined or empty.")
 		return
 	}
 
-	//Get password from request using POST mode
+	// Get password from request using POST mode
 	password, err := utils.PostPara(r, "password")
 	if err != nil {
-		//Password not defined
+		// Password not defined
 		utils.SendErrorResponse(w, "Password not defined or empty.")
 		return
 	}
 
-	//Get rememberme settings
+	// Get rememberme settings
 	rememberme := false
 	rmbme, _ := utils.PostPara(r, "rmbme")
 	if rmbme == "true" {
 		rememberme = true
 	}
 
-	//Check the database and see if this user is in the database
+	// Check the database and see if this user is in the database
 	passwordCorrect, rejectionReason := a.ValidateUsernameAndPasswordWithReason(username, password)
-	//The database contain this user information. Check its password if it is correct
+	// The database contain this user information. Check its password if it is correct
 	if passwordCorrect {
-		//Password correct
+		// Password correct
 		// Set user as authenticated
 		a.LoginUserByRequest(w, r, username, rememberme)
 
-		//Print the login message to console
+		// Print the login message to console
 		a.Logger.PrintAndLog("auth", username+" logged in.", nil)
 		utils.SendOK(w)
 	} else {
-		//Password incorrect
+		// Password incorrect
 		a.Logger.PrintAndLog("auth", username+" login request rejected: "+rejectionReason, nil)
 
 		utils.SendErrorResponse(w, rejectionReason)
@@ -150,7 +160,7 @@ func (a *AuthAgent) ValidateUsernameAndPasswordWithReason(username string, passw
 	var passwordInDB string
 	err := a.Database.Read("auth", "passhash/"+username, &passwordInDB)
 	if err != nil {
-		//User not found or db exception
+		// User not found or db exception
 		a.Logger.PrintAndLog("auth", username+" login with incorrect password", nil)
 		return false, "Invalid username or password"
 	}
@@ -170,13 +180,15 @@ func (a *AuthAgent) LoginUserByRequest(w http.ResponseWriter, r *http.Request, u
 	session.Values["username"] = username
 	session.Values["rememberMe"] = rememberme
 
-	//Check if remember me is clicked. If yes, set the maxage to 1 week.
+	// Check if remember me is clicked. If yes, set the maxage to 1 week.
 	if rememberme {
-		session.Options = newSessionOptions(r, 3600*24*7) //One week
+		session.Options = newSessionOptions(r, 3600*24*7) // One week
 	} else {
-		session.Options = newSessionOptions(r, 3600*1) //One hour
+		session.Options = newSessionOptions(r, 3600*1) // One hour
 	}
-	session.Save(r, w)
+	if err := session.Save(r, w); err != nil {
+		a.Logger.PrintAndLog("auth", "Failed to save login session", err)
+	}
 }
 
 func newSessionOptions(r *http.Request, maxAge int) *sessions.Options {
@@ -223,11 +235,11 @@ func (a *AuthAgent) Logout(w http.ResponseWriter, r *http.Request) error {
 // Get the current session username from request
 func (a *AuthAgent) GetUserName(w http.ResponseWriter, r *http.Request) (string, error) {
 	if a.CheckAuth(r) {
-		//This user has logged in.
+		// This user has logged in.
 		session, _ := a.SessionStore.Get(r, a.SessionName)
 		return session.Values["username"].(string), nil
 	} else {
-		//This user has not logged in.
+		// This user has not logged in.
 		return "", errors.New("user not logged in")
 	}
 }
@@ -235,7 +247,7 @@ func (a *AuthAgent) GetUserName(w http.ResponseWriter, r *http.Request) (string,
 // Get the current session user email from request
 func (a *AuthAgent) GetUserEmail(w http.ResponseWriter, r *http.Request) (string, error) {
 	if a.CheckAuth(r) {
-		//This user has logged in.
+		// This user has logged in.
 		session, _ := a.SessionStore.Get(r, a.SessionName)
 		username := session.Values["username"].(string)
 		userEmail := ""
@@ -246,7 +258,7 @@ func (a *AuthAgent) GetUserEmail(w http.ResponseWriter, r *http.Request) (string
 
 		return userEmail, nil
 	} else {
-		//This user has not logged in.
+		// This user has not logged in.
 		return "", errors.New("user not logged in")
 	}
 }
@@ -262,21 +274,21 @@ func (a *AuthAgent) CheckLogin(w http.ResponseWriter, r *http.Request) {
 
 // Handle new user register. Require POST username, password, group.
 func (a *AuthAgent) HandleRegister(w http.ResponseWriter, r *http.Request, callback func(string, string)) {
-	//Get username from request
+	// Get username from request
 	newusername, err := utils.PostPara(r, "username")
 	if err != nil {
 		utils.SendErrorResponse(w, "Missing 'username' paramter")
 		return
 	}
 
-	//Get password from request
+	// Get password from request
 	password, err := utils.PostPara(r, "password")
 	if err != nil {
 		utils.SendErrorResponse(w, "Missing 'password' paramter")
 		return
 	}
 
-	//Get email from request
+	// Get email from request
 	email, err := utils.PostPara(r, "email")
 	if err != nil {
 		utils.SendErrorResponse(w, "Missing 'email' paramter")
@@ -289,52 +301,52 @@ func (a *AuthAgent) HandleRegister(w http.ResponseWriter, r *http.Request, callb
 		return
 	}
 
-	//Ok to proceed create this user
+	// Ok to proceed create this user
 	err = a.CreateUserAccount(newusername, password, email)
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
-	//Do callback if exists
+	// Do callback if exists
 	if callback != nil {
 		callback(newusername, email)
 	}
 
-	//Return to the client with OK
+	// Return to the client with OK
 	utils.SendOK(w)
 	a.Logger.PrintAndLog("auth", "New user "+newusername+" added to system.", nil)
 }
 
 // Handle new user register without confirmation email. Require POST username, password, group.
 func (a *AuthAgent) HandleRegisterWithoutEmail(w http.ResponseWriter, r *http.Request, callback func(string, string)) {
-	//Get username from request
+	// Get username from request
 	newusername, err := utils.PostPara(r, "username")
 	if err != nil {
 		utils.SendErrorResponse(w, "Missing 'username' paramter")
 		return
 	}
 
-	//Get password from request
+	// Get password from request
 	password, err := utils.PostPara(r, "password")
 	if err != nil {
 		utils.SendErrorResponse(w, "Missing 'password' paramter")
 		return
 	}
 
-	//Ok to proceed create this user
+	// Ok to proceed create this user
 	err = a.CreateUserAccount(newusername, password, "")
 	if err != nil {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
-	//Do callback if exists
+	// Do callback if exists
 	if callback != nil {
 		callback(newusername, "")
 	}
 
-	//Return to the client with OK
+	// Return to the client with OK
 	utils.SendOK(w)
 	a.Logger.PrintAndLog("auth", "Admin account created: "+newusername, nil)
 }
@@ -356,14 +368,14 @@ func (a *AuthAgent) CheckAuth(r *http.Request) bool {
 // Handle de-register of users. Require POST username.
 // THIS FUNCTION WILL NOT CHECK FOR PERMISSION. PLEASE USE WITH PERMISSION HANDLER
 func (a *AuthAgent) HandleUnregister(w http.ResponseWriter, r *http.Request) {
-	//Check if the user is logged in
+	// Check if the user is logged in
 	if !a.CheckAuth(r) {
-		//This user has not logged in
+		// This user has not logged in
 		utils.SendErrorResponse(w, "Login required to remove user from the system.")
 		return
 	}
 
-	//Get username from request
+	// Get username from request
 	username, err := utils.PostPara(r, "username")
 	if err != nil {
 		utils.SendErrorResponse(w, "Missing 'username' paramter")
@@ -376,22 +388,157 @@ func (a *AuthAgent) HandleUnregister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	//Return to the client with OK
+	// Return to the client with OK
 	utils.SendOK(w)
 	a.Logger.PrintAndLog("auth", "User "+username+" has been removed from the system", nil)
 }
 
 func (a *AuthAgent) UnregisterUser(username string) error {
-	//Check if the user exists in the system database.
+	// Check if the user exists in the system database.
 	if !a.Database.KeyExists("auth", "passhash/"+username) {
-		//This user do not exists.
+		// This user do not exists.
 		return errors.New("this user does not exists")
 	}
 
-	//OK! Remove the user from the database
-	a.Database.Delete("auth", "passhash/"+username)
-	a.Database.Delete("auth", "email/"+username)
+	// OK! Remove the user from the database
+	if err := a.Database.Delete("auth", "passhash/"+username); err != nil {
+		a.Logger.PrintAndLog("auth", "Failed to delete password hash for user "+username, err)
+	}
+	if err := a.Database.Delete("auth", "email/"+username); err != nil {
+		a.Logger.PrintAndLog("auth", "Failed to delete email for user "+username, err)
+	}
 	return nil
+}
+
+// Handle username change of the current session user. Require POST newUsername and password.
+func (a *AuthAgent) HandleChangeUsername(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "405 - Method Not Allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	username, err := a.GetUserName(w, r)
+	if err != nil {
+		http.Error(w, "401 - Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	newUsername, err := utils.PostPara(r, "newUsername")
+	if err != nil {
+		utils.SendErrorResponse(w, "empty new username")
+		return
+	}
+
+	password, err := utils.PostPara(r, "password")
+	if err != nil {
+		utils.SendErrorResponse(w, "empty current password")
+		return
+	}
+
+	// The username is stored in the session cookie, so a session created before
+	// the account was renamed elsewhere still carries the old name
+	if !a.UserExists(username) {
+		utils.SendErrorResponse(w, "This account has been renamed or removed. Please log in again")
+		return
+	}
+
+	if !a.ValidateUsernameAndPassword(username, password) {
+		utils.SendErrorResponse(w, "Invalid current password given")
+		return
+	}
+
+	if err := a.RenameUser(username, newUsername); err != nil {
+		utils.SendErrorResponse(w, err.Error())
+		return
+	}
+
+	// Reissue the session under the new username so the user stays logged in
+	session, _ := a.SessionStore.Get(r, a.SessionName)
+	rememberme, _ := session.Values["rememberMe"].(bool)
+	a.LoginUserByRequest(w, r, newUsername, rememberme)
+
+	a.Logger.PrintAndLog("auth", "User "+username+" renamed to "+newUsername, nil)
+	utils.SendOK(w)
+}
+
+// Check if the given string can be used as a new username
+func validateNewUsername(username string) error {
+	if username == "" {
+		return errors.New("username cannot be empty")
+	}
+	if !utf8.ValidString(username) {
+		return errors.New("username contains invalid characters")
+	}
+	if utf8.RuneCountInString(username) > maxUsernameLength {
+		return errors.New("username is too long")
+	}
+	if strings.TrimSpace(username) != username {
+		return errors.New("username cannot start or end with a space")
+	}
+	// Slash is the database key separator and colon is the separator used by
+	// HTTP basic auth, which the WebDAV server logs users in with
+	if strings.ContainsAny(username, `/\:`) {
+		return errors.New("username cannot contain slashes or colons")
+	}
+	if strings.ContainsFunc(username, unicode.IsControl) {
+		return errors.New("username contains invalid characters")
+	}
+	return nil
+}
+
+// Rename a user, keeping the password and email. This does not check for permission.
+func (a *AuthAgent) RenameUser(username string, newUsername string) error {
+	if err := validateNewUsername(newUsername); err != nil {
+		return err
+	}
+	if username == newUsername {
+		return errors.New("new username is the same as the current one")
+	}
+
+	a.renameMutex.Lock()
+	defer a.renameMutex.Unlock()
+
+	passwordHash := ""
+	if err := a.Database.Read("auth", "passhash/"+username, &passwordHash); err != nil || passwordHash == "" {
+		return errors.New("this user does not exists")
+	}
+	if a.UserExists(newUsername) {
+		return errors.New("user with same name already exists")
+	}
+
+	// Write the new records before removing the old ones, so a database failure
+	// cannot leave the system without an account
+	if a.Database.KeyExists("auth", "email/"+username) {
+		email := ""
+		if err := a.Database.Read("auth", "email/"+username, &email); err != nil {
+			return a.renameFailure(username, err)
+		}
+		if err := a.Database.Write("auth", "email/"+newUsername, email); err != nil {
+			return a.renameFailure(username, err)
+		}
+	}
+	if err := a.Database.Write("auth", "passhash/"+newUsername, passwordHash); err != nil {
+		return a.renameFailure(username, err)
+	}
+	if err := a.Database.Delete("auth", "passhash/"+username); err != nil {
+		// The old login is still valid, undo the rename
+		if undoErr := a.Database.Delete("auth", "passhash/"+newUsername); undoErr != nil {
+			a.Logger.PrintAndLog("auth", "Failed to undo rename of user "+username, undoErr)
+		}
+		return a.renameFailure(username, err)
+	}
+	if a.Database.KeyExists("auth", "email/"+username) {
+		if err := a.Database.Delete("auth", "email/"+username); err != nil {
+			a.Logger.PrintAndLog("auth", "Failed to delete email for user "+username, err)
+		}
+	}
+	return nil
+}
+
+// Log a database error hit during a rename and return a message safe to show to the user
+func (a *AuthAgent) renameFailure(username string, err error) error {
+	a.Logger.PrintAndLog("auth", "Failed to rename user "+username, err)
+	return errors.New("failed to update the account database")
 }
 
 // Get the number of users in the system
@@ -400,7 +547,7 @@ func (a *AuthAgent) GetUserCounts() int {
 	usercount := 0
 	for _, keypairs := range entries {
 		if strings.Contains(string(keypairs[0]), "passhash/") {
-			//This is a user registry
+			// This is a user registry
 			usercount++
 		}
 	}
@@ -438,15 +585,17 @@ func (a *AuthAgent) UserExists(username string) bool {
 func (a *AuthAgent) UpdateSessionExpireTime(w http.ResponseWriter, r *http.Request) bool {
 	session, _ := a.SessionStore.Get(r, a.SessionName)
 	if session.Values["authenticated"].(bool) {
-		//User authenticated. Extend its expire time
+		// User authenticated. Extend its expire time
 		rememberme := session.Values["rememberMe"].(bool)
-		//Extend the session expire time
+		// Extend the session expire time
 		if rememberme {
-			session.Options = newSessionOptions(r, 3600*24*7) //One week
+			session.Options = newSessionOptions(r, 3600*24*7) // One week
 		} else {
-			session.Options = newSessionOptions(r, 3600*1) //One hour
+			session.Options = newSessionOptions(r, 3600*1) // One hour
 		}
-		session.Save(r, w)
+		if err := session.Save(r, w); err != nil {
+			a.Logger.PrintAndLog("auth", "Failed to update session expire time", err)
+		}
 		return true
 	} else {
 		return false
@@ -455,7 +604,7 @@ func (a *AuthAgent) UpdateSessionExpireTime(w http.ResponseWriter, r *http.Reque
 
 // Create user account
 func (a *AuthAgent) CreateUserAccount(newusername string, password string, email string) error {
-	//Check user already exists
+	// Check user already exists
 	if a.UserExists(newusername) {
 		return errors.New("user with same name already exists")
 	}

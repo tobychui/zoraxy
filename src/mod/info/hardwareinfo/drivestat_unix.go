@@ -15,7 +15,7 @@ import (
 // GetDriveStat returns the free space of each mounted filesystem.
 // Shared by linux, darwin and freebsd; see drivestat.go for the parser.
 func GetDriveStat(w http.ResponseWriter, r *http.Request) {
-	//Get drive status using df command.
+	// Get drive status using df command.
 	cmd := exec.Command("df", "-kP")
 	dev, err := cmd.Output()
 	if err != nil {

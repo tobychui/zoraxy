@@ -101,7 +101,7 @@ func (s *Server) GetArOZInfo(w http.ResponseWriter, r *http.Request) {
 	loadImage, _ := utils.GetBool(r, "icon")
 	if !loadImage {
 		t := ArOZInfo{}
-		json.Unmarshal(jsonData, &t)
+		_ = json.Unmarshal(jsonData, &t)
 		t.VendorIcon = ""
 		jsonData, _ = json.Marshal(t)
 	}
@@ -110,10 +110,11 @@ func (s *Server) GetArOZInfo(w http.ResponseWriter, r *http.Request) {
 }
 
 func wmicGetinfo(wmicName string, itemName string) []string {
-	//get systeminfo
+	// get systeminfo
 	var InfoStorage []string
 
 	cmd := exec.Command("chcp", "65001")
+	_, _ = cmd.CombinedOutput() // execute the command to change code page to UTF-8
 
 	cmd = exec.Command("wmic", wmicName, "list", "full", "/format:list")
 	if wmicName == "os" {
@@ -133,11 +134,10 @@ func wmicGetinfo(wmicName string, itemName string) []string {
 		if strings.Contains(strConfig, "=") {
 			strSplitedConfig := strings.SplitN(strConfig, "=", 2)
 			if strSplitedConfig[0] == itemName {
-				strSplitedConfigReplaced := strings.Replace(strSplitedConfig[1], "\r", "", -1)
+				strSplitedConfigReplaced := strings.ReplaceAll(strSplitedConfig[1], "\r", "")
 				InfoStorage = append(InfoStorage, strSplitedConfigReplaced)
 			}
 		}
-
 	}
 	if len(InfoStorage) == 0 {
 		InfoStorage = append(InfoStorage, "Undefined")
@@ -146,7 +146,7 @@ func wmicGetinfo(wmicName string, itemName string) []string {
 }
 
 func filterGrepResults(result string, sep string) string {
-	if strings.Contains(result, sep) == false {
+	if !strings.Contains(result, sep) {
 		return result
 	}
 	tmp := strings.Split(result, sep)

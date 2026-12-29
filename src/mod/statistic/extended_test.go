@@ -3,6 +3,7 @@ package statistic
 import (
 	"math"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -29,7 +30,7 @@ func TestClassifyRequest(t *testing.T) {
 
 func TestLatencyHistogramPercentiles(t *testing.T) {
 	h := &latencyHistogram{}
-	//90 fast requests (~3ms) and 10 slow requests (~400ms)
+	// 90 fast requests (~3ms) and 10 slow requests (~400ms)
 	for i := 0; i < 90; i++ {
 		h.observe(3 * time.Millisecond)
 	}
@@ -51,7 +52,7 @@ func TestLatencyHistogramPercentiles(t *testing.T) {
 		t.Fatalf("expected p95 inside the 300-500ms bucket, got %f", p95)
 	}
 
-	//Merging two histograms doubles the counts but keeps the percentiles
+	// Merging two histograms doubles the counts but keeps the percentiles
 	merged := LatencyHistogramExport{}
 	merged.Merge(e)
 	merged.Merge(e)
@@ -59,7 +60,7 @@ func TestLatencyHistogramPercentiles(t *testing.T) {
 		t.Fatalf("unexpected merge result: count %d, p95 %f", merged.Count, merged.PercentileMs(0.95))
 	}
 
-	//Empty histogram must not divide by zero
+	// Empty histogram must not divide by zero
 	if (LatencyHistogramExport{}).PercentileMs(0.99) != 0 || (LatencyHistogramExport{}).AverageMs() != 0 {
 		t.Fatalf("empty histogram should report 0")
 	}
@@ -176,6 +177,10 @@ func TestIsBotUserAgent(t *testing.T) {
 
 // Recording a request must fill the dashboard statistics and survive an export / import round trip
 func TestRecordRequestDashboardFields(t *testing.T) {
+	synctest.Test(t, testRecordRequestDashboardFields)
+}
+
+func testRecordRequestDashboardFields(t *testing.T) {
 	c := &Collector{
 		DailySummary: NewDailySummary(),
 		Option:       &CollectorOption{},
@@ -184,23 +189,13 @@ func TestRecordRequestDashboardFields(t *testing.T) {
 
 	record := func(ri RequestInfo) {
 		c.RecordRequest(ri)
+		synctest.Wait()
 	}
 	record(RequestInfo{IpAddr: "1.1.1.1", Succ: true, StatusCode: 200, UserAgent: "Mozilla/5.0 Chrome", RequestURL: "a.example.com/api/v1/state", Target: "a.example.com", Upstream: "10.0.0.1:8080", ProxyRule: "a.example.com", UpstreamLatency: 20 * time.Millisecond, ContentType: "application/json"})
 	record(RequestInfo{IpAddr: "2.2.2.2", Succ: false, StatusCode: 403, UserAgent: "curl/8.0", RequestURL: "a.example.com/", Target: "a.example.com", Upstream: "", ProxyRule: "a.example.com", Blocked: true})
 	record(RequestInfo{IpAddr: "1.1.1.1", Succ: true, StatusCode: 302, UserAgent: "Mozilla/5.0 Chrome", RequestURL: "a.example.com/login", Target: "a.example.com", Upstream: "10.0.0.1:8080", ProxyRule: "a.example.com", UpstreamLatency: 5 * time.Millisecond, ContentType: "text/html"})
 
-	//RecordRequest runs in a goroutine
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		e := DailySummaryToExport(*c.DailySummary)
-		if e.RequestStatus.Total() == 3 && len(e.RequestPaths) == 3 {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	time.Sleep(50 * time.Millisecond)
-
-	e := DailySummaryToExport(*c.DailySummary)
+	e := c.GetExportSummary()
 	if e.RequestStatus != (RequestStatusExport{Success: 1, Redirect: 1, Blocked: 1}) {
 		t.Fatalf("unexpected status classes: %+v", e.RequestStatus)
 	}
@@ -236,19 +231,18 @@ func TestRecordRequestDashboardFields(t *testing.T) {
 		t.Fatalf("unexpected hourly data for hour %d: %+v", hour, e.Hourly)
 	}
 
-	//Round trip through the storage format
-	restored := DailySummaryExportToSummary(e)
-	again := DailySummaryToExport(restored)
+	// Round trip through the storage format
+	restored := DailySummaryExportToSummary(*e)
+	again := DailySummaryToExport(&restored)
 	if again.RequestStatus != e.RequestStatus || again.Latency.Count != e.Latency.Count || again.Hourly[hour].Total != 3 {
 		t.Fatalf("dashboard statistics lost in export round trip")
 	}
 
-	//Summaries saved before the dashboard fields existed must load without panics
+	// Summaries saved before the dashboard fields existed must load without panics
 	legacy := DailySummaryExportToSummary(DailySummaryExport{TotalRequest: 10})
 	c.DailySummary = &legacy
 	record(RequestInfo{IpAddr: "3.3.3.3", Succ: true, StatusCode: 200, RequestURL: "b.example.com/", UpstreamLatency: time.Millisecond})
-	time.Sleep(100 * time.Millisecond)
-	if got := DailySummaryToExport(*c.DailySummary).RequestStatus.Success; got != 1 {
+	if got := c.GetExportSummary().RequestStatus.Success; got != 1 {
 		t.Fatalf("expected a legacy summary to keep recording, got %d successes", got)
 	}
 }

@@ -134,3 +134,73 @@ func TestRequestTarget(t *testing.T) {
 		t.Errorf("RequestTarget(empty) = %q, expected /", got)
 	}
 }
+
+// RequestPathIsAmbiguous flags paths that a backend may resolve differently from
+// CleanRequestPath, e.g. Tomcat serves "/public/..;/admin" as "/admin".
+func TestRequestPathIsAmbiguous(t *testing.T) {
+	cases := []struct {
+		name   string
+		target string
+	}{
+		{"path_param_dot_dot", "/public/..;/admin/secret"},
+		{"path_param_dot_dot_value", "/public/..;x=1/admin/secret"},
+		{"path_param_dot", "/public/.;/admin"},
+		{"path_param_encoded_dot_dot", "/public/%2e%2e;/admin/secret"},
+		{"encoded_semicolon_dot_dot", "/public/%2e%2e%3b/admin"},
+		{"path_param_nested", "/public/a/..;/..;/admin"},
+		{"backslash", "/public/..\admin/secret"},
+		{"encoded_backslash", "/public/..%5cadmin/secret"},
+		{"encoded_backslash_upper", "/public/..%5Cadmin/secret"},
+		{"double_encoded_dots", "/public/%252e%252e/admin/secret"},
+		{"double_encoded_slash", "/public/..%252fadmin"},
+		{"encoded_slash_into_prefix", "/admin%2f..%2fpublic/x"},
+		{"encoded_slash_upper", "/admin%2F..%2Fpublic/x"},
+		{"trailing_space_dot_dot", "/public/..%20/admin"},
+		{"triple_dot", "/public/.../admin"},
+		{"encoded_nul", "/public/%00/../../admin"},
+		{"encoded_control", "/public/x%0a"},
+		{"overlong_utf8_dot", "/public/%c0%ae%c0%ae/admin"},
+		{"unparsable", "/public/%zz"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if !RequestPathIsAmbiguous(tc.target) {
+				t.Errorf("RequestPathIsAmbiguous(%q) = false, expected true", tc.target)
+			}
+		})
+	}
+}
+
+// Ordinary paths, including Java session ids and escaped characters, are not
+// ambiguous, so the opt-in check does not break legitimate exceptions.
+func TestRequestPathIsAmbiguousAllowsOrdinaryPaths(t *testing.T) {
+	cases := []string{
+		"/public",
+		"/public/",
+		"/public/logo.png?v=2",
+		"/public/logo.png?next=/../admin;x",
+		"/public/page;jsessionid=ABC123",
+		"/public/a;b/c",
+		"/public/file%20name.png",
+		"/public/100%25",
+		"/public/caf%C3%A9",
+		"/public/./logo.png",
+		"/admin/../public/logo.png",
+		"/public/.well-known/x",
+		"/public/..hidden",
+	}
+	for _, target := range cases {
+		if RequestPathIsAmbiguous(target) {
+			t.Errorf("RequestPathIsAmbiguous(%q) = true, expected false", target)
+		}
+	}
+}
+
+// The prefix matchers resolve paths the way Go, nginx and most servers do and
+// leave the ambiguity check to the rules that opt into it.
+func TestRequestPathWithinPrefixKeepsLiteralSegments(t *testing.T) {
+	if !RequestPathWithinPrefix("/public/..;/admin", "/public") {
+		t.Errorf("\"..;\" is a literal segment name to the default matcher")
+	}
+}

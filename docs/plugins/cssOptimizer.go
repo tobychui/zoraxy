@@ -18,7 +18,7 @@ func optimizeCss(htmlContent []byte) ([]byte, error) {
 	// Replace img elements
 
 	doc.Find("img").Each(func(i int, s *goquery.Selection) {
-		//For each of the image element, replace the parent from p to div
+		// For each of the image element, replace the parent from p to div
 		originalParent, err := s.Parent().Html()
 		if err != nil {
 			fmt.Println("Error getting parent HTML:", err)
@@ -32,10 +32,10 @@ func optimizeCss(htmlContent []byte) ([]byte, error) {
 		}
 		encodedSrc := (&url.URL{Path: src}).String()
 
-		//Patch the bug in the parser that converts " />" to "/>"
+		// Patch the bug in the parser that converts " />" to "/>"
 		originalParent = strings.ReplaceAll(originalParent, "/>", " />")
 		fmt.Println("<div class=\"ts-image is-rounded\"><img src=\"./" + encodedSrc + "\"></div>")
-		//Replace the img with ts-image
+		// Replace the img with ts-image
 		originalHTMLContent = strings.Replace(originalHTMLContent, originalParent, "<div class=\"ts-image is-rounded\" style=\"max-width: 800px\">"+originalParent+"</div>", 1)
 	})
 
@@ -53,7 +53,7 @@ func optimizeCss(htmlContent []byte) ([]byte, error) {
 		originalHTMLContent = strings.ReplaceAll(originalHTMLContent, originalParagraph, fmt.Sprintf("<p class=\"%s\">%s</p>", newClass, originalParagraph))
 	})
 
-	//Replace hr with ts-divider
+	// Replace hr with ts-divider
 	// Replace hr elements outside of code blocks
 	doc.Find("hr").Each(func(i int, s *goquery.Selection) {
 		parent := s.Parent()
@@ -116,7 +116,7 @@ func optimizeCss(htmlContent []byte) ([]byte, error) {
 		}
 	}
 
-	//Replace blockquote to <div class="ts-quote">
+	// Replace blockquote to <div class="ts-quote">
 	originalHTMLContent = strings.ReplaceAll(originalHTMLContent, "<blockquote>", "<div class=\"ts-quote\">")
 	originalHTMLContent = strings.ReplaceAll(originalHTMLContent, "</blockquote>", "</div>")
 

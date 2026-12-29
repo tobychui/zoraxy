@@ -30,7 +30,6 @@ func allowedEndpoint(cfg *plugin.ConfigureSpec) (string, error) {
 
 	respDump, err := httputil.DumpResponse(resp, true)
 	if err != nil {
-
 		return "", fmt.Errorf("error dumping response: %v", err)
 	}
 
@@ -62,7 +61,6 @@ func allowedEndpointInvalidKey(cfg *plugin.ConfigureSpec) (string, error) {
 
 	respDump, err := httputil.DumpResponse(resp, true)
 	if err != nil {
-
 		return "", fmt.Errorf("error dumping response: %v", err)
 	}
 

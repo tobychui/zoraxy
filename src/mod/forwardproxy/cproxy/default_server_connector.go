@@ -9,13 +9,13 @@ func newServerConnector(dialer Dialer, initializer initializer) *defaultServerCo
 	return &defaultServerConnector{dialer: dialer, initializer: initializer}
 }
 
-func (this *defaultServerConnector) Connect(client Socket, serverAddress string) proxy {
-	server := this.dialer.Dial(serverAddress)
+func (c *defaultServerConnector) Connect(client Socket, serverAddress string) proxy {
+	server := c.dialer.Dial(serverAddress)
 	if server == nil {
 		return nil
 	}
 
-	if !this.initializer.Initialize(client, server) {
+	if !c.initializer.Initialize(client, server) {
 		_ = server.Close()
 		return nil
 	}
