@@ -2,8 +2,16 @@ package dynamicproxy
 
 import (
 	"crypto/tls"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
 	"sync"
 	"testing"
+
+	"imuslab.com/zoraxy/mod/access"
+	"imuslab.com/zoraxy/mod/dynamicproxy/loadbalance"
 )
 
 func newTestRouterWithEndpoint(hostname string, enableNTLM bool) *Router {
@@ -109,5 +117,97 @@ func TestGetAltSvcValueForSkipsNTLMHost(t *testing.T) {
 	}
 	if got, want := router.getAltSvcValueFor(&ProxyEndpoint{}), router.getAltSvcValue(); got != want {
 		t.Errorf("Alt-Svc for other host = %q, want %q", got, want)
+	}
+}
+
+// newNonTLSTestFrontend serves handleNonTLSRequest for one endpoint in front
+// of an upstream that answers with the number of the upstream connection the
+// request arrived on.
+func newNonTLSTestFrontend(t *testing.T, enableNTLM bool) *httptest.Server {
+	t.Helper()
+	var mu sync.Mutex
+	connIDs := map[string]int{}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		if _, ok := connIDs[r.RemoteAddr]; !ok {
+			connIDs[r.RemoteAddr] = len(connIDs) + 1
+		}
+		id := connIDs[r.RemoteAddr]
+		mu.Unlock()
+		_, _ = io.WriteString(w, strconv.Itoa(id))
+	}))
+	t.Cleanup(upstream.Close)
+
+	origin := &loadbalance.Upstream{OriginIpOrDomain: strings.TrimPrefix(upstream.URL, "http://")}
+	if err := origin.StartProxy(""); err != nil {
+		t.Fatalf("start proxy: %v", err)
+	}
+	router := &Router{
+		ProxyEndpoints: &sync.Map{},
+		Option:         &RouterOption{AccessController: &access.Controller{DefaultAccessRule: &access.AccessRule{}}},
+		loadBalancer:   &loadbalance.RouteManager{},
+	}
+	router.mux = &ProxyHandler{Parent: router}
+	sep := &ProxyEndpoint{
+		RootOrMatchingDomain:   "mail.example.com",
+		ActiveOrigins:          []*loadbalance.Upstream{origin},
+		AuthenticationProvider: &AuthenticationProvider{},
+		EnableNTLM:             enableNTLM,
+		parent:                 router,
+	}
+
+	front := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		router.handleNonTLSRequest(w, r, sep)
+	}))
+	router.trackConnPins(front.Config)
+	front.Start()
+	t.Cleanup(front.Close)
+	return front
+}
+
+// getOverOwnConnection sends requests over one keep-alive connection of its own
+func getOverOwnConnection(t *testing.T, url string) func() string {
+	t.Helper()
+	tr := &http.Transport{MaxConnsPerHost: 1}
+	t.Cleanup(tr.CloseIdleConnections)
+	return func() string {
+		t.Helper()
+		res, err := (&http.Client{Transport: tr}).Get(url)
+		if err != nil {
+			t.Fatalf("request: %v", err)
+		}
+		defer func() { _ = res.Body.Close() }()
+		body, _ := io.ReadAll(res.Body)
+		return string(body)
+	}
+}
+
+// Plain HTTP requests (port 80 of a host with BypassGlobalTLS, secondary
+// listeners) are served by handleNonTLSRequest instead of the host handler.
+// A host with EnableNTLM must be pinned there as well.
+func TestNonTLSRequestPinsUpstreamConnection(t *testing.T) {
+	front := newNonTLSTestFrontend(t, true)
+	alice, bob := getOverOwnConnection(t, front.URL), getOverOwnConnection(t, front.URL)
+
+	if got := alice(); got != "1" {
+		t.Fatalf("alice used upstream connection %s, want 1", got)
+	}
+	if got := bob(); got != "2" {
+		t.Fatalf("bob used upstream connection %s, want his own (2)", got)
+	}
+	if got := alice(); got != "1" {
+		t.Fatalf("alice used upstream connection %s, want 1 again", got)
+	}
+}
+
+// Without the option the plain HTTP handler keeps using the shared pool.
+func TestNonTLSRequestSharesPoolWithoutOption(t *testing.T) {
+	front := newNonTLSTestFrontend(t, false)
+
+	if got := getOverOwnConnection(t, front.URL)(); got != "1" {
+		t.Fatalf("first client used upstream connection %s, want 1", got)
+	}
+	if got := getOverOwnConnection(t, front.URL)(); got != "1" {
+		t.Fatalf("second client used upstream connection %s, want the pooled one (1)", got)
 	}
 }

@@ -562,12 +562,13 @@ func (router *Router) handleNonTLSRequest(w http.ResponseWriter, r *http.Request
 		HostHeaderOverwrite:     endpointProxyRewriteRules.RequestHostOverwrite,
 		NoRemoveHopByHop:        endpointProxyRewriteRules.DisableHopByHopHeaderRemoval,
 		NoRemoveUserAgentHeader: endpointProxyRewriteRules.DisableUserAgentHeaderRemoval,
+		EnableNTLM:              sep.EnableNTLM,
 		AllowConnect:            sep.EnableConnectSupport,
 		AllowUpgrade:            sep.EnableUpgradeForwarding,
 		PathPrefix:              "",
 		Version:                 sep.parent.Option.HostVersion,
 		DevelopmentMode:         sep.parent.Option.DevelopmentMode,
-		AltSvc:                  router.getAltSvcValue(),
+		AltSvc:                  router.getAltSvcValueFor(sep),
 	})
 }
 
