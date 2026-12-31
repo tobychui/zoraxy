@@ -2,6 +2,8 @@ package dbleveldb_test
 
 import (
 	"os"
+	"path/filepath"
+	"slices"
 	"testing"
 
 	"imuslab.com/zoraxy/mod/database/dbleveldb"
@@ -138,5 +140,23 @@ func TestListTable(t *testing.T) {
 		if expected[key] != value {
 			t.Fatalf("Expected value '%v' for key '%v', got '%v'", expected[key], key, value)
 		}
+	}
+}
+
+func TestListKeys(t *testing.T) {
+	db, err := dbleveldb.NewDB(filepath.Join(t.TempDir(), "testdb"))
+	if err != nil {
+		t.Fatalf("failed to create new DB: %v", err)
+	}
+	defer db.Close()
+
+	for _, entry := range [][]string{{"testTable", "key1"}, {"testTable", "key2"}, {"testTable2", "key3"}} {
+		if err := db.Write(entry[0], entry[1], "value"); err != nil {
+			t.Fatalf("failed to write: %v", err)
+		}
+	}
+	keys, err := db.ListKeys("testTable")
+	if err != nil || !slices.Equal(keys, []string{"key1", "key2"}) {
+		t.Errorf("unexpected result: %v, %v", keys, err)
 	}
 }

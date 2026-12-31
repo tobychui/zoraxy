@@ -54,9 +54,8 @@ jobs:
       - name: Run tests
         run: go test ./...
 
-      # disable test until fix
-      # - name: Run tests with race detector
-      #   run: go test -race ./...
+      - name: Run tests with race detector
+        run: go test -race ./...
 
   security:
     runs-on: ubuntu-latest

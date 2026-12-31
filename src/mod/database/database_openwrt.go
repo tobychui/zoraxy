@@ -166,6 +166,24 @@ func (d *Database) listTable(tableName string) ([][][]byte, error) {
 	return results, nil
 }
 
+func (d *Database) listKeys(tableName string) ([]string, error) {
+	if !d.tableExists(tableName) {
+		return nil, errors.New("table not exists")
+	}
+	tablePath := filepath.Join(d.Db.(string), filepath.Base(tableName))
+	entries, err := filepath.Glob(filepath.Join(tablePath, "/*.entry"))
+	if err != nil {
+		return nil, err
+	}
+
+	keys := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		key := strings.TrimSuffix(filepath.Base(entry), ".entry")
+		keys = append(keys, strings.ReplaceAll(key, "-SLASH_SIGN-", "/"))
+	}
+	return keys, nil
+}
+
 func (d *Database) close() {
 	// Nothing to close as it is file system
 }

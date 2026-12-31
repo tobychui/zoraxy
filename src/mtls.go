@@ -124,7 +124,7 @@ func handleMTLSSetHostConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mode, err := utils.PostPara(r, "mode")
-	if err != nil || (mode != mtls.ModeOff && mode != mtls.ModeOptional && mode != mtls.ModeRequired) {
+	if err != nil {
 		utils.SendErrorResponse(w, "Invalid mode given")
 		return
 	}
@@ -137,15 +137,8 @@ func handleMTLSSetHostConfig(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	for _, name := range cas {
-		if !mtlsManager.CAExists(name) {
-			utils.SendErrorResponse(w, "Unknown CA: "+name)
-			return
-		}
-	}
-	if mode != mtls.ModeOff && len(cas) == 0 {
-		// An empty trust list would lock every client out (required) or never match (optional)
-		utils.SendErrorResponse(w, "Select at least one client CA")
+	if err := validateMTLSOptions(mode, cas); err != nil {
+		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 

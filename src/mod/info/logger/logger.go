@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -28,6 +30,9 @@ type Logger struct {
 	logRotateTicker *time.Ticker
 	logger          *log.Logger
 	file            *os.File
+	fileMu          sync.Mutex  // Guards CurrentLogFile, logger and file
+	maintenanceMu   sync.Mutex  // Serializes log rotation and retention cleanup, lock this before fileMu
+	anonymizeIP     atomic.Bool // Log the network instead of the full client IP, see SetClientIPAnonymization
 }
 
 // Create a new logger that log to files
@@ -108,7 +113,6 @@ func (l *Logger) Println(v ...any) {
 }
 
 func (l *Logger) Log(title string, errorMessage string, originalError error, copyToSTDOUT bool) {
-	l.ValidateAndUpdateLogFilepath()
 	logLine := "[" + time.Now().Format("2006-01-02 15:04:05.000000") + "] [" + toSingleLine(title) + "] "
 	if originalError == nil {
 		logLine += "[system:info] " + toSingleLine(errorMessage)
@@ -116,14 +120,23 @@ func (l *Logger) Log(title string, errorMessage string, originalError error, cop
 		logLine += "[system:error] " + toSingleLine(errorMessage) + ": " + toSingleLine(originalError.Error())
 	}
 
-	if l.logger == nil || copyToSTDOUT {
+	loggedToFile := l.writeLine(logLine)
+	if !loggedToFile || copyToSTDOUT {
 		// Use STDOUT instead of logger
 		fmt.Println(logLine)
 	}
+}
 
-	if l.logger != nil {
-		l.logger.Println(logLine)
+// writeLine appends a line to the current log file, returns false if logging to file is disabled
+func (l *Logger) writeLine(line string) bool {
+	l.fileMu.Lock()
+	defer l.fileMu.Unlock()
+	l.validateAndUpdateLogFilepath()
+	if l.logger == nil || l.file == nil {
+		return false
 	}
+	l.logger.Println(line)
+	return true
 }
 
 var lineBreakReplacer = strings.NewReplacer("\r", "\\r", "\n", "\\n")
@@ -137,6 +150,13 @@ func toSingleLine(s string) string {
 
 // Validate if the logging target is still valid (detect any months change)
 func (l *Logger) ValidateAndUpdateLogFilepath() {
+	l.fileMu.Lock()
+	defer l.fileMu.Unlock()
+	l.validateAndUpdateLogFilepath()
+}
+
+// validateAndUpdateLogFilepath must be called with fileMu held
+func (l *Logger) validateAndUpdateLogFilepath() {
 	if l.file == nil {
 		return
 	}
@@ -169,6 +189,8 @@ func (l *Logger) ValidateAndUpdateLogFilepath() {
 }
 
 func (l *Logger) Close() {
+	l.fileMu.Lock()
+	defer l.fileMu.Unlock()
 	if l.file != nil {
 		if err := l.file.Close(); err != nil {
 			log.Println("Error closing log file:", err)

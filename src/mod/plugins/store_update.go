@@ -10,7 +10,9 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 
+	zoraxyPlugin "imuslab.com/zoraxy/mod/plugins/zoraxy_plugin"
 	"imuslab.com/zoraxy/mod/utils"
 )
 
@@ -96,6 +98,12 @@ func (m *Manager) GetPluginUpdateInfos() []*PluginUpdateInfo {
 	return updateInfos
 }
 
+// Retry policy used when replacing a plugin binary that may still be locked
+const (
+	replaceAttempts   = 10
+	replaceRetryDelay = 500 * time.Millisecond
+)
+
 // UpdatePlugin downloads the latest binary of an installed plugin from the
 // plugin store and overwrites the existing resources in the plugin folder.
 // If the plugin was running before the update, it is restarted afterwards.
@@ -129,37 +137,50 @@ func (m *Manager) UpdatePlugin(pluginID string) error {
 		return fmt.Errorf("script based plugins cannot be updated automatically")
 	}
 
-	// Stop the plugin if it is running
-	wasRunning := installedPlugin.IsRunning()
-	if wasRunning {
-		err = m.StopPlugin(pluginID)
-		if err != nil {
-			return fmt.Errorf("failed to stop plugin before update: %w", err)
-		}
-	}
-
 	// Download the new binary to a temporary file next to the current one
-	// so a failed download never corrupts the existing installation
-	tmpPath := entryPoint + ".download"
+	// so a failed download never corrupts the existing installation.
+	// This is done before stopping the plugin, so a bad download causes no downtime.
+	// The original extension is kept last so the file stays executable on Windows.
+	tmpPath := entryPoint + ".download" + filepath.Ext(entryPoint)
 	err = downloadFileTo(downloadURL, tmpPath)
 	if err != nil {
 		_ = os.Remove(tmpPath)
 		return fmt.Errorf("failed to download plugin update: %w", err)
 	}
-
-	// Replace the old binary with the downloaded one
-	err = os.Remove(entryPoint)
+	err = os.Chmod(tmpPath, 0o755)
 	if err != nil {
 		_ = os.Remove(tmpPath)
-		return fmt.Errorf("failed to remove old plugin binary: %w", err)
+		return fmt.Errorf("failed to set executable permissions on downloaded binary: %w", err)
 	}
-	err = os.Rename(tmpPath, entryPoint)
+
+	// Make sure the download really is a newer build of this plugin
+	err = m.verifyDownloadedPlugin(tmpPath, pluginID, installedPlugin)
 	if err != nil {
-		return fmt.Errorf("failed to replace plugin binary: %w", err)
+		_ = os.Remove(tmpPath)
+		return err
 	}
-	err = os.Chmod(entryPoint, 0o755)
+
+	// Stop the plugin if it is running
+	wasRunning := installedPlugin.IsRunning()
+	if wasRunning {
+		err = m.StopPlugin(pluginID)
+		if err != nil {
+			_ = os.Remove(tmpPath)
+			return fmt.Errorf("failed to stop plugin before update: %w", err)
+		}
+	}
+
+	// Replace the old binary with the downloaded one. The old binary is
+	// overwritten only if the rename succeeds, so it is still there on failure.
+	err = renameWithRetry(tmpPath, entryPoint, replaceAttempts, replaceRetryDelay)
 	if err != nil {
-		return fmt.Errorf("failed to set executable permissions: %w", err)
+		_ = os.Remove(tmpPath)
+		if wasRunning {
+			if startErr := m.StartPlugin(pluginID); startErr != nil {
+				return fmt.Errorf("failed to replace plugin binary: %w; the old plugin could not be restarted: %v", err, startErr)
+			}
+		}
+		return fmt.Errorf("failed to replace plugin binary, the installed version was kept: %w", err)
 	}
 
 	// Update the plugin icon if one is provided by the store
@@ -202,6 +223,54 @@ func (m *Manager) UpdatePlugin(pluginID string) error {
 	}
 
 	return nil
+}
+
+// verifyDownloadedPlugin introspects a freshly downloaded plugin binary and checks
+// that it is the same plugin and newer than the installed one
+func (m *Manager) verifyDownloadedPlugin(binaryPath string, pluginID string, installedCopy *Plugin) error {
+	downloadedSpec, err := m.GetPluginSpec(binaryPath)
+	if err != nil {
+		return fmt.Errorf("failed to read the specification of the downloaded plugin: %w", err)
+	}
+	return checkDownloadedSpec(downloadedSpec, pluginID, installedCopy)
+}
+
+// checkDownloadedSpec compares the introspection of a downloaded binary with the
+// installed plugin. The version is not required to match the store index, which
+// can lag behind the release assets.
+func checkDownloadedSpec(downloadedSpec *zoraxyPlugin.IntroSpect, pluginID string, installedCopy *Plugin) error {
+	if downloadedSpec.ID != pluginID {
+		return fmt.Errorf("downloaded plugin ID %q does not match the installed plugin ID %q", downloadedSpec.ID, pluginID)
+	}
+
+	downloadedVer := [3]int{downloadedSpec.VersionMajor, downloadedSpec.VersionMinor, downloadedSpec.VersionPatch}
+	installedVer := [3]int{installedCopy.Spec.VersionMajor, installedCopy.Spec.VersionMinor, installedCopy.Spec.VersionPatch}
+	for i := 0; i < 3; i++ {
+		if downloadedVer[i] != installedVer[i] {
+			if downloadedVer[i] > installedVer[i] {
+				return nil
+			}
+			break
+		}
+	}
+	return fmt.Errorf("the download provides v%s, which is not newer than the installed v%s; the new release may not be published yet (or is marked as pre-release), the installed version was kept",
+		versionToString(downloadedVer[0], downloadedVer[1], downloadedVer[2]),
+		versionToString(installedVer[0], installedVer[1], installedVer[2]))
+}
+
+// renameWithRetry renames src over dst, retrying for a while because Windows can
+// keep an executable locked for a short time after its process has been killed
+func renameWithRetry(src string, dst string, attempts int, delay time.Duration) error {
+	var err error
+	for i := 0; i < attempts; i++ {
+		if err = os.Rename(src, dst); err == nil {
+			return nil
+		}
+		if i < attempts-1 {
+			time.Sleep(delay)
+		}
+	}
+	return err
 }
 
 // downloadFileTo downloads the content of the given URL to the given file path

@@ -34,6 +34,7 @@ import (
 	"imuslab.com/zoraxy/mod/netstat"
 	"imuslab.com/zoraxy/mod/pathrule"
 	"imuslab.com/zoraxy/mod/plugins"
+	"imuslab.com/zoraxy/mod/retention"
 	"imuslab.com/zoraxy/mod/sshprox"
 	"imuslab.com/zoraxy/mod/statistic"
 	"imuslab.com/zoraxy/mod/statistic/analytic"
@@ -143,6 +144,7 @@ var (
 	CONF_PLUGIN_GROUPS         string // Plugin groups configuration path
 	CONF_GEODB_PATH            string // GeoIP database path
 	CONF_LOG_CONFIG            string // Log configuration path
+	CONF_DATA_RETENTION        string // Data retention policy path
 	CONF_TRUSTED_PROXIES       string // Trusted proxy IPs configuration path
 	CONF_ERROR_PAGES           string // Error page template assignments configuration path
 
@@ -197,4 +199,5 @@ var (
 	DockerUXOptimizer *dockerux.UXOptimizer // Docker user experience optimizer, community contribution only
 	SystemWideLogger  *logger.Logger        // Logger for Zoraxy
 	LogViewer         *logviewer.Viewer     // Log viewer HTTP handlers
+	retentionManager  *retention.Manager    // Data retention policy of statistics and logs
 )

@@ -65,6 +65,10 @@ func (d *Database) listTable(tableName string) ([][][]byte, error) {
 	return d.Backend.ListTable(tableName)
 }
 
+func (d *Database) listKeys(tableName string) ([]string, error) {
+	return d.Backend.ListKeys(tableName)
+}
+
 func (d *Database) close() {
 	d.Backend.Close()
 }

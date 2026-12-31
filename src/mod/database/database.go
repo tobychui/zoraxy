@@ -138,6 +138,12 @@ func (d *Database) ListTable(tableName string) ([][][]byte, error) {
 	return d.listTable(tableName)
 }
 
+// ListKeys returns only the keys of a table. Use this instead of ListTable
+// when the values are large or when the table is modified while looping
+func (d *Database) ListKeys(tableName string) ([]string, error) {
+	return d.listKeys(tableName)
+}
+
 /*
 Close the database connection
 */

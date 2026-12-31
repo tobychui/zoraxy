@@ -13,12 +13,18 @@ import (
 	"net/http"
 	"net/mail"
 	"strings"
+	"sync"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/gorilla/sessions"
 	db "imuslab.com/zoraxy/mod/database"
 	"imuslab.com/zoraxy/mod/info/logger"
 	"imuslab.com/zoraxy/mod/utils"
 )
+
+// Maximum number of characters allowed when changing a username
+const maxUsernameLength = 64
 
 type AuthAgent struct {
 	// Session related
@@ -27,6 +33,8 @@ type AuthAgent struct {
 	Database                *db.Database
 	LoginRedirectionHandler func(http.ResponseWriter, *http.Request)
 	Logger                  *logger.Logger
+
+	renameMutex sync.Mutex // Prevent concurrent renames from duplicating an account
 }
 
 type AuthEndpoints struct {
@@ -400,6 +408,137 @@ func (a *AuthAgent) UnregisterUser(username string) error {
 		a.Logger.PrintAndLog("auth", "Failed to delete email for user "+username, err)
 	}
 	return nil
+}
+
+// Handle username change of the current session user. Require POST newUsername and password.
+func (a *AuthAgent) HandleChangeUsername(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "405 - Method Not Allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	username, err := a.GetUserName(w, r)
+	if err != nil {
+		http.Error(w, "401 - Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	newUsername, err := utils.PostPara(r, "newUsername")
+	if err != nil {
+		utils.SendErrorResponse(w, "empty new username")
+		return
+	}
+
+	password, err := utils.PostPara(r, "password")
+	if err != nil {
+		utils.SendErrorResponse(w, "empty current password")
+		return
+	}
+
+	// The username is stored in the session cookie, so a session created before
+	// the account was renamed elsewhere still carries the old name
+	if !a.UserExists(username) {
+		utils.SendErrorResponse(w, "This account has been renamed or removed. Please log in again")
+		return
+	}
+
+	if !a.ValidateUsernameAndPassword(username, password) {
+		utils.SendErrorResponse(w, "Invalid current password given")
+		return
+	}
+
+	if err := a.RenameUser(username, newUsername); err != nil {
+		utils.SendErrorResponse(w, err.Error())
+		return
+	}
+
+	// Reissue the session under the new username so the user stays logged in
+	session, _ := a.SessionStore.Get(r, a.SessionName)
+	rememberme, _ := session.Values["rememberMe"].(bool)
+	a.LoginUserByRequest(w, r, newUsername, rememberme)
+
+	a.Logger.PrintAndLog("auth", "User "+username+" renamed to "+newUsername, nil)
+	utils.SendOK(w)
+}
+
+// Check if the given string can be used as a new username
+func validateNewUsername(username string) error {
+	if username == "" {
+		return errors.New("username cannot be empty")
+	}
+	if !utf8.ValidString(username) {
+		return errors.New("username contains invalid characters")
+	}
+	if utf8.RuneCountInString(username) > maxUsernameLength {
+		return errors.New("username is too long")
+	}
+	if strings.TrimSpace(username) != username {
+		return errors.New("username cannot start or end with a space")
+	}
+	// Slash is the database key separator and colon is the separator used by
+	// HTTP basic auth, which the WebDAV server logs users in with
+	if strings.ContainsAny(username, `/\:`) {
+		return errors.New("username cannot contain slashes or colons")
+	}
+	if strings.ContainsFunc(username, unicode.IsControl) {
+		return errors.New("username contains invalid characters")
+	}
+	return nil
+}
+
+// Rename a user, keeping the password and email. This does not check for permission.
+func (a *AuthAgent) RenameUser(username string, newUsername string) error {
+	if err := validateNewUsername(newUsername); err != nil {
+		return err
+	}
+	if username == newUsername {
+		return errors.New("new username is the same as the current one")
+	}
+
+	a.renameMutex.Lock()
+	defer a.renameMutex.Unlock()
+
+	passwordHash := ""
+	if err := a.Database.Read("auth", "passhash/"+username, &passwordHash); err != nil || passwordHash == "" {
+		return errors.New("this user does not exists")
+	}
+	if a.UserExists(newUsername) {
+		return errors.New("user with same name already exists")
+	}
+
+	// Write the new records before removing the old ones, so a database failure
+	// cannot leave the system without an account
+	if a.Database.KeyExists("auth", "email/"+username) {
+		email := ""
+		if err := a.Database.Read("auth", "email/"+username, &email); err != nil {
+			return a.renameFailure(username, err)
+		}
+		if err := a.Database.Write("auth", "email/"+newUsername, email); err != nil {
+			return a.renameFailure(username, err)
+		}
+	}
+	if err := a.Database.Write("auth", "passhash/"+newUsername, passwordHash); err != nil {
+		return a.renameFailure(username, err)
+	}
+	if err := a.Database.Delete("auth", "passhash/"+username); err != nil {
+		// The old login is still valid, undo the rename
+		if undoErr := a.Database.Delete("auth", "passhash/"+newUsername); undoErr != nil {
+			a.Logger.PrintAndLog("auth", "Failed to undo rename of user "+username, undoErr)
+		}
+		return a.renameFailure(username, err)
+	}
+	if a.Database.KeyExists("auth", "email/"+username) {
+		if err := a.Database.Delete("auth", "email/"+username); err != nil {
+			a.Logger.PrintAndLog("auth", "Failed to delete email for user "+username, err)
+		}
+	}
+	return nil
+}
+
+// Log a database error hit during a rename and return a message safe to show to the user
+func (a *AuthAgent) renameFailure(username string, err error) error {
+	a.Logger.PrintAndLog("auth", "Failed to rename user "+username, err)
+	return errors.New("failed to update the account database")
 }
 
 // Get the number of users in the system

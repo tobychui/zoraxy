@@ -146,6 +146,17 @@ func (d *DB) ListTable(tableName string) ([][][]byte, error) {
 	return result, nil
 }
 
+func (d *DB) ListKeys(tableName string) ([]string, error) {
+	iter := d.db.NewIterator(util.BytesPrefix([]byte(tableName+"/")), nil)
+	defer iter.Release()
+
+	var keys []string
+	for iter.Next() {
+		keys = append(keys, strings.TrimPrefix(string(iter.Key()), tableName+"/"))
+	}
+	return keys, iter.Error()
+}
+
 func (d *DB) Close() {
 	// Write the remaining data in batch back into disk
 	d.writeFlushStop <- true

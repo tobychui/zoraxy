@@ -149,6 +149,8 @@ func RegisterZorxAuthUserManagementAPIs(authRouter *auth.RouterDef) {
 	registerAPIRoute(authRouter, "/api/sso/zorxauth/users/delete", zorxAuthRouter.HandleUserDelete)
 	registerAPIRoute(authRouter, "/api/sso/zorxauth/users/logoutAll", zorxAuthRouter.HandleLogoutAllUsers)
 	registerAPIRoute(authRouter, "/api/sso/zorxauth/users/disable2fa", zorxAuthRouter.HandleDisableUserTOTP)
+	registerAPIRoute(authRouter, "/api/sso/zorxauth/users/passkeys/list", zorxAuthRouter.HandleUserPasskeyList)
+	registerAPIRoute(authRouter, "/api/sso/zorxauth/users/passkeys/remove", zorxAuthRouter.HandleUserPasskeyRemove)
 
 	// Group Policy management
 	registerAPIRoute(authRouter, "/api/sso/zorxauth/grouppolicy/list", zorxAuthRouter.HandleGroupPolicyList)
@@ -376,6 +378,7 @@ func RegisterAuthAPIs(requireAuth bool, targetMux *http.ServeMux) {
 			utils.SendErrorResponse(w, "Root management account already exists")
 		}
 	})
+	targetMux.HandleFunc("/api/auth/changeUsername", authAgent.HandleChangeUsername)
 	targetMux.HandleFunc("/api/auth/changePassword", func(w http.ResponseWriter, r *http.Request) {
 		username, err := authAgent.GetUserName(w, r)
 		if err != nil {
@@ -486,6 +489,7 @@ func initAPIs(targetMux *http.ServeMux) {
 	registerAPIRoute(authRouter, "/api/log/errors", LogViewer.HandleLogErrorSummary)
 	registerAPIRoute(authRouter, "/api/log/rotate/trigger", SystemWideLogger.HandleDebugTriggerLogRotation)
 	registerAPIRoute(authRouter, "/api/logger/config", handleLoggerConfig)
+	registerAPIRoute(authRouter, "/api/logger/retention", retentionManager.HandlePolicy)
 
 	// Debug
 	registerAPIRoute(authRouter, "/api/info/pprof", pprof.Index)

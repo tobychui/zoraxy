@@ -131,9 +131,7 @@ func (w *WebsocketProxy) serveRawForward(rw http.ResponseWriter, req *http.Reque
 		return
 	}
 	defer func() {
-		if err := backendConn.Close(); err != nil {
-			w.Println("Couldn't close backend connection", err)
-		}
+		w.logCloseError("Couldn't close backend connection", backendConn.Close())
 	}()
 
 	// Hijacking also clears the deadlines set by the HTTP server
@@ -144,9 +142,7 @@ func (w *WebsocketProxy) serveRawForward(rw http.ResponseWriter, req *http.Reque
 		return
 	}
 	defer func() {
-		if err := clientConn.Close(); err != nil {
-			w.Println("Couldn't close client connection", err)
-		}
+		w.logCloseError("Couldn't close client connection", clientConn.Close())
 	}()
 
 	// Relay the backend handshake response, it holds the Sec-WebSocket-Accept the client expects
@@ -220,12 +216,8 @@ func (w *WebsocketProxy) tunnel(clientConn net.Conn, fromClient io.Reader, backe
 	timeout := w.connectionTimeout()
 	if w.hasConnectionTimeout() {
 		timer = time.AfterFunc(timeout, func() {
-			if err := clientConn.Close(); err != nil {
-				w.Println("Couldn't close client connection", err)
-			}
-			if err := backendConn.Close(); err != nil {
-				w.Println("Couldn't close backend connection", err)
-			}
+			w.logCloseError("Couldn't close client connection", clientConn.Close())
+			w.logCloseError("Couldn't close backend connection", backendConn.Close())
 		})
 		defer timer.Stop()
 	}

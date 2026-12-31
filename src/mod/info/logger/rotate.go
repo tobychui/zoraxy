@@ -103,6 +103,11 @@ func (l *Logger) RotateLog() error {
 		return nil
 	}
 
+	l.maintenanceMu.Lock()
+	defer l.maintenanceMu.Unlock()
+	l.fileMu.Lock()
+	defer l.fileMu.Unlock()
+
 	needRotate := l.LogNeedRotate(l.CurrentLogFile)
 	l.PrintAndLog("logger", fmt.Sprintf("Log rotation check: need rotate = %v", needRotate), nil)
 	if !needRotate {

@@ -1,6 +1,7 @@
 package statistic
 
 import (
+	"context"
 	"log"
 	"path/filepath"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/microcosm-cc/bluemonday"
 	"imuslab.com/zoraxy/mod/database"
+	"imuslab.com/zoraxy/mod/netutils"
 )
 
 /*
@@ -96,6 +98,9 @@ type Collector struct {
 	// incr is the per-request map-increment strategy, chosen once at startup
 	// based on Option.MaxEntriesPerStatMap. See newIncrFn.
 	incr incrFn
+
+	anonymizeIP       atomic.Bool // Record the network instead of the full client IP, see SetPrivacyOptions
+	stripRefererQuery atomic.Bool // Record referers without their query string, see SetPrivacyOptions
 }
 
 // incrFn is the dispatch shape for "increment one entry in one of the eight
@@ -250,6 +255,42 @@ func (c *Collector) LoadSummaryOfDay(year int, month time.Month, day int) *Daily
 	return &targetSummary
 }
 
+// SetPrivacyOptions sets how much detail of a request is recorded. This only
+// applies to new requests, entries that are already recorded are not changed.
+func (c *Collector) SetPrivacyOptions(anonymizeIP bool, stripRefererQuery bool) {
+	c.anonymizeIP.Store(anonymizeIP)
+	c.stripRefererQuery.Store(stripRefererQuery)
+}
+
+// DeleteSummariesBefore permanently removes the daily summaries of all days
+// before the given date and returns the number of removed summaries
+func (c *Collector) DeleteSummariesBefore(ctx context.Context, date time.Time) (int, error) {
+	// Finish a pending midnight rollover first, otherwise the finished day
+	// could be written back after it is removed here
+	c.SaveSummaryOfDay()
+
+	keys, err := c.Option.Database.ListKeys("stats")
+	if err != nil {
+		return 0, err
+	}
+
+	removed := 0
+	firstKeptKey := summaryKeyOf(date)
+	for _, key := range keys {
+		if err := ctx.Err(); err != nil {
+			return removed, err
+		}
+		if _, err := time.Parse("2006_01_02", key); err != nil || key >= firstKeptKey {
+			continue
+		}
+		if err := c.Option.Database.Delete("stats", key); err != nil {
+			return removed, err
+		}
+		removed++
+	}
+	return removed, nil
+}
+
 // Reset today summary, for debug or restoring injections
 func (c *Collector) ResetSummaryOfDay() {
 	c.summaryMu.Lock()
@@ -334,12 +375,21 @@ func (c *Collector) RecordRequest(ri RequestInfo) {
 			}
 		}
 
+		if c.anonymizeIP.Load() {
+			ri.IpAddr = netutils.AnonymizeIP(ri.IpAddr)
+		}
+
 		c.incr(d.RequestClientIp, d.bounded.RequestClientIp, ri.IpAddr)
 		if isBotUserAgent(ri.UserAgent) {
 			c.incr(d.BotClientIp, d.bounded.BotClientIp, ri.IpAddr)
 		}
 
 		// Record the referer
+		if c.stripRefererQuery.Load() {
+			if idx := strings.IndexAny(ri.Referer, "?#"); idx >= 0 {
+				ri.Referer = ri.Referer[:idx]
+			}
+		}
 		p := bluemonday.StripTagsPolicy()
 		filteredReferer := p.Sanitize(
 			ri.Referer,

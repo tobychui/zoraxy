@@ -136,6 +136,28 @@ func (h *Router) GetProxyEndpointById(searchingDomain string, includeAlias bool)
 	return nil, errors.New("proxy rule with given id not found")
 }
 
+// GetProxyEndpointUsingHostname returns the proxy rule that has the given hostname as its
+// matching domain or as one of its aliases, or nil if the hostname is not in use. Disabled
+// rules are included, and a wildcard is only equal to the same wildcard
+func (h *Router) GetProxyEndpointUsingHostname(hostname string) *ProxyEndpoint {
+	hostname = strings.TrimSpace(hostname)
+	var found *ProxyEndpoint
+	h.ProxyEndpoints.Range(func(key, value any) bool {
+		proxy, ok := value.(*ProxyEndpoint)
+		if !ok {
+			return true
+		}
+		for _, name := range append([]string{proxy.RootOrMatchingDomain}, proxy.MatchingDomainAlias...) {
+			if strings.EqualFold(strings.TrimSpace(name), hostname) {
+				found = proxy
+				return false // stop iteration
+			}
+		}
+		return true // continue iteration
+	})
+	return found
+}
+
 func (h *Router) GetProxyEndpointByAlias(alias string) (*ProxyEndpoint, error) {
 	var found *ProxyEndpoint
 	h.ProxyEndpoints.Range(func(key, value any) bool {
