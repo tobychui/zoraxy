@@ -50,20 +50,20 @@ func buildMacAddrTXT(macAddresses []string) string {
 
 // Create a new MDNS discoverer, set MacOverride to empty string for using the first NIC discovered
 func NewMDNS(config NetworkHost, MacOverride string) (*MDNSHost, error) {
-	//Get host MAC Address
+	// Get host MAC Address
 	macAddress, err := getMacAddr()
 	if err != nil {
 		return nil, err
 	}
 
-	//Register the mds services
+	// Register the mds services
 	server, err := zeroconf.Register(config.HostName, "_http._tcp", "local.", config.Port, []string{"version_build=" + config.BuildVersion, "vendor=" + config.Vendor, "model=" + config.Model, "uuid=" + config.UUID, "domain=" + config.Domain, buildMacAddrTXT(macAddress)}, nil)
 	if err != nil {
 		log.Println("[mDNS] Error when registering zeroconf broadcast message", err.Error())
 		return &MDNSHost{}, err
 	}
 
-	//Discover the iface to override if exists
+	// Discover the iface to override if exists
 	var overrideIface *net.Interface = nil
 	if MacOverride != "" {
 		ifaceIp := ""
@@ -78,7 +78,7 @@ func NewMDNS(config NetworkHost, MacOverride string) (*MDNSHost, error) {
 			thisIfaceMac = strings.ReplaceAll(thisIfaceMac, ":", "-")
 			MacOverride = strings.ReplaceAll(MacOverride, ":", "-")
 			if strings.EqualFold(thisIfaceMac, strings.TrimSpace(MacOverride)) {
-				//This is the correct iface to use
+				// This is the correct iface to use
 				overrideIface = &iface
 				addrs, err := iface.Addrs()
 
@@ -96,7 +96,7 @@ func NewMDNS(config NetworkHost, MacOverride string) (*MDNSHost, error) {
 					}
 
 					if ip.To4() != nil {
-						//This NIC have Ipv4 addr
+						// This NIC have Ipv4 addr
 						ifaceIp = ip.String()
 					}
 				}
@@ -123,7 +123,6 @@ func (m *MDNSHost) Close() {
 	if m != nil {
 		m.MDNS.Shutdown()
 	}
-
 }
 
 // Scan with given timeout and domain filter. Use m.Host.Domain for scanning similar typed devices
@@ -141,15 +140,15 @@ func (m *MDNSHost) Scan(timeout int, domainFilter string) []*NetworkHost {
 	}
 
 	entries := make(chan *zeroconf.ServiceEntry)
-	//Create go routine  to wait for the resolver
+	// Create go routine  to wait for the resolver
 
 	discoveredHost := []*NetworkHost{}
 
 	go func(results <-chan *zeroconf.ServiceEntry) {
 		for entry := range results {
 			if domainFilter == "" {
-				//This is a ArOZ Online Host
-				//Split the required information out of the text element
+				// This is a ArOZ Online Host
+				// Split the required information out of the text element
 				TEXT := entry.Text
 				properties := map[string]string{}
 				for _, v := range TEXT {
@@ -162,7 +161,7 @@ func (m *MDNSHost) Scan(timeout int, domainFilter string) []*NetworkHost {
 				var macAddrs []string
 				val, ok := properties["mac_addr"]
 				if !ok || val == "" {
-					//No MacAddr found. Target node version too old
+					// No MacAddr found. Target node version too old
 					macAddrs = []string{}
 				} else {
 					macAddrs = strings.Split(properties["mac_addr"], ",")
@@ -184,8 +183,8 @@ func (m *MDNSHost) Scan(timeout int, domainFilter string) []*NetworkHost {
 
 			} else {
 				if utils.StringInArray(entry.Text, "domain="+domainFilter) {
-					//This is generic scan request
-					//Split the required information out of the text element
+					// This is generic scan request
+					// Split the required information out of the text element
 					TEXT := entry.Text
 					properties := map[string]string{}
 					for _, v := range TEXT {
@@ -198,7 +197,7 @@ func (m *MDNSHost) Scan(timeout int, domainFilter string) []*NetworkHost {
 					var macAddrs []string
 					val, ok := properties["mac_addr"]
 					if !ok || val == "" {
-						//No MacAddr found. Target node version too old
+						// No MacAddr found. Target node version too old
 						macAddrs = []string{}
 					} else {
 						macAddrs = strings.Split(properties["mac_addr"], ",")
@@ -220,11 +219,10 @@ func (m *MDNSHost) Scan(timeout int, domainFilter string) []*NetworkHost {
 
 				}
 			}
-
 		}
 	}(entries)
 
-	//Resolve each of the mDNS and pipe it back to the log functions
+	// Resolve each of the mDNS and pipe it back to the log functions
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*time.Duration(timeout))
 	defer cancel()
 	err = resolver.Browse(ctx, "_http._tcp", "local.", entries)
@@ -232,7 +230,7 @@ func (m *MDNSHost) Scan(timeout int, domainFilter string) []*NetworkHost {
 		log.Fatalln("Failed to browse:", err.Error())
 	}
 
-	//Update the master scan record
+	// Update the master scan record
 	<-ctx.Done()
 	return discoveredHost
 }

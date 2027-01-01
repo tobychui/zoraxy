@@ -1,0 +1,44 @@
+version: "2"
+linters:
+  default: standard
+  exclusions:
+    generated: lax
+formatters:
+  enable:
+    - gofmt
+    - gofumpt
+    - goimports
+  settings:
+    gofmt:
+      simplify: true
+      rewrite-rules:
+        - pattern: "interface{}"
+          replacement: "any"
+        - pattern: "a[b:len(a)]"
+          replacement: "a[b:]"
+    gofumpt:
+      extra:
+        group-params: false
+        clothe-returns: true
+        balance-calls: true
+issues:
+  max-issues-per-linter: 50
+  max-same-issues: 3
+  new: false
+  fix: false
+  uniq-by-line: true
+  whole-files: false
+output:
+  path-mode: ""
+  path-prefix: ""
+  show-stats: true
+run:
+  timeout: 1m
+  issues-exit-code: 1
+  tests: true
+  enable-build-vcs: false
+  allow-parallel-runners: false
+  allow-serial-runners: false
+  go: "1.17"
+severity:
+  default: ""

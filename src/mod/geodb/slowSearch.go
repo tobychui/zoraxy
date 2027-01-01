@@ -59,7 +59,7 @@ func (s *Store) slowSearchIpv4(dataset *geoDataSet, ipAddr string) string {
 		return reservedZone
 	}
 
-	//Check if already in cache
+	// Check if already in cache
 	cc := s.GetSlowSearchCachedIpv4(ipAddr)
 	if cc != "" {
 		return cc
@@ -72,7 +72,7 @@ func (s *Store) slowSearchIpv4(dataset *geoDataSet, ipAddr string) string {
 
 		inRange, _ := isIPv4InRange(startIp, endIp, ipAddr)
 		if inRange {
-			//Add to cache
+			// Add to cache
 			s.slowLookupCacheIpv4.Store(ipAddr, cc)
 			return cc
 		}
@@ -89,7 +89,7 @@ func (s *Store) slowSearchIpv6(dataset *geoDataSet, ipAddr string) string {
 		return reservedZone
 	}
 
-	//Check if already in cache
+	// Check if already in cache
 	cc := s.GetSlowSearchCachedIpv6(ipAddr)
 	if cc != "" {
 		return cc
@@ -102,7 +102,7 @@ func (s *Store) slowSearchIpv6(dataset *geoDataSet, ipAddr string) string {
 
 		inRange, _ := isIPv6InRange(startIp, endIp, ipAddr)
 		if inRange {
-			//Add to cache
+			// Add to cache
 			s.slowLookupCacheIpv6.Store(ipAddr, cc)
 			return cc
 		}

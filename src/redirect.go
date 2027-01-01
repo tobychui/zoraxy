@@ -36,13 +36,13 @@ func handleAddRedirectionRule(w http.ResponseWriter, r *http.Request) {
 
 	forwardChildpath, err := utils.PostBool(r, "forwardChildpath")
 	if err != nil {
-		//Assume true
+		// Assume true
 		forwardChildpath = true
 	}
 
 	requireExactMatch, err := utils.PostBool(r, "requireExactMatch")
 	if err != nil {
-		//Assume false
+		// Assume false
 		requireExactMatch = false
 	}
 
@@ -53,7 +53,7 @@ func handleAddRedirectionRule(w http.ResponseWriter, r *http.Request) {
 
 	deviceType, err := utils.PostPara(r, "deviceType")
 	if err != nil {
-		//Assume all devices
+		// Assume all devices
 		deviceType = "all"
 	}
 
@@ -108,13 +108,13 @@ func handleEditRedirectionRule(w http.ResponseWriter, r *http.Request) {
 
 	forwardChildpath, err := utils.PostBool(r, "forwardChildpath")
 	if err != nil {
-		//Assume true
+		// Assume true
 		forwardChildpath = true
 	}
 
 	requireExactMatch, err := utils.PostBool(r, "requireExactMatch")
 	if err != nil {
-		//Assume false
+		// Assume false
 		requireExactMatch = false
 	}
 
@@ -125,7 +125,7 @@ func handleEditRedirectionRule(w http.ResponseWriter, r *http.Request) {
 
 	deviceType, err := utils.PostPara(r, "deviceType")
 	if err != nil {
-		//Assume all devices
+		// Assume all devices
 		deviceType = "all"
 	}
 
@@ -146,10 +146,10 @@ func handleEditRedirectionRule(w http.ResponseWriter, r *http.Request) {
 
 // Toggle redirection regex support. Note that this cost another O(n) time complexity to each page load
 func handleToggleRedirectRegexpSupport(w http.ResponseWriter, r *http.Request) {
-	//Update the current regex support rule enable state
+	// Update the current regex support rule enable state
 	enableRegexSupport, err := utils.PostBool(r, "enable")
 	if err != nil {
-		//Return the current state of the regex support
+		// Return the current state of the regex support
 		js, _ := json.Marshal(redirectTable.AllowRegex)
 		utils.SendJSONResponse(w, string(js))
 		return
@@ -194,10 +194,10 @@ func handleToggleRedirectionRuleEnable(w http.ResponseWriter, r *http.Request) {
 
 // Toggle redirection case sensitivity. Note that this affects all redirection rules
 func handleToggleRedirectCaseSensitivity(w http.ResponseWriter, r *http.Request) {
-	//Update the current case sensitivity rule enable state
+	// Update the current case sensitivity rule enable state
 	enableCaseSensitivity, err := utils.PostBool(r, "enable")
 	if err != nil {
-		//Return the current state of the case sensitivity
+		// Return the current state of the case sensitivity
 		js, _ := json.Marshal(redirectTable.CaseSensitive)
 		utils.SendJSONResponse(w, string(js))
 		return

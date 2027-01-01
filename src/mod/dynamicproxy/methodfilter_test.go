@@ -55,8 +55,10 @@ func TestRegisteredHTTPMethods(t *testing.T) {
 			t.Errorf("%s is not recognized as a registered method", method)
 		}
 	}
-	for _, method := range []string{http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut,
-		http.MethodPatch, http.MethodDelete, http.MethodConnect, http.MethodOptions, http.MethodTrace} {
+	for _, method := range []string{
+		http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut,
+		http.MethodPatch, http.MethodDelete, http.MethodConnect, http.MethodOptions, http.MethodTrace,
+	} {
 		if !HTTPMethod(method).IsRegistered() {
 			t.Errorf("net/http method %s is not recognized as a registered method", method)
 		}
@@ -84,7 +86,7 @@ func TestIsMethodAllowed(t *testing.T) {
 		"PUT":     false,
 		"OPTIONS": false,
 		"TRACE":   false,
-		"get":     false, //methods are case-sensitive
+		"get":     false, // methods are case-sensitive
 		"":        false,
 	}
 	for method, want := range tests {

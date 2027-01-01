@@ -2,11 +2,9 @@ package zorxauth
 
 import (
 	"bytes"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
@@ -139,7 +137,7 @@ func (gs *GatewayServer) handlePasskeyRegisterBegin(w http.ResponseWriter, r *ht
 	time.AfterFunc(5*time.Minute, func() { gs.router.pendingPasskeyReg.Delete(token) })
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]any{
 		"token":   token,
 		"options": options,
 	})
@@ -236,28 +234,7 @@ func (gs *GatewayServer) handlePasskeyList(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	type passkeyInfo struct {
-		ID         string   `json:"id"` // base64url encoded
-		Name       string   `json:"name"`
-		CreatedAt  int64    `json:"createdAt"`
-		LastUsedAt int64    `json:"lastUsedAt"`
-		Transports []string `json:"transports"`
-		BackedUp   bool     `json:"backedUp"`
-	}
-
-	result := make([]passkeyInfo, len(u.PasskeyCredentials))
-	for i, c := range u.PasskeyCredentials {
-		result[i] = passkeyInfo{
-			ID:         base64.RawURLEncoding.EncodeToString(c.ID),
-			Name:       c.Name,
-			CreatedAt:  c.CreatedAt,
-			LastUsedAt: c.LastUsedAt,
-			Transports: c.Transports,
-			BackedUp:   c.BackupState,
-		}
-	}
-
-	js, _ := json.Marshal(result)
+	js, _ := json.Marshal(listPasskeys(u))
 	utils.SendJSONResponse(w, string(js))
 }
 
@@ -275,33 +252,17 @@ func (gs *GatewayServer) handlePasskeyRemove(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	rawID, err := base64.RawURLEncoding.DecodeString(idStr)
-	if err != nil {
-		utils.SendErrorResponse(w, "invalid credential id encoding")
-		return
-	}
-
 	u, err := gs.router.getUserByUsername(username)
 	if err != nil {
 		utils.SendErrorResponse(w, "user not found")
 		return
 	}
 
-	var updated []PasskeyCredential
-	removed := false
-	for _, c := range u.PasskeyCredentials {
-		if bytes.Equal(c.ID, rawID) {
-			removed = true
-			continue
-		}
-		updated = append(updated, c)
-	}
-	if !removed {
-		utils.SendErrorResponse(w, "credential not found")
+	if err := u.removePasskey(idStr); err != nil {
+		utils.SendErrorResponse(w, err.Error())
 		return
 	}
 
-	u.PasskeyCredentials = updated
 	if err := gs.router.saveUser(u, u.Username); err != nil {
 		utils.SendErrorResponse(w, "failed to remove passkey: "+err.Error())
 		return
@@ -356,7 +317,7 @@ func (gs *GatewayServer) handlePasskeyAuthBegin(w http.ResponseWriter, r *http.R
 	time.AfterFunc(5*time.Minute, func() { gs.router.pendingPasskeyAuth.Delete(token) })
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]any{
 		"token":   token,
 		"options": options,
 	})
@@ -417,12 +378,11 @@ func (gs *GatewayServer) handlePasskeyAuthComplete(w http.ResponseWriter, r *htt
 		foundUser = u
 		return &webAuthnUser{u: u}, nil
 	}, *pending.SessionData, r)
-
 	if err != nil {
 		gs.router.pendingPasskeyAuth.Delete(token)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   "Passkey verification failed",
 		})
@@ -433,7 +393,7 @@ func (gs *GatewayServer) handlePasskeyAuthComplete(w http.ResponseWriter, r *htt
 	if foundUser == nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   "User not found",
 		})
@@ -453,28 +413,16 @@ func (gs *GatewayServer) handlePasskeyAuthComplete(w http.ResponseWriter, r *htt
 	_ = gs.router.saveUser(foundUser, foundUser.Username)
 
 	// Validate host access using the redirect target.
-	redirectTarget := pending.RedirectTarget
-	parsedTarget, parseErr := url.Parse(redirectTarget)
-	if parseErr != nil {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]interface{}{
-			"success": false,
-			"error":   "Invalid redirect target",
-		})
+	target, err := gs.resolveRedirect(r, pending.RedirectTarget)
+	if err != nil {
+		writeInvalidRedirect(w)
 		return
 	}
-	host := parsedTarget.Hostname()
-	port := parsedTarget.Port()
-	targetProtocol := parsedTarget.Scheme
-	if targetProtocol == "" {
-		targetProtocol = "http"
-	}
 
-	if !gs.router.ValidateUserAccessToHost(foundUser.Username, host) && r.Host != host {
+	if !target.isGateway && !gs.router.ValidateUserAccessToHost(foundUser.Username, target.host) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   "Access to the requested host is not allowed for this user",
 		})
@@ -506,31 +454,5 @@ func (gs *GatewayServer) handlePasskeyAuthComplete(w http.ResponseWriter, r *htt
 		MaxAge:   cookieDuration,
 	})
 
-	// Direct login: user accessed the gateway domain directly with no redirect target.
-	// Issue the session cookie and send them to the user-management panel.
-	if pending.IsDirectLogin {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(map[string]interface{}{
-			"success":        true,
-			"redirectTarget": "/user",
-		})
-		return
-	}
-
-	sessionId := gs.router.generateValidationCodeForUser(foundUser)
-	hostWithPort := host
-	if port != "" {
-		hostWithPort = host + ":" + port
-	}
-	sessionSetURL := fmt.Sprintf("%s://%s/%s", targetProtocol, hostWithPort, strings.TrimPrefix(gs.router.Options.SSOSessionSetURL, "/"))
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"success":        true,
-		"sessionId":      sessionId,
-		"redirectTarget": redirectTarget,
-		"sessionSetURL":  sessionSetURL,
-	})
+	gs.writeLoginSuccess(w, foundUser, target, pending.IsDirectLogin, false)
 }

@@ -77,8 +77,8 @@ func ipv6ToUint64Pair(ip net.IP) (uint64, uint64) {
 // given address is the last address of its address family
 func nextIP(ip net.IP) (next net.IP, ok bool) {
 	if ipv4 := ip.To4(); ipv4 != nil {
-		//Use the 4 bytes form so 255.255.255.255 does not overflow into
-		//the IPv6 address space
+		// Use the 4 bytes form so 255.255.255.255 does not overflow into
+		// the IPv6 address space
 		ip = ipv4
 	}
 	next = make(net.IP, len(ip))
@@ -109,14 +109,14 @@ func (t *trie) insertRange(startIP string, endIP string, cc string) {
 	}
 }
 
-// insert adds an IP address with its country code
-func (t *trie) insert(ipAddr string, cc string) {
-	parsedIP := net.ParseIP(ipAddr)
-	if parsedIP == nil {
-		return
-	}
-	t.insertIP(parsedIP, cc)
-}
+// // insert adds an IP address with its country code
+// func (t *trie) insert(ipAddr string, cc string) {
+// 	parsedIP := net.ParseIP(ipAddr)
+// 	if parsedIP == nil {
+// 		return
+// 	}
+// 	t.insertIP(parsedIP, cc)
+// }
 
 // insertIP adds a parsed IP address with its country code
 func (t *trie) insertIP(parsedIP net.IP, cc string) {

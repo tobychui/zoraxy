@@ -14,7 +14,11 @@ func tcpPair(t *testing.T) (net.Conn, net.Conn) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ln.Close()
+	defer func() {
+		if err := ln.Close(); err != nil {
+			t.Errorf("close listener: %v", err)
+		}
+	}()
 	accepted := make(chan net.Conn, 1)
 	go func() {
 		c, _ := ln.Accept()
@@ -44,28 +48,42 @@ func TestForwardReturnsAfterClose(t *testing.T) {
 			close(done)
 		}()
 
-		client.Write([]byte("request"))
+		if _, err := client.Write([]byte("request")); err != nil {
+			t.Fatal(err)
+		}
 		buf := make([]byte, len("request"))
 		if _, err := io.ReadFull(upstream, buf); err != nil {
 			t.Fatal(err)
 		}
-		upstream.Write([]byte("response"))
+		if _, err := upstream.Write([]byte("response")); err != nil {
+			t.Fatal(err)
+		}
 
 		if upstreamClosesFirst {
 			// e.g. a Zabbix server: answer, then close
-			upstream.Close()
+			if err := upstream.Close(); err != nil {
+				t.Errorf("close upstream: %v", err)
+			}
 			if got, _ := io.ReadAll(client); string(got) != "response" {
 				t.Fatalf("client got %q, want %q", got, "response")
 			}
-			client.Close()
+			if err := client.Close(); err != nil {
+				t.Errorf("close client: %v", err)
+			}
 		} else {
 			buf = make([]byte, len("response"))
 			if _, err := io.ReadFull(client, buf); err != nil {
 				t.Fatal(err)
 			}
-			client.Close()
-			io.ReadAll(upstream)
-			upstream.Close()
+			if err := client.Close(); err != nil {
+				t.Errorf("close client: %v", err)
+			}
+			if _, err := io.ReadAll(upstream); err != nil {
+				t.Errorf("read upstream: %v", err)
+			}
+			if err := upstream.Close(); err != nil {
+				t.Errorf("close upstream: %v", err)
+			}
 		}
 
 		select {

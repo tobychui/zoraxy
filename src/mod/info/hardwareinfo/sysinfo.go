@@ -39,8 +39,7 @@ func Ifconfig(w http.ResponseWriter, r *http.Request) {
 	utils.SendTextResponse(w, string(jsonData))
 }
 
-//GetDriveStat is shared by all unix platforms, see drivestat_unix.go
-
+// GetDriveStat is shared by all unix platforms, see drivestat_unix.go
 func GetUSB(w http.ResponseWriter, r *http.Request) {
 	cmdin := `lsusb`
 	cmd := shellexec.Command(cmdin)
@@ -51,13 +50,8 @@ func GetUSB(w http.ResponseWriter, r *http.Request) {
 
 	usbDrives := strings.Split(string(usbd), "\n")
 
-	var arr []string
-	for _, info := range usbDrives {
-		arr = append(arr, info)
-	}
-
 	var jsonData []byte
-	jsonData, err = json.Marshal(arr)
+	jsonData, err = json.Marshal(usbDrives)
 	if err != nil {
 		printAndLog(fmt.Sprint(err), nil)
 	}
@@ -88,25 +82,25 @@ func GetCPUInfo(w http.ResponseWriter, r *http.Request) {
 		intelSpeed, err := cmd.CombinedOutput()
 		if err != nil {
 			speed = []byte("??? ")
+		} else {
+			speed = intelSpeed
 		}
-		speed = intelSpeed
 	}
 
 	cmdin = `cat /proc/cpuinfo | grep -m1 "Hardware"`
 	cmd = shellexec.Command(cmdin)
 	cpuhardware, err := cmd.CombinedOutput()
 	if err != nil {
-
 	} else {
 		hardware = cpuhardware
 	}
 
-	//On ARM
+	// On ARM
 	cmdin = `cat /proc/cpuinfo | grep -m1 "Revision"`
 	cmd = shellexec.Command(cmdin)
 	revision, err := cmd.CombinedOutput()
 	if err != nil {
-		//On x64
+		// On x64
 		cmdin = `cat /proc/cpuinfo | grep -m1 "family"`
 		cmd = shellexec.Command(cmdin)
 		intelrev, err := cmd.CombinedOutput()
@@ -117,7 +111,7 @@ func GetCPUInfo(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	//Get Arch
+	// Get Arch
 	cmdin = `uname -m`
 	cmd = shellexec.Command(cmdin)
 	arch, err := cmd.CombinedOutput()

@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"imuslab.com/zoraxy/mod/auth"
 )
 
 // newBasicAuthEndpoint builds a minimal basic auth endpoint carrying the given exception rules.
@@ -146,4 +148,105 @@ func TestHandleBasicAuthHonoursPathException(t *testing.T) {
 			}
 		})
 	}
+}
+
+// RFC 2396 backends (Tomcat, Flask) strip ";..." path parameters before resolving
+// dot segments, so "/public/..;/admin" is served as "/admin". A rule matched under
+// RFC 2396 must not exempt such requests, with or without case folding. Under
+// RFC 3986 (the default) the original matching is kept.
+func TestHandleBasicAuthRFC2396PathMatching(t *testing.T) {
+	rfc2396Rule := func(prefix string, caseInsensitive bool) *BasicAuthExceptionRule {
+		rule := pathRule(prefix, caseInsensitive)
+		rule.RFC2396PathMatching = true
+		return rule
+	}
+	targets := []string{
+		"/public/..;/admin/secret.txt",
+		"/public/..;jsessionid=x/admin/secret.txt",
+		"/PUBLIC/..;/admin/secret.txt",
+		"/public/..%5cadmin/secret.txt",
+		"/public/%252e%252e/admin/secret.txt",
+		"/admin%2f..%2fpublic/secret.txt",
+	}
+	for _, caseInsensitive := range []bool{false, true} {
+		for _, target := range targets {
+			pe := newBasicAuthEndpoint(rfc2396Rule("/public", caseInsensitive))
+			r := httptest.NewRequest(http.MethodGet, target, nil)
+			w := httptest.NewRecorder()
+			if err := handleBasicAuth(w, r, pe); err == nil || w.Code != http.StatusUnauthorized {
+				t.Errorf("%s (caseInsensitive=%v) bypassed basic auth under RFC 2396: err=%v status=%d", target, caseInsensitive, err, w.Code)
+			}
+		}
+	}
+
+	// Ordinary requests, including a Java session id, stay exempt under RFC 2396
+	for _, target := range []string{"/public", "/public/logo.png", "/public/index.jsp;jsessionid=ABC"} {
+		pe := newBasicAuthEndpoint(rfc2396Rule("/public", false))
+		if err := handleBasicAuth(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, target, nil), pe); err != nil {
+			t.Errorf("%s should stay exempt under RFC 2396, got %v", target, err)
+		}
+	}
+
+	// RFC 3986 is the default and keeps the original matching
+	pe := newBasicAuthEndpoint(pathRule("/public", false))
+	if !basicAuthExceptionMatched(pe, httptest.NewRequest(http.MethodGet, "/public/..;/admin/secret.txt", nil)) {
+		t.Errorf("under RFC 3986 \"..;\" must be matched as a literal segment")
+	}
+}
+
+// Requests exempt from basic auth pass through untouched, while a successful login
+// sets X-Remote-User and replaces every alternative spelling of it.
+func TestHandleBasicAuthIdentityHeaders(t *testing.T) {
+	addSpoofed := func(r *http.Request) {
+		r.Header.Set("X-Remote-User", "spoofed")
+		r.Header.Set("Remote-User", "spoofed")
+		r.Header["X_Remote_User"] = []string{"spoofed"}
+		r.Header["Remote_User"] = []string{"spoofed"}
+	}
+
+	t.Run("exempt_path_untouched", func(t *testing.T) {
+		pe := newBasicAuthEndpoint(pathRule("/public/", false))
+		r := httptest.NewRequest(http.MethodGet, "/public/logo.png", nil)
+		addSpoofed(r)
+		if err := handleBasicAuth(httptest.NewRecorder(), r, pe); err != nil {
+			t.Fatalf("exempt path should pass, got %v", err)
+		}
+		for _, name := range []string{"X-Remote-User", "Remote-User", "X_Remote_User", "Remote_User"} {
+			if got := r.Header[name]; len(got) != 1 || got[0] != "spoofed" {
+				t.Errorf("%s = %v, exempt requests must pass through untouched", name, got)
+			}
+		}
+	})
+
+	t.Run("authenticated_replaces_all_spellings", func(t *testing.T) {
+		pe := newBasicAuthEndpoint()
+		pe.AuthenticationProvider.BasicAuthCredentials = []*BasicAuthCredentials{{Username: "alice", PasswordHash: auth.Hash("secret")}}
+		r := httptest.NewRequest(http.MethodGet, "/admin", nil)
+		r.SetBasicAuth("alice", "secret")
+		addSpoofed(r)
+		if err := handleBasicAuth(httptest.NewRecorder(), r, pe); err != nil {
+			t.Fatalf("valid credentials should pass, got %v", err)
+		}
+		for _, name := range []string{"X-Remote-User", "Remote-User", "X_Remote_User", "Remote_User"} {
+			if got := r.Header[name]; len(got) != 1 || got[0] != "alice" {
+				t.Errorf("%s = %v, expected [alice]", name, got)
+			}
+		}
+	})
+
+	t.Run("authenticated_without_spoofed_headers", func(t *testing.T) {
+		pe := newBasicAuthEndpoint()
+		pe.AuthenticationProvider.BasicAuthCredentials = []*BasicAuthCredentials{{Username: "alice", PasswordHash: auth.Hash("secret")}}
+		r := httptest.NewRequest(http.MethodGet, "/admin", nil)
+		r.SetBasicAuth("alice", "secret")
+		if err := handleBasicAuth(httptest.NewRecorder(), r, pe); err != nil {
+			t.Fatalf("valid credentials should pass, got %v", err)
+		}
+		if got := r.Header.Values("X-Remote-User"); len(got) != 1 || got[0] != "alice" {
+			t.Errorf("X-Remote-User = %v, expected [alice]", got)
+		}
+		if _, ok := r.Header["Remote-User"]; ok {
+			t.Errorf("Remote-User should not be added when the client did not send it")
+		}
+	})
 }

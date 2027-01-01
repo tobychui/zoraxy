@@ -26,9 +26,11 @@ func newSelfSignedBackend(t *testing.T) *httptest.Server {
 		if err != nil {
 			return
 		}
-		conn.Close()
+		if err := conn.Close(); err != nil {
+			t.Errorf("close backend connection: %v", err)
+		}
 	}))
-	//Failed TLS handshakes are expected here, keep them out of the test output
+	// Failed TLS handshakes are expected here, keep them out of the test output
 	backend.Config.ErrorLog = log.New(io.Discard, "", 0)
 	backend.StartTLS()
 	t.Cleanup(backend.Close)
@@ -47,7 +49,9 @@ func dialThroughProxy(t *testing.T, target string, options Options) error {
 
 	conn, _, err := websocket.DefaultDialer.Dial(toWebSocketURL(proxy.URL), nil)
 	if err == nil {
-		conn.Close()
+		if err := conn.Close(); err != nil {
+			t.Errorf("close connection: %v", err)
+		}
 	}
 	return err
 }

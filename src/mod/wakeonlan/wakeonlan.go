@@ -27,7 +27,7 @@ func WakeTarget(macAddr string) error {
 		return errors.New("invalid MAC address")
 	}
 
-	//Initialize the packet with all F
+	// Initialize the packet with all F
 	copy(packet[0:], []byte{255, 255, 255, 255, 255, 255})
 	offset := 6
 
@@ -36,7 +36,7 @@ func WakeTarget(macAddr string) error {
 		offset += 6
 	}
 
-	//Most devices listen to either port 7 or 9, send to both of them
+	// Most devices listen to either port 7 or 9, send to both of them
 	err = sendPacket("255.255.255.255:7", packet)
 	if err != nil {
 		return err
@@ -56,7 +56,7 @@ func sendPacket(addr string, packet magicPacket) error {
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 
 	_, err = conn.Write(packet[:])
 	return err

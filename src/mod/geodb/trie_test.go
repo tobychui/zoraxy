@@ -10,14 +10,14 @@ import (
 func TestTrieRangeGaps(t *testing.T) {
 	ipv4Data := [][]string{
 		{"1.0.0.0", "1.0.0.255", "AU"},
-		{"1.0.1.0", "1.0.3.255", "CN"},  //Adjacent to the previous range
-		{"1.0.8.0", "1.0.15.255", "CN"}, //Gap 1.0.4.0 - 1.0.7.255
+		{"1.0.1.0", "1.0.3.255", "CN"},  // Adjacent to the previous range
+		{"1.0.8.0", "1.0.15.255", "CN"}, // Gap 1.0.4.0 - 1.0.7.255
 		{"255.255.255.0", "255.255.255.255", "ZZ"},
 	}
 	ipv6Data := [][]string{
 		{"2001:cf8::", "2001:cf8:ffff:ffff:ffff:ffff:ffff:ffff", "JP"},
-		{"2001:d08::", "2001:d08:ffff:ffff:ffff:ffff:ffff:ffff", "MY"}, //Gap 2001:cf9:: - 2001:d07:ffff:...
-		{"2001:d09::", "2001:d09:ffff:ffff:ffff:ffff:ffff:ffff", "SG"}, //Adjacent to the previous range
+		{"2001:d08::", "2001:d08:ffff:ffff:ffff:ffff:ffff:ffff", "MY"}, // Gap 2001:cf9:: - 2001:d07:ffff:...
+		{"2001:d09::", "2001:d09:ffff:ffff:ffff:ffff:ffff:ffff", "SG"}, // Adjacent to the previous range
 		{"ffff::", "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff", "ZZ"},
 	}
 
@@ -52,8 +52,8 @@ func TestTrieRangeGaps(t *testing.T) {
 	}
 
 	for _, testCase := range testCases {
-		//Search without the reserved zone check, so ranges like 240.0.0.0/4
-		//can be used to test the end of the address space
+		// Search without the reserved zone check, so ranges like 240.0.0.0/4
+		// can be used to test the end of the address space
 		parsedIP := net.ParseIP(testCase.ip)
 		result := ""
 		if parsedIP.To4() != nil {
@@ -66,8 +66,8 @@ func TestTrieRangeGaps(t *testing.T) {
 		}
 	}
 
-	//Adjacent ranges should share a single entry instead of keeping the
-	//unknown marker after the end of the previous range
+	// Adjacent ranges should share a single entry instead of keeping the
+	// unknown marker after the end of the previous range
 	if len(ipv4Trie.ranges) != 6 {
 		t.Errorf("expected 6 IPv4 entries after merging, got %d", len(ipv4Trie.ranges))
 	}

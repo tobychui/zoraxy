@@ -37,7 +37,7 @@ func TestInitTimeSNI(t *testing.T) {
 	cases := []struct {
 		name       string
 		rawURL     string
-		serverName string //value of DpcoreOptions.UpstreamTLSServerName
+		serverName string // value of DpcoreOptions.UpstreamTLSServerName
 		wantSNI    string
 	}{
 		{"https hostname keeps fixed SNI", "https://backend.example.com:8443", "", "backend.example.com"},

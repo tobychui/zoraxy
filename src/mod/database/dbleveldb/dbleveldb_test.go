@@ -2,6 +2,8 @@ package dbleveldb_test
 
 import (
 	"os"
+	"path/filepath"
+	"slices"
 	"testing"
 
 	"imuslab.com/zoraxy/mod/database/dbleveldb"
@@ -9,7 +11,7 @@ import (
 
 func TestNewDB(t *testing.T) {
 	path := "/tmp/testdb"
-	defer os.RemoveAll(path)
+	defer func() { _ = os.RemoveAll(path) }()
 
 	db, err := dbleveldb.NewDB(path)
 	if err != nil {
@@ -20,7 +22,7 @@ func TestNewDB(t *testing.T) {
 
 func TestNewTable(t *testing.T) {
 	path := "/tmp/testdb"
-	defer os.RemoveAll(path)
+	defer func() { _ = os.RemoveAll(path) }()
 
 	db, err := dbleveldb.NewDB(path)
 	if err != nil {
@@ -36,7 +38,7 @@ func TestNewTable(t *testing.T) {
 
 func TestTableExists(t *testing.T) {
 	path := "/tmp/testdb"
-	defer os.RemoveAll(path)
+	defer func() { _ = os.RemoveAll(path) }()
 
 	db, err := dbleveldb.NewDB(path)
 	if err != nil {
@@ -44,7 +46,7 @@ func TestTableExists(t *testing.T) {
 	}
 	defer db.Close()
 
-	db.NewTable("testTable")
+	_ = db.NewTable("testTable")
 	if !db.TableExists("testTable") {
 		t.Fatalf("Table should exist")
 	}
@@ -52,7 +54,7 @@ func TestTableExists(t *testing.T) {
 
 func TestDropTable(t *testing.T) {
 	path := "/tmp/testdb"
-	defer os.RemoveAll(path)
+	defer func() { _ = os.RemoveAll(path) }()
 
 	db, err := dbleveldb.NewDB(path)
 	if err != nil {
@@ -60,7 +62,7 @@ func TestDropTable(t *testing.T) {
 	}
 	defer db.Close()
 
-	db.NewTable("testTable")
+	_ = db.NewTable("testTable")
 	err = db.DropTable("testTable")
 	if err != nil {
 		t.Fatalf("Failed to drop table: %v", err)
@@ -73,7 +75,7 @@ func TestDropTable(t *testing.T) {
 
 func TestWriteAndRead(t *testing.T) {
 	path := "/tmp/testdb"
-	defer os.RemoveAll(path)
+	defer func() { _ = os.RemoveAll(path) }()
 
 	db, err := dbleveldb.NewDB(path)
 	if err != nil {
@@ -81,7 +83,7 @@ func TestWriteAndRead(t *testing.T) {
 	}
 	defer db.Close()
 
-	db.NewTable("testTable")
+	_ = db.NewTable("testTable")
 	err = db.Write("testTable", "testKey", "testValue")
 	if err != nil {
 		t.Fatalf("Failed to write to table: %v", err)
@@ -97,9 +99,10 @@ func TestWriteAndRead(t *testing.T) {
 		t.Fatalf("Expected 'testValue', got '%v'", value)
 	}
 }
+
 func TestListTable(t *testing.T) {
 	path := "/tmp/testdb"
-	defer os.RemoveAll(path)
+	defer func() { _ = os.RemoveAll(path) }()
 
 	db, err := dbleveldb.NewDB(path)
 	if err != nil {
@@ -107,7 +110,7 @@ func TestListTable(t *testing.T) {
 	}
 	defer db.Close()
 
-	db.NewTable("testTable")
+	_ = db.NewTable("testTable")
 	err = db.Write("testTable", "testKey1", "testValue1")
 	if err != nil {
 		t.Fatalf("Failed to write to table: %v", err)
@@ -137,5 +140,23 @@ func TestListTable(t *testing.T) {
 		if expected[key] != value {
 			t.Fatalf("Expected value '%v' for key '%v', got '%v'", expected[key], key, value)
 		}
+	}
+}
+
+func TestListKeys(t *testing.T) {
+	db, err := dbleveldb.NewDB(filepath.Join(t.TempDir(), "testdb"))
+	if err != nil {
+		t.Fatalf("failed to create new DB: %v", err)
+	}
+	defer db.Close()
+
+	for _, entry := range [][]string{{"testTable", "key1"}, {"testTable", "key2"}, {"testTable2", "key3"}} {
+		if err := db.Write(entry[0], entry[1], "value"); err != nil {
+			t.Fatalf("failed to write: %v", err)
+		}
+	}
+	keys, err := db.ListKeys("testTable")
+	if err != nil || !slices.Equal(keys, []string{"key1", "key2"}) {
+		t.Errorf("unexpected result: %v, %v", keys, err)
 	}
 }

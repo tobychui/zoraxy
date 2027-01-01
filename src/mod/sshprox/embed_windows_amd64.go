@@ -6,10 +6,10 @@ package sshprox
 import "embed"
 
 /*
-	Binary embedding for Windows AMD64 builds
+Binary embedding for Windows AMD64 builds
 
-	Windows uses wintty (pure Go SSH terminal) instead of gotty binary.
-	This embed only includes the license file for compatibility.
+Windows uses wintty (pure Go SSH terminal) instead of gotty binary.
+This embed only includes the license file for compatibility.
 */
 var (
 	//go:embed gotty/LICENSE

@@ -24,8 +24,8 @@ func RunConfigUpdate(fromVersion int, toVersion int) {
 	isFirstTimeInit, _ := isFirstTimeInitialize("./conf/proxy/")
 	if isFirstTimeInit {
 		// Create version file and exit
-		os.MkdirAll("./conf/", 0o775)
-		os.WriteFile(versionFile, []byte(strconv.Itoa(toVersion)), 0o775)
+		_ = os.MkdirAll("./conf/", 0o775)
+		_ = os.WriteFile(versionFile, []byte(strconv.Itoa(toVersion)), 0o775)
 		return
 	}
 	if fromVersion == 0 {
@@ -63,7 +63,7 @@ func RunConfigUpdate(fromVersion int, toVersion int) {
 		fmt.Println("Updating from v", oldVersion, " to v", newVersion)
 		runUpdateRoutineWithVersion(oldVersion, newVersion)
 		// Write the updated version to file
-		os.WriteFile(versionFile, []byte(strconv.Itoa(newVersion)), 0o775)
+		_ = os.WriteFile(versionFile, []byte(strconv.Itoa(newVersion)), 0o775)
 	}
 	fmt.Println("Update completed")
 }

@@ -33,14 +33,14 @@ func TestClassifyReferer(t *testing.T) {
 }
 
 func TestStatusOfLegacySummary(t *testing.T) {
-	//A day recorded before status classes existed
+	// A day recorded before status classes existed
 	legacy := &statistic.DailySummaryExport{TotalRequest: 100, ValidRequest: 90, ErrorRequest: 10}
 	status := statusOf(legacy)
 	if status.Success != 90 || status.Error != 10 || status.Total() != 100 {
 		t.Fatalf("unexpected legacy status split: %+v", status)
 	}
 
-	//The day of the upgrade: 100 legacy requests, then 20 classified ones
+	// The day of the upgrade: 100 legacy requests, then 20 classified ones
 	mixed := &statistic.DailySummaryExport{
 		TotalRequest:  120,
 		ValidRequest:  105,
@@ -65,13 +65,13 @@ func TestBuildDashboardData(t *testing.T) {
 			TotalRequest:    10,
 			RequestStatus:   statistic.RequestStatusExport{Success: 7, Redirect: 1, Blocked: 2},
 			RequestClientIp: map[string]int{"1.1.1.1": 4, "2.2.2.2": 3, "2001:db8::1": 3},
-			BotClientIp:     map[string]int{"2.2.2.2": 3, "1.1.1.1": 1}, //1.1.1.1 is mostly a browser
+			BotClientIp:     map[string]int{"2.2.2.2": 3, "1.1.1.1": 1}, // 1.1.1.1 is mostly a browser
 			Referer:         map[string]int{"": 6, "https://www.bing.com/": 2, "https://a.example.com/": 2},
 			Downstreams:     map[string]int{"a.example.com": 10},
 			ProxyRules:      map[string]int{"a.example.com": 10},
 			Hourly:          hourly,
 		}},
-		{Date: day(1), Summary: nil}, //No data recorded on this day
+		{Date: day(1), Summary: nil}, // No data recorded on this day
 	}
 	previous := []dayRecord{
 		{Date: day(-2), Summary: &statistic.DailySummaryExport{TotalRequest: 4, ValidRequest: 4, RequestClientIp: map[string]int{"1.1.1.1": 4}}},
@@ -105,7 +105,7 @@ func TestBuildDashboardData(t *testing.T) {
 		t.Fatalf("unexpected applications: %+v", data.Applications)
 	}
 
-	//A single day uses hourly granularity, today only up to the current hour
+	// A single day uses hourly granularity, today only up to the current hour
 	single := buildDashboardData(current[:1], previous[:1], day(0), day(0), day(-1), day(-1), day(0).Add(10*time.Hour))
 	if single.Granularity != "hour" || len(single.Trend) != 11 || single.Trend[9].Total != 5 || single.Trend[9].Blocked != 1 {
 		t.Fatalf("unexpected hourly trend: %+v", single.Trend)
@@ -117,7 +117,7 @@ func TestBuildEndpointDomainList(t *testing.T) {
 		return time.Date(2026, 11, 10+offset, 0, 0, 0, 0, time.Local)
 	}
 	records := []dayRecord{
-		//Recorded before the hostname breakdown existed
+		// Recorded before the hostname breakdown existed
 		{Date: day(0), Summary: &statistic.DailySummaryExport{TotalRequest: 50, RequestPaths: map[string]int{"/api/*": 50}}},
 		{Date: day(1), Summary: nil},
 		{Date: day(2), Summary: &statistic.DailySummaryExport{TotalRequest: 9, HostPaths: map[string]int{"a.example.com/api/*": 5, "b.example.com/api/*": 3, "/": 1}}},
@@ -135,7 +135,7 @@ func TestBuildEndpointDomainList(t *testing.T) {
 		t.Fatalf("unexpected second item: %+v", list.Items[1])
 	}
 
-	//No data at all still returns an empty list for the UI
+	// No data at all still returns an empty list for the UI
 	empty := buildEndpointDomainList(nil, 10)
 	if empty.Items == nil || len(empty.Items) != 0 || empty.Total != 0 {
 		t.Fatalf("unexpected empty list: %+v", empty)

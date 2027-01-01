@@ -20,7 +20,7 @@ func (m *Manager) LoadPluginGroupsFromConfig() error {
 	m.pluginGroupsMutex.RLock()
 	defer m.pluginGroupsMutex.RUnlock()
 
-	//Read the config file
+	// Read the config file
 	rawConfig, err := os.ReadFile(m.Options.PluginGroupsConfig)
 	if err != nil {
 		return err
@@ -32,7 +32,7 @@ func (m *Manager) LoadPluginGroupsFromConfig() error {
 		return err
 	}
 
-	//Reset m.tagPluginList
+	// Reset m.tagPluginList
 	m.Options.PluginGroups = config
 	return nil
 }
@@ -42,13 +42,13 @@ func (m *Manager) AddPluginToTag(tag string, pluginID string) error {
 	m.pluginGroupsMutex.RLock()
 	defer m.pluginGroupsMutex.RUnlock()
 
-	//Check if the plugin exists
+	// Check if the plugin exists
 	_, err := m.GetPluginByID(pluginID)
 	if err != nil {
 		return err
 	}
 
-	//Add to m.Options.PluginGroups
+	// Add to m.Options.PluginGroups
 	pluginList, ok := m.Options.PluginGroups[tag]
 	if !ok {
 		pluginList = []string{}
@@ -56,10 +56,10 @@ func (m *Manager) AddPluginToTag(tag string, pluginID string) error {
 	pluginList = append(pluginList, pluginID)
 	m.Options.PluginGroups[tag] = pluginList
 
-	//Update to runtime
+	// Update to runtime
 	m.UpdateTagsToPluginMaps()
 
-	//Save to file
+	// Save to file
 	return m.savePluginTagMap()
 }
 
@@ -95,5 +95,5 @@ func (m *Manager) savePluginTagMap() error {
 	defer m.pluginGroupsMutex.RUnlock()
 
 	js, _ := json.Marshal(m.Options.PluginGroups)
-	return os.WriteFile(m.Options.PluginGroupsConfig, js, 0644)
+	return os.WriteFile(m.Options.PluginGroupsConfig, js, 0o644)
 }

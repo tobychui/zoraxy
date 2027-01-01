@@ -51,7 +51,7 @@ func (m *Manager) HandleAddProxyConfig(w http.ResponseWriter, r *http.Request) {
 	enableLogging, _ := utils.PostBool(r, "enableLogging")
 	accessRuleUUID, _ := utils.PostPara(r, "accessRuleUUID")
 
-	//Create the target config
+	// Create the target config
 	newConfigUUID := m.NewConfig(&ProxyRelayOptions{
 		Name:                 name,
 		ListeningAddr:        strings.TrimSpace(listenAddr),

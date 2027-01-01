@@ -3,6 +3,7 @@ package zoraxy_plugin
 import (
 	"embed"
 	"fmt"
+	"html"
 	"io/fs"
 	"net/http"
 	"net/url"
@@ -12,12 +13,12 @@ import (
 )
 
 type PluginUiRouter struct {
-	PluginID         string    //The ID of the plugin
-	TargetFs         *embed.FS //The embed.FS where the UI files are stored
-	TargetFsPrefix   string    //The prefix of the embed.FS where the UI files are stored, e.g. /web
-	HandlerPrefix    string    //The prefix of the handler used to route this router, e.g. /ui
-	EnableDebug      bool      //Enable debug mode
-	terminateHandler func()    //The handler to be called when the plugin is terminated
+	PluginID         string    // The ID of the plugin
+	TargetFs         *embed.FS // The embed.FS where the UI files are stored
+	TargetFsPrefix   string    // The prefix of the embed.FS where the UI files are stored, e.g. /web
+	HandlerPrefix    string    // The prefix of the handler used to route this router, e.g. /ui
+	EnableDebug      bool      // Enable debug mode
+	terminateHandler func()    // The handler to be called when the plugin is terminated
 }
 
 // NewPluginEmbedUIRouter creates a new PluginUiRouter with embed.FS
@@ -28,7 +29,7 @@ type PluginUiRouter struct {
 // The handlerPrefix should start with a slash (e.g. /ui) that matches the http.Handle path
 // All prefix should not end with a slash
 func NewPluginEmbedUIRouter(pluginID string, targetFs *embed.FS, targetFsPrefix string, handlerPrefix string) *PluginUiRouter {
-	//Make sure all prefix are in /prefix format
+	// Make sure all prefix are in /prefix format
 	if !strings.HasPrefix(targetFsPrefix, "/") {
 		targetFsPrefix = "/" + targetFsPrefix
 	}
@@ -39,7 +40,7 @@ func NewPluginEmbedUIRouter(pluginID string, targetFs *embed.FS, targetFsPrefix 
 	}
 	handlerPrefix = strings.TrimSuffix(handlerPrefix, "/")
 
-	//Return the PluginUiRouter
+	// Return the PluginUiRouter
 	return &PluginUiRouter{
 		PluginID:       pluginID,
 		TargetFs:       targetFs,
@@ -49,17 +50,18 @@ func NewPluginEmbedUIRouter(pluginID string, targetFs *embed.FS, targetFsPrefix 
 }
 
 func (p *PluginUiRouter) populateCSRFToken(r *http.Request, fsHandler http.Handler) http.Handler {
-	//Get the CSRF token from header
+	// Get the CSRF token from header
 	csrfToken := r.Header.Get("X-Zoraxy-Csrf")
 	if csrfToken == "" {
 		csrfToken = "missing-csrf-token"
 	}
+	csrfToken = html.EscapeString(csrfToken) // Escape the CSRF token to prevent XSS attacks
 
-	//Return the middleware
+	// Return the middleware
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Check if the request is for an HTML file
 		if strings.HasSuffix(r.URL.Path, ".html") {
-			//Read the target file from embed.FS
+			// Read the target file from embed.FS
 			targetFilePath := strings.TrimPrefix(r.URL.Path, "/")
 			targetFilePath = p.TargetFsPrefix + "/" + targetFilePath
 			targetFilePath = strings.TrimPrefix(targetFilePath, "/")
@@ -72,7 +74,7 @@ func (p *PluginUiRouter) populateCSRFToken(r *http.Request, fsHandler http.Handl
 			body = strings.ReplaceAll(body, "{{.csrfToken}}", csrfToken)
 			w.Header().Set("Content-Type", "text/html")
 			w.WriteHeader(http.StatusOK)
-			w.Write([]byte(body))
+			_, _ = w.Write([]byte(body))
 			return
 		} else if strings.HasSuffix(r.URL.Path, "/") {
 			// Check if the directory has an index.html file
@@ -85,21 +87,20 @@ func (p *PluginUiRouter) populateCSRFToken(r *http.Request, fsHandler http.Handl
 				body = strings.ReplaceAll(body, "{{.csrfToken}}", csrfToken)
 				w.Header().Set("Content-Type", "text/html")
 				w.WriteHeader(http.StatusOK)
-				w.Write([]byte(body))
+				_, _ = w.Write([]byte(body))
 				return
 			}
 		}
 
-		//Call the next handler
+		// Call the next handler
 		fsHandler.ServeHTTP(w, r)
 	})
-
 }
 
 // GetHttpHandler returns the http.Handler for the PluginUiRouter
 func (p *PluginUiRouter) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		//Remove the plugin UI handler path prefix
+		// Remove the plugin UI handler path prefix
 		if p.EnableDebug {
 			fmt.Print("Request URL:", r.URL.Path, " rewriting to ")
 		}
@@ -113,7 +114,7 @@ func (p *PluginUiRouter) Handler() http.Handler {
 			fmt.Println(r.URL.Path)
 		}
 
-		//Serve the file from the embed.FS
+		// Serve the file from the embed.FS
 		subFS, err := fs.Sub(*p.TargetFs, strings.TrimPrefix(p.TargetFsPrefix, "/"))
 		if err != nil {
 			fmt.Println(err.Error())
@@ -138,7 +139,7 @@ func (p *PluginUiRouter) RegisterTerminateHandler(termFunc func(), mux *http.Ser
 		p.terminateHandler()
 		w.WriteHeader(http.StatusOK)
 		go func() {
-			//Make sure the response is sent before the plugin is terminated
+			// Make sure the response is sent before the plugin is terminated
 			time.Sleep(100 * time.Millisecond)
 			os.Exit(0)
 		}()

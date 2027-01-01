@@ -14,7 +14,7 @@ const (
 )
 
 type PluginMiddlewareOptions struct {
-	DeniedHandler http.HandlerFunc //Thing(s) to do when request is rejected
+	DeniedHandler http.HandlerFunc // Thing(s) to do when request is rejected
 	ApiKeyManager *APIKeyManager
 	TargetMux     *http.ServeMux
 }

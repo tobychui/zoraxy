@@ -21,19 +21,19 @@ func (m *Manager) ListPluginGroups() map[string][]string {
 
 // AddPluginToGroup adds a plugin to a group
 func (m *Manager) AddPluginToGroup(tag, pluginID string) error {
-	//Check if the plugin exists
+	// Check if the plugin exists
 	plugin, ok := m.LoadedPlugins[pluginID]
 	if !ok {
 		return errors.New("plugin not found")
 	}
 
-	//Check if the plugin is a router type plugin
+	// Check if the plugin is a router type plugin
 	if plugin.Spec.Type != zoraxy_plugin.PluginType_Router {
 		return errors.New("plugin is not a router type plugin")
 	}
 
 	m.pluginGroupsMutex.Lock()
-	//Check if the tag exists
+	// Check if the tag exists
 	_, ok = m.Options.PluginGroups[tag]
 	if !ok {
 		m.Options.PluginGroups[tag] = []string{pluginID}
@@ -41,7 +41,7 @@ func (m *Manager) AddPluginToGroup(tag, pluginID string) error {
 		return nil
 	}
 
-	//Add the plugin to the group
+	// Add the plugin to the group
 	m.Options.PluginGroups[tag] = append(m.Options.PluginGroups[tag], pluginID)
 
 	m.pluginGroupsMutex.Unlock()
@@ -52,13 +52,13 @@ func (m *Manager) AddPluginToGroup(tag, pluginID string) error {
 func (m *Manager) RemovePluginFromGroup(tag, pluginID string) error {
 	m.pluginGroupsMutex.Lock()
 	defer m.pluginGroupsMutex.Unlock()
-	//Check if the tag exists
+	// Check if the tag exists
 	_, ok := m.Options.PluginGroups[tag]
 	if !ok {
 		return errors.New("tag not found")
 	}
 
-	//Remove the plugin from the group
+	// Remove the plugin from the group
 	pluginList := m.Options.PluginGroups[tag]
 	for i, id := range pluginList {
 		if id == pluginID {
@@ -91,9 +91,9 @@ func (m *Manager) SavePluginGroupsToFile() error {
 	}
 	m.pluginGroupsMutex.RUnlock()
 
-	//Write to file
+	// Write to file
 	js, _ := json.Marshal(pluginGroupsCopy)
-	err := os.WriteFile(m.Options.PluginGroupsConfig, js, 0644)
+	err := os.WriteFile(m.Options.PluginGroupsConfig, js, 0o644)
 	if err != nil {
 		return err
 	}

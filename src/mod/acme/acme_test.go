@@ -62,11 +62,17 @@ func TestExtractIssuerNameFromPEM(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer os.Remove(tmpFile.Name())
+	defer func() {
+		if err := os.Remove(tmpFile.Name()); err != nil {
+			t.Errorf("failed to remove temp file: %v", err)
+		}
+	}()
 	if err := pem.Encode(tmpFile, &pem.Block{Type: "CERTIFICATE", Bytes: leafDERBytes}); err != nil {
 		t.Fatal(err)
 	}
-	tmpFile.Close()
+	if err := tmpFile.Close(); err != nil {
+		t.Fatalf("failed to close temp file: %v", err)
+	}
 
 	expectedIssuer := "Let's Encrypt"
 	issuerName, err := acme.ExtractIssuerNameFromPEM(tmpFile.Name())

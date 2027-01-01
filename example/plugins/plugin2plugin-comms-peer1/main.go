@@ -55,7 +55,6 @@ func main() {
 			"dummy": "A dummy event to satisfy the requirement of having at least one event",
 		},
 	})
-
 	if err != nil {
 		fmt.Printf("Error serving introspect: %v\n", err)
 		return

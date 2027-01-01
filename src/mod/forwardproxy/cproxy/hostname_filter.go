@@ -10,14 +10,14 @@ func NewHostnameFilter(authorized []string) Filter {
 	return &hostnameFilter{authorized: authorized}
 }
 
-func (this hostnameFilter) IsAuthorized(_ http.ResponseWriter, request *http.Request) bool {
-	if len(this.authorized) == 0 {
+func (f hostnameFilter) IsAuthorized(_ http.ResponseWriter, request *http.Request) bool {
+	if len(f.authorized) == 0 {
 		return true
 	}
 
 	host := request.URL.Host
 	hostLength := len(host)
-	for _, authorized := range this.authorized {
+	for _, authorized := range f.authorized {
 		if authorized[:2] == "*." {
 			have, want := hostLength, len(authorized)-1
 			if have > want && authorized[1:] == host[hostLength-want:] {
