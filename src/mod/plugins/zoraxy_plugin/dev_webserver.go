@@ -2,8 +2,10 @@ package zoraxy_plugin
 
 import (
 	"fmt"
+	"html"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -36,6 +38,22 @@ func NewPluginFileSystemUIRouter(pluginID string, targetDir string, handlerPrefi
 	}
 }
 
+// validateFilePath ensures that the given file path is within the base directory,
+// preventing directory traversal. Only `target` is expected to come from untrusted input.
+//
+// If the target file path is outside the base directory, it returns an error,
+// otherwise, returns the fully qualified absolute path of the target file.
+func validateFilePath(baseDir string, target string) (string, error) {
+	absPath, err := filepath.Abs(filepath.Join(baseDir, target))
+	if err != nil {
+		return "", err
+	}
+	if !strings.HasPrefix(absPath, baseDir) {
+		return "", fmt.Errorf("target file path is outside the base directory")
+	}
+	return absPath, nil
+}
+
 func (p *PluginUiDebugRouter) populateCSRFToken(r *http.Request, fsHandler http.Handler) http.Handler {
 	// Get the CSRF token from header
 	csrfToken := r.Header.Get("X-Zoraxy-Csrf")
@@ -46,12 +64,16 @@ func (p *PluginUiDebugRouter) populateCSRFToken(r *http.Request, fsHandler http.
 
 	// Return the middleware
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		targetFilePath := strings.TrimPrefix(r.URL.Path, "/")
 		// Check if the request is for an HTML file
 		if strings.HasSuffix(r.URL.Path, ".html") {
+			// block path traversal
+			targetFilePath, err := validateFilePath(p.TargetDir, targetFilePath)
+			if err != nil {
+				http.Error(w, "Invalid file path", http.StatusBadRequest)
+				return
+			}
 			// Read the target file from file system
-			targetFilePath := strings.TrimPrefix(r.URL.Path, "/")
-			targetFilePath = p.TargetDir + "/" + targetFilePath
-			targetFilePath = strings.TrimPrefix(targetFilePath, "/")
 			targetFileContent, err := os.ReadFile(targetFilePath)
 			if err != nil {
 				http.Error(w, "File not found", http.StatusNotFound)
@@ -66,9 +88,12 @@ func (p *PluginUiDebugRouter) populateCSRFToken(r *http.Request, fsHandler http.
 		} else if strings.HasSuffix(r.URL.Path, "/") {
 			// Check if the request is for a directory
 			// Check if the directory has an index.html file
-			targetFilePath := strings.TrimPrefix(r.URL.Path, "/")
-			targetFilePath = p.TargetDir + "/" + targetFilePath + "index.html"
-			targetFilePath = strings.TrimPrefix(targetFilePath, "/")
+			// block path traversal
+			targetFilePath, err := validateFilePath(p.TargetDir, filepath.Join(targetFilePath, "index.html"))
+			if err != nil {
+				http.Error(w, "Invalid file path", http.StatusBadRequest)
+				return
+			}
 			if _, err := os.Stat(targetFilePath); err == nil {
 				// Serve the index.html file
 				targetFileContent, err := os.ReadFile(targetFilePath)
