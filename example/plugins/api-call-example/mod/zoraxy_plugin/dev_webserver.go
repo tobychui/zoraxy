@@ -44,11 +44,19 @@ func NewPluginFileSystemUIRouter(pluginID string, targetDir string, handlerPrefi
 // If the target file path is outside the base directory, it returns an error,
 // otherwise, returns the fully qualified absolute path of the target file.
 func validateFilePath(baseDir string, target string) (string, error) {
+	baseDir, err := filepath.Abs(baseDir)
+	if err != nil {
+		return "", err
+	}
 	absPath, err := filepath.Abs(filepath.Join(baseDir, target))
 	if err != nil {
 		return "", err
 	}
-	if !strings.HasPrefix(absPath, baseDir) {
+	relPath, err := filepath.Rel(baseDir, absPath)
+	if err != nil {
+		return "", err
+	}
+	if relPath == ".." || strings.HasPrefix(relPath, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("target file path is outside the base directory")
 	}
 	return absPath, nil
