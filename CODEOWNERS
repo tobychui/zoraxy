@@ -11,7 +11,7 @@
 # /src/mod/streamproxy @jemmy1794
 
 # zen8841 maintains the acme module
-/src/mod/streamproxy @zen8841
+/src/mod/acme @zen8841
 
 # AnthonyMichaelTDM maintains the plugin and event systems
 /src/mod/plugins @AnthonyMichaelTDM
