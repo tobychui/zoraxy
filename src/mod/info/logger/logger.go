@@ -68,9 +68,7 @@ func NewLogger(logFilePrefix string, logFolder string) (*Logger, error) {
 	}()
 
 	// Start the logger
-	logger := log.New(f, "", log.Flags()&^(log.Ldate|log.Ltime))
-	logger.SetFlags(0)
-	logger.SetOutput(f)
+	logger := log.New(f, "", 0)
 	thisLogger.logger = logger
 	return &thisLogger, nil
 }
@@ -183,7 +181,7 @@ func (l *Logger) validateAndUpdateLogFilepath() {
 		l.file = f
 
 		// Start a new logger
-		logger := log.New(f, "", log.Default().Flags())
+		logger := log.New(f, "", 0)
 		l.logger = logger
 	}
 }

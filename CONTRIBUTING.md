@@ -73,6 +73,7 @@ and `go build` in each plugin directory.
 
 Run the example plugin check when touching plugin APIs or `example/plugins/`:
 
+
 ```sh
 cd example/plugins
 bash build_all.sh && git diff --exit-code -- .
@@ -86,6 +87,7 @@ Do not run `git checkout -- example/plugins` to discard them, otherwise the
 copies become stale again and CI's `check-example-plugins` job will fail. The
 built plugin binaries are ignored by `example/plugins/.gitignore` and do not
 show up in `git status`.
+
 
 ## golangci-lint
 
@@ -171,6 +173,7 @@ fi
 The hook does not run tests, `govulncheck` or the example plugin build because
 they are too slow for every commit; CI runs them. Skip it temporarily with
 `git commit --no-verify`.
+
 
 ## Push and pull request rules
 

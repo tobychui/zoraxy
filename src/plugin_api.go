@@ -25,6 +25,7 @@ func RegisterHTTPProxyRestAPI(authMiddleware *auth.PluginAuthMiddleware) {
 	registerPluginAPIRoute(authMiddleware, "/api/proxy/list", ReverseProxyList)
 	registerPluginAPIRoute(authMiddleware, "/api/proxy/listTags", ReverseProxyListTags)
 	registerPluginAPIRoute(authMiddleware, "/api/proxy/detail", ReverseProxyListDetail)
+	registerPluginAPIRoute(authMiddleware, "/api/proxy/setAlias", ReverseProxyHandleAlias)
 	registerPluginAPIRoute(authMiddleware, "/api/proxy/setHostname", ReverseProxyHandleSetHostname)
 	registerPluginAPIRoute(authMiddleware, "/api/proxy/del", DeleteProxyEndpoint)
 	/* Reverse proxy upstream (load balance) */
@@ -37,6 +38,8 @@ func RegisterHTTPProxyRestAPI(authMiddleware *auth.PluginAuthMiddleware) {
 	registerPluginAPIRoute(authMiddleware, "/api/proxy/vdir/list", ReverseProxyListVdir)
 	/* Reverse proxy user-defined header */
 	registerPluginAPIRoute(authMiddleware, "/api/proxy/header/list", HandleCustomHeaderList)
+	registerPluginAPIRoute(authMiddleware, "/api/proxy/header/add", HandleCustomHeaderAdd)
+	registerPluginAPIRoute(authMiddleware, "/api/proxy/header/remove", HandleCustomHeaderRemove)
 	/* Reverse proxy auth related */
 	registerPluginAPIRoute(authMiddleware, "/api/proxy/auth/exceptions/list", ListProxyBasicAuthExceptionPaths)
 	/* ZorxAuth SSO per-endpoint exception rules */
