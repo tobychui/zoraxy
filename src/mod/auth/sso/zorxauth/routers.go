@@ -156,6 +156,12 @@ func (ar *AuthRouter) handleSessionSetCallback(w http.ResponseWriter, r *http.Re
 		return errors.New("validation session is invalid: " + err.Error())
 	}
 
+	// Without a session the SSO gateway takes over and shows the no access page
+	if !ar.userCanAccessHost(user, handoff.Host) {
+		http.Redirect(w, r, redirectURL, http.StatusSeeOther)
+		return errors.New("user has no access to this host")
+	}
+
 	// Generate long living session cookie for browser with the username and expiry time
 	browserSessionID := ar.generateSessionToken()
 	rememberMe := strings.EqualFold(r.URL.Query().Get("remember_me"), "true") || r.URL.Query().Get("remember_me") == "on"

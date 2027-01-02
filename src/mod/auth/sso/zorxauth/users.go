@@ -500,6 +500,11 @@ func (ar *AuthRouter) GetUserFromRequest(w http.ResponseWriter, r *http.Request)
 		return nil, err
 	}
 
+	if !ar.userCanAccessHost(user, browserSession.Host) {
+		ar.removeBrowserSession(cookie.Value)
+		return nil, errors.New("user has no access to this host")
+	}
+
 	if user.Username != browserSession.Username {
 		// User was renamed, refresh the lookup hint so later requests take the fast path
 		ar.replaceBrowserSession(cookie.Value, browserSession, &BrowserSession{
@@ -513,16 +518,30 @@ func (ar *AuthRouter) GetUserFromRequest(w http.ResponseWriter, r *http.Request)
 	return user, nil
 }
 
+// ValidateUserAccessToHost looks up a user by username or email for the login flow
+// and reports whether the user can access host
 func (ar *AuthRouter) ValidateUserAccessToHost(username, host string) bool {
 	username = normalizeUsername(username)
-	host = strings.TrimSpace(strings.ToLower(host))
-
-	if username == "" || host == "" {
+	if username == "" {
 		return false
 	}
 
 	user, err := ar.getUserByUsernameOrEmail(username)
 	if err != nil {
+		return false
+	}
+
+	if user.UseGroupPolicy && user.GroupID != "" && ar.getAssignedGroupPolicy(user) == nil && ar.Logger != nil {
+		ar.Logger.PrintAndLog("zorxauth", "Group policy "+user.GroupID+" not found for user "+user.Username+", falling back to user-level hosts", nil)
+	}
+
+	return ar.userCanAccessHost(user, host)
+}
+
+// userCanAccessHost reports whether host is in the effective allowed hosts of a user
+func (ar *AuthRouter) userCanAccessHost(user *User, host string) bool {
+	host = strings.TrimSpace(strings.ToLower(host))
+	if host == "" {
 		return false
 	}
 

@@ -82,8 +82,8 @@ type AuthRouterOptions struct {
 // UserID is authoritative: it ties the session to one user record so a
 // deleted user's session can never be reused by a new user with the same name.
 // Username is only a lookup hint and is refreshed after a rename.
-// Host is the only host the session is valid on. The session store is shared by
-// all hosts, and user access to a host is checked at login, not on every request.
+// Host is the only host the session is valid on, as the session store is shared by
+// all hosts. Changes to the allowed hosts of a user also apply to live sessions.
 type BrowserSession struct {
 	Username string
 	UserID   string

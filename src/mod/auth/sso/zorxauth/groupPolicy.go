@@ -181,15 +181,8 @@ func (ar *AuthRouter) ListGroupPolicies() []*GroupPolicy {
 // If UseGroupPolicy is true and GroupID is set, it uses the group policy's AllowedHosts.
 // Otherwise, it falls back to the user's own AllowedHosts.
 func (ar *AuthRouter) GetAllowedHostsForUser(user *User) []string {
-	if user.UseGroupPolicy && user.GroupID != "" {
-		gp, err := ar.GetGroupPolicyByID(user.GroupID)
-		if err == nil {
-			return gp.AllowedHosts
-		}
-		// If group policy not found, log a warning and fall back to user's own hosts
-		if ar.Logger != nil {
-			ar.Logger.PrintAndLog("zorxauth", "Group policy "+user.GroupID+" not found for user "+user.Username+", falling back to user-level hosts", nil)
-		}
+	if gp := ar.getAssignedGroupPolicy(user); gp != nil {
+		return gp.AllowedHosts
 	}
 	return user.AllowedHosts
 }
@@ -312,7 +305,7 @@ func (ar *AuthRouter) HandleGroupPolicyUpdate(w http.ResponseWriter, r *http.Req
 	utils.SendOK(w)
 }
 
-// HandleGroupPolicyDelete deletes a group policy (POST)
+// HandleGroupPolicyDelete deletes a group policy that has no assigned users (POST)
 func (ar *AuthRouter) HandleGroupPolicyDelete(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		utils.SendErrorResponse(w, "method not allowed")
@@ -330,27 +323,27 @@ func (ar *AuthRouter) HandleGroupPolicyDelete(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	users, err := ar.listUsers()
+	if err != nil {
+		utils.SendErrorResponse(w, "unable to check the users of this group policy")
+		return
+	}
+	assigned := 0
+	for _, user := range users {
+		if user.UseGroupPolicy && strings.EqualFold(user.GroupID, id) {
+			assigned++
+		}
+	}
+	if assigned > 0 {
+		utils.SendErrorResponse(w, "group policy is still assigned to "+strconv.Itoa(assigned)+" user(s), reassign them first")
+		return
+	}
+
 	ar.groupPolicies.Delete(id)
 
 	if err := ar.deleteGroupPolicyFromDisk(id); err != nil {
 		if ar.Logger != nil {
 			ar.Logger.PrintAndLog("zorxauth", "Failed to delete group policy file: "+err.Error(), err)
-		}
-	}
-
-	// Unassign all users that reference this group policy
-	users, err := ar.listUsers()
-	if err == nil {
-		for _, user := range users {
-			if user.UseGroupPolicy && strings.EqualFold(user.GroupID, id) {
-				user.UseGroupPolicy = false
-				user.GroupID = ""
-				if saveErr := ar.saveUser(user, ""); saveErr != nil {
-					if ar.Logger != nil {
-						ar.Logger.PrintAndLog("zorxauth", "Failed to unassign group policy from user "+user.Username+": "+saveErr.Error(), saveErr)
-					}
-				}
-			}
 		}
 	}
 

@@ -1245,7 +1245,7 @@
           !confirm(
             'Delete group policy "' +
               name +
-              '"? Users assigned to this policy will fall back to their own allowed hosts.',
+              '"? A policy can only be deleted when no users are assigned to it.',
           )
         ) {
           return;

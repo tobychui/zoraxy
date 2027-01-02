@@ -338,3 +338,103 @@ func TestPersistedSessionsWithoutUserIDAreDiscarded(t *testing.T) {
 		t.Errorf("legacy sessions should be deleted from the database")
 	}
 }
+
+// Changes to the allowed hosts of a user or its group apply to live sessions
+func TestLiveSessionFollowsAllowedHosts(t *testing.T) {
+	const host = "app.example.com"
+	tests := map[string]func(ar *AuthRouter, user *User, hosts ...string){
+		"user": func(_ *AuthRouter, user *User, hosts ...string) {
+			user.AllowedHosts = hosts
+		},
+		"group": func(ar *AuthRouter, user *User, hosts ...string) {
+			user.UseGroupPolicy, user.GroupID = true, "staff"
+			ar.groupPolicies.Store("staff", &GroupPolicy{ID: "staff", AllowedHosts: hosts})
+		},
+	}
+	for name, setHosts := range tests {
+		t.Run(name, func(t *testing.T) {
+			ar := newTestAuthRouter(t)
+			ar.Options.SSORedirectURL = "https://auth.example.com"
+			user := mustCreateUser(t, ar, "alice")
+			allow := func(hosts ...string) {
+				t.Helper()
+				setHosts(ar, user, hosts...)
+				if err := ar.saveUser(user, "alice"); err != nil {
+					t.Fatalf("saveUser: %v", err)
+				}
+			}
+			session := &BrowserSession{Username: "alice", UserID: user.ID, Host: host, Expiry: time.Now().Add(time.Hour)}
+			r := requestWithBrowserSession(ar, "s1", session)
+
+			for _, hosts := range [][]string{{}, {host}, {"other.example.net", "*.example.com"}} {
+				allow(hosts...)
+				if err := ar.HandleAuthRouting(httptest.NewRecorder(), r); err != nil {
+					t.Fatalf("session rejected with allowed hosts %v: %v", hosts, err)
+				}
+			}
+
+			code := ar.generateValidationCodeForUser(user, host)
+			allow("other.example.com")
+
+			w := httptest.NewRecorder()
+			if err := ar.HandleAuthRouting(w, r); err == nil {
+				t.Fatalf("session still accepted after the host was removed")
+			}
+			if location := w.Header().Get("Location"); !strings.HasPrefix(location, "https://auth.example.com?redirect=") {
+				t.Errorf("redirected to %q, want the SSO gateway", location)
+			}
+			if sessionIDs(&ar.cookieIdStore)["s1"] {
+				t.Errorf("rejected session should be removed from the store")
+			}
+
+			w = httptest.NewRecorder()
+			callback := httptest.NewRequest(http.MethodGet, "http://"+host+ar.Options.SSOSessionSetURL+"?session_id="+code+"&redirect=/", nil)
+			_ = ar.HandleAuthRouting(w, callback)
+			if len(w.Result().Cookies()) != 0 || len(sessionIDs(&ar.cookieIdStore)) != 0 {
+				t.Errorf("session created for a host the user cannot access")
+			}
+		})
+	}
+}
+
+func TestGroupPolicyDeleteRequiresNoAssignedUsers(t *testing.T) {
+	ar := newTestAuthRouter(t)
+	ar.Options.ConfigFolderPath = t.TempDir()
+	ar.groupPolicies.Store("staff", &GroupPolicy{ID: "staff", AllowedHosts: []string{"app.example.com"}})
+	user := mustCreateUser(t, ar, "alice")
+	user.UseGroupPolicy, user.GroupID = true, "staff"
+	if err := ar.saveUser(user, "alice"); err != nil {
+		t.Fatalf("saveUser: %v", err)
+	}
+	remove := func() string {
+		r := httptest.NewRequest(http.MethodPost, "/api/sso/zorxauth/grouppolicy/delete", strings.NewReader("id=staff"))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		w := httptest.NewRecorder()
+		ar.HandleGroupPolicyDelete(w, r)
+		return w.Body.String()
+	}
+
+	if body := remove(); !strings.Contains(body, "still assigned to 1 user") {
+		t.Fatalf("unexpected response while a user is assigned: %s", body)
+	}
+	if _, err := ar.GetGroupPolicyByID("staff"); err != nil {
+		t.Fatalf("group policy was deleted while a user is assigned")
+	}
+	if stored, _ := ar.getUserByUsername("alice"); !stored.UseGroupPolicy || stored.GroupID != "staff" {
+		t.Fatalf("group assignment changed: %+v", stored)
+	}
+	if !ar.ValidateUserAccessToHost("alice", "app.example.com") || ar.ValidateUserAccessToHost("alice", "other.example.com") {
+		t.Fatalf("access of the assigned user changed")
+	}
+
+	user.UseGroupPolicy, user.GroupID = false, ""
+	if err := ar.saveUser(user, "alice"); err != nil {
+		t.Fatalf("saveUser: %v", err)
+	}
+	if body := remove(); strings.Contains(body, "error") {
+		t.Fatalf("unable to delete an unused group policy: %s", body)
+	}
+	if _, err := ar.GetGroupPolicyByID("staff"); err == nil {
+		t.Fatalf("unused group policy was not deleted")
+	}
+}
