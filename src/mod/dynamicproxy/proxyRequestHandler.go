@@ -236,6 +236,7 @@ func (h *ProxyHandler) hostRequest(w http.ResponseWriter, r *http.Request, targe
 		DownstreamHeaders:              downstreamHeaders,
 		DisableChunkedTransferEncoding: target.DisableChunkedTransferEncoding,
 		ForceHTTP11:                    target.ForceHTTP11,
+		EnableNTLM:                     target.EnableNTLM,
 		NoRemoveUserAgentHeader:        headerRewriteOptions.DisableUserAgentHeaderRemoval,
 		HostHeaderOverwrite:            headerRewriteOptions.RequestHostOverwrite,
 		NoRemoveHopByHop:               headerRewriteOptions.DisableHopByHopHeaderRemoval,
@@ -243,7 +244,7 @@ func (h *ProxyHandler) hostRequest(w http.ResponseWriter, r *http.Request, targe
 		AllowUpgrade:                   target.EnableUpgradeForwarding,
 		Version:                        target.parent.Option.HostVersion,
 		DevelopmentMode:                target.parent.Option.DevelopmentMode,
-		AltSvc:                         h.Parent.getAltSvcValue(),
+		AltSvc:                         h.Parent.getAltSvcValueFor(target),
 	}
 	statusCode, err := selectedUpstream.ServeHTTP(w, r, rrr)
 
@@ -395,13 +396,14 @@ func (h *ProxyHandler) vdirRequest(w http.ResponseWriter, r *http.Request, targe
 		DownstreamHeaders:              downstreamHeaders,
 		DisableChunkedTransferEncoding: target.parent.DisableChunkedTransferEncoding,
 		ForceHTTP11:                    target.parent.ForceHTTP11,
+		EnableNTLM:                     target.parent.EnableNTLM,
 		NoRemoveUserAgentHeader:        headerRewriteOptions.DisableUserAgentHeaderRemoval,
 		HostHeaderOverwrite:            headerRewriteOptions.RequestHostOverwrite,
 		NoRemoveHopByHop:               headerRewriteOptions.DisableHopByHopHeaderRemoval,
 		AllowUpgrade:                   target.parent.EnableUpgradeForwarding,
 		Version:                        target.parent.parent.Option.HostVersion,
 		DevelopmentMode:                target.parent.parent.Option.DevelopmentMode,
-		AltSvc:                         h.Parent.getAltSvcValue(),
+		AltSvc:                         h.Parent.getAltSvcValueFor(target.parent),
 	}
 	statusCode, err := target.proxy.ServeHTTP(w, r, rrr)
 

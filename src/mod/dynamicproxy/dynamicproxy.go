@@ -71,6 +71,65 @@ func (router *Router) getAltSvcValue() string {
 	return `h3=":` + strconv.Itoa(router.Option.Port) + `"; ma=86400`
 }
 
+// getAltSvcValueFor is getAltSvcValue for a request to the given endpoint.
+// HTTP/3 is not advertised for endpoints with EnableNTLM, as NTLM only works
+// over HTTP/1.1.
+func (router *Router) getAltSvcValueFor(ep *ProxyEndpoint) string {
+	if ep != nil && ep.EnableNTLM {
+		return ""
+	}
+	return router.getAltSvcValue()
+}
+
+// getConfigForClient returns a tls.Config.GetConfigForClient callback that
+// offers HTTP/1.1 only to clients connecting to an endpoint with EnableNTLM.
+// Browsers do not run NTLM over HTTP/2, and connection pinning needs one
+// request at a time per client connection. base is the listener's TLS config.
+// next is the callback this one wraps (the mTLS one), or nil: every other host
+// gets exactly what next returns, and an endpoint with EnableNTLM gets a
+// HTTP/1.1 only copy of it.
+func (router *Router) getConfigForClient(base *tls.Config, next func(*tls.ClientHelloInfo) (*tls.Config, error)) func(*tls.ClientHelloInfo) (*tls.Config, error) {
+	var cache sync.Map // Source config -> HTTP/1.1 only copy, keeps session ticket keys stable across handshakes
+	return func(chi *tls.ClientHelloInfo) (*tls.Config, error) {
+		var cfg *tls.Config
+		if next != nil {
+			var err error
+			cfg, err = next(chi)
+			if err != nil {
+				return nil, err
+			}
+		}
+		if chi.ServerName == "" {
+			return cfg, nil
+		}
+		ep := router.GetProxyEndpointFromHostname(chi.ServerName)
+		if ep == nil || !ep.EnableNTLM {
+			return cfg, nil
+		}
+
+		source := cfg
+		if source == nil {
+			source = base
+		}
+		if cached, ok := cache.Load(source); ok {
+			return cached.(*tls.Config), nil
+		}
+		http1Only := source.Clone()
+		http1Only.GetConfigForClient = nil
+		http1Only.NextProtos = []string{"http/1.1"}
+		cache.Store(source, http1Only)
+		return http1Only, nil
+	}
+}
+
+// trackConnPins lets srv close the pinned upstream connections of a client
+// connection together with that client connection. Without it, requests
+// served by srv are never pinned.
+func (router *Router) trackConnPins(srv *http.Server) {
+	srv.ConnContext = router.connPins.ConnContext
+	srv.ConnState = router.connPins.ConnState
+}
+
 // startH3Listener boots the HTTP/3 (QUIC) listener on the same port as the TLS
 // listener. It reuses the router's mux (http.Handler) and the TlsManager's
 // GetCertificate callback. The UDP socket is bound synchronously so bind errors
@@ -231,6 +290,9 @@ func (router *Router) StartProxyService() error {
 	// Apply the TLS cipher profile (default = Go defaults, see tlscipherprofile.go)
 	ApplyTlsCipherProfile(config, router.Option.TlsCipherProfile)
 
+	// Serve endpoints with EnableNTLM over HTTP/1.1 only, on top of the mTLS callback
+	config.GetConfigForClient = router.getConfigForClient(config, config.GetConfigForClient)
+
 	// Start rate limitor
 	err := router.startRateLimterCounterResetTicker()
 	if err != nil {
@@ -249,6 +311,7 @@ func (router *Router) StartProxyService() error {
 			WriteTimeout:      time.Duration(router.Option.WriteTimeout) * time.Second,
 			IdleTimeout:       time.Duration(router.Option.IdleTimeout) * time.Second,
 		}
+		router.trackConnPins(router.server)
 
 		router.configureHTTP2(router.server)
 
@@ -315,6 +378,7 @@ func (router *Router) StartProxyService() error {
 			router.Option.Logger.PrintAndLog("dprouter", "Starting HTTP-to-HTTPS redirector (port 80)", nil)
 
 			// Create a redirection stop channel
+			router.trackConnPins(httpServer)
 			stopChan := make(chan bool)
 
 			// Start a blocking wait for shutting down the http to https redirection server
@@ -387,6 +451,7 @@ func (router *Router) StartProxyService() error {
 			WriteTimeout:      time.Duration(router.Option.WriteTimeout) * time.Second,
 			IdleTimeout:       time.Duration(router.Option.IdleTimeout) * time.Second,
 		}
+		router.trackConnPins(router.server)
 		router.Running = true
 		router.Option.Logger.PrintAndLog("dprouter", "Reverse proxy service started in the background (Plain HTTP mode)", nil)
 
@@ -497,12 +562,13 @@ func (router *Router) handleNonTLSRequest(w http.ResponseWriter, r *http.Request
 		HostHeaderOverwrite:     endpointProxyRewriteRules.RequestHostOverwrite,
 		NoRemoveHopByHop:        endpointProxyRewriteRules.DisableHopByHopHeaderRemoval,
 		NoRemoveUserAgentHeader: endpointProxyRewriteRules.DisableUserAgentHeaderRemoval,
+		EnableNTLM:              sep.EnableNTLM,
 		AllowConnect:            sep.EnableConnectSupport,
 		AllowUpgrade:            sep.EnableUpgradeForwarding,
 		PathPrefix:              "",
 		Version:                 sep.parent.Option.HostVersion,
 		DevelopmentMode:         sep.parent.Option.DevelopmentMode,
-		AltSvc:                  router.getAltSvcValue(),
+		AltSvc:                  router.getAltSvcValueFor(sep),
 	})
 }
 
@@ -602,6 +668,7 @@ func (router *Router) startSecondaryListeners() {
 		}
 
 		// Create stop channel
+		router.trackConnPins(secondaryServer)
 		stopChan := make(chan bool)
 
 		// Store in maps
