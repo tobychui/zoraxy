@@ -401,10 +401,20 @@ func parseUptimeAdvancedParams(r *http.Request) (string, int, int) {
 	return method, interval, maxRecords
 }
 
+func isValidPluginProxyHostname(hostname string) bool {
+	// The default site's configuration is stored in root.config.
+	return hostname != "" && !strings.ContainsAny(hostname, `/\`) && !strings.EqualFold(hostname, "root")
+}
+
 func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
+	pluginRequest := auth.IsPluginAPIRequest(r)
 	eptype, err := utils.PostPara(r, "type") // Support root and host
 	if err != nil {
 		utils.SendErrorResponse(w, "type not defined")
+		return
+	}
+	if pluginRequest && eptype != "host" {
+		utils.SendErrorResponse(w, "Plugin API can only create host proxy rules")
 		return
 	}
 
@@ -615,6 +625,13 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
+		if pluginRequest {
+			rootOrMatchingDomain = strings.TrimSpace(rootOrMatchingDomain)
+			if !isValidPluginProxyHostname(rootOrMatchingDomain) {
+				utils.SendErrorResponse(w, "invalid or reserved hostname")
+				return
+			}
+		}
 
 		// Adding a rule with a hostname in use would replace or shadow the existing rule
 		for _, hostname := range append([]string{rootOrMatchingDomain}, aliasHostnames...) {
@@ -805,6 +822,10 @@ func ReverseProxyHandleAddEndpoint(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if err := dynamicProxyRouter.AddProxyRouteToRuntime(preparedEndpoint); err != nil {
+			if pluginRequest {
+				utils.SendErrorResponse(w, "unable to activate proxy route: "+err.Error())
+				return
+			}
 			SystemWideLogger.PrintAndLog("proxy-config", "Failed to add proxy route to runtime", err)
 		}
 		if len(listeningPorts) > 0 {
@@ -1293,6 +1314,7 @@ func ReverseProxyHandleSetTlsConfig(w http.ResponseWriter, r *http.Request) {
 }
 
 func ReverseProxyHandleSetHostname(w http.ResponseWriter, r *http.Request) {
+	pluginRequest := auth.IsPluginAPIRequest(r)
 	if r.Method != http.MethodPost {
 		utils.SendErrorResponse(w, "Method not supported")
 		return
@@ -1332,6 +1354,21 @@ func ReverseProxyHandleSetHostname(w http.ResponseWriter, r *http.Request) {
 		utils.SendErrorResponse(w, err.Error())
 		return
 	}
+	if pluginRequest {
+		if ept.ProxyType != dynamicproxy.ProxyTypeHost {
+			utils.SendErrorResponse(w, "Plugin API can only rename host proxy rules")
+			return
+		}
+		if !isValidPluginProxyHostname(ept.RootOrMatchingDomain) || !isValidPluginProxyHostname(newHostname) {
+			utils.SendErrorResponse(w, "invalid or reserved hostname")
+			return
+		}
+		if dynamicProxyRouter.GetProxyEndpointUsingHostname(newHostname) != nil {
+			utils.SendErrorResponse(w, "hostname already belongs to a proxy")
+			return
+		}
+		originalRootnameOrMatchingDomain = ept.RootOrMatchingDomain
+	}
 
 	newEndpoint := ept.Clone()
 	newEndpoint.RootOrMatchingDomain = newHostname
@@ -1364,6 +1401,10 @@ func ReverseProxyHandleSetHostname(w http.ResponseWriter, r *http.Request) {
 
 	// Save it to file
 	if err := SaveReverseProxyConfig(newEndpoint); err != nil {
+		if pluginRequest {
+			utils.SendErrorResponse(w, "unable to save proxy configuration")
+			return
+		}
 		SystemWideLogger.PrintAndLog("proxy-config", "Failed to save proxy configuration", err)
 	}
 
@@ -1378,6 +1419,22 @@ func DeleteProxyEndpoint(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		utils.SendErrorResponse(w, "Invalid ep given")
 		return
+	}
+	if auth.IsPluginAPIRequest(r) {
+		target, err := dynamicProxyRouter.LoadProxy(ep)
+		if err != nil {
+			utils.SendErrorResponse(w, err.Error())
+			return
+		}
+		if target.ProxyType != dynamicproxy.ProxyTypeHost {
+			utils.SendErrorResponse(w, "Plugin API can only delete host proxy rules")
+			return
+		}
+		if !isValidPluginProxyHostname(target.RootOrMatchingDomain) {
+			utils.SendErrorResponse(w, "invalid or reserved hostname")
+			return
+		}
+		ep = target.RootOrMatchingDomain
 	}
 
 	// Remove the config from runtime

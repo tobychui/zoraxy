@@ -20,11 +20,14 @@ import (
 // Register the APIs for HTTP proxy management functions
 func RegisterHTTPProxyRestAPI(authMiddleware *auth.PluginAuthMiddleware) {
 	/* Reverse Proxy Settings & Status */
+	registerPluginAPIRoute(authMiddleware, "/api/proxy/add", ReverseProxyHandleAddEndpoint)
 	registerPluginAPIRoute(authMiddleware, "/api/proxy/status", ReverseProxyStatus)
 	registerPluginAPIRoute(authMiddleware, "/api/proxy/list", ReverseProxyList)
 	registerPluginAPIRoute(authMiddleware, "/api/proxy/listTags", ReverseProxyListTags)
 	registerPluginAPIRoute(authMiddleware, "/api/proxy/detail", ReverseProxyListDetail)
 	registerPluginAPIRoute(authMiddleware, "/api/proxy/setAlias", ReverseProxyHandleAlias)
+	registerPluginAPIRoute(authMiddleware, "/api/proxy/setHostname", ReverseProxyHandleSetHostname)
+	registerPluginAPIRoute(authMiddleware, "/api/proxy/del", DeleteProxyEndpoint)
 	/* Reverse proxy upstream (load balance) */
 	registerPluginAPIRoute(authMiddleware, "/api/proxy/upstream/list", ReverseProxyUpstreamList)
 	registerPluginAPIRoute(authMiddleware, "/api/proxy/upstream/add", ReverseProxyUpstreamAdd)
