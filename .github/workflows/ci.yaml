@@ -39,7 +39,7 @@ jobs:
         run: go build ./...
 
       - name: golangci-lint (include govet, staticcheck, gofumpt ...etc)
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
           working-directory: "src"
 
