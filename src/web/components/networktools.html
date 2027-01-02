@@ -493,17 +493,25 @@
         for (var i = 0; i < data.length; i++) {
           let thisServerName = data[i].ServerName;
           let thisMacAddr = data[i].MacAddr;
-          $("#wolAddressList").append(`
-                <tr class="wolmacentry" mac="${thisMacAddr}">
-                    <td>${thisServerName}</td>
-                    <td>${thisMacAddr}</td>
-                    <td>
-                        <button onclick="wakeWoL('${thisMacAddr}', this);" class="ui tiny basic button"><i class="green power icon"></i>Wake on LAN</button>
-                        <button onclick="delWoLAddr('${thisMacAddr}', '${thisServerName}');" class="ui tiny red basic icon button"><i class="red trash icon"></i></button>
-                    </td>
-
-                </tr>
-            `);
+          let wakeButton = $(
+            `<button class="ui tiny basic button"><i class="green power icon"></i>Wake on LAN</button>`,
+          ).on("click", function () {
+            wakeWoL(thisMacAddr, this);
+          });
+          let deleteButton = $(
+            `<button class="ui tiny red basic icon button"><i class="red trash icon"></i></button>`,
+          ).on("click", function () {
+            delWoLAddr(thisMacAddr, thisServerName);
+          });
+          $("#wolAddressList").append(
+            $(`<tr class="wolmacentry">`)
+              .attr("mac", thisMacAddr)
+              .append(
+                $("<td>").text(thisServerName),
+                $("<td>").text(thisMacAddr),
+                $("<td>").append(wakeButton, " ", deleteButton),
+              ),
+          );
         }
 
         if (data.length == 0) {
@@ -556,7 +564,10 @@
               JSON.stringify([thisServer.HostName, thisMacAddr]),
             );
             $("#mdnsResultForWoL").append(
-              `<div class="item" data-value="${encodedObject}"><i class="server icon"></i> ${thisServer.HostName} (${thisMacAddr})</div>`,
+              $(`<div class="item">`)
+                .attr("data-value", encodedObject)
+                .text(` ${thisServer.HostName} (${thisMacAddr})`)
+                .prepend(`<i class="server icon"></i>`),
             );
           }
         }

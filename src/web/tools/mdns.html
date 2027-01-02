@@ -109,6 +109,18 @@
         }, 1000);
       }
 
+      // Create a table cell that shows each value on its own line
+      function createMultilineCell(values) {
+        var cell = $("<td>");
+        values.forEach(function (value, index) {
+          if (index > 0) {
+            cell.append("<br>");
+          }
+          cell.append($("<span>").text(value));
+        });
+        return cell;
+      }
+
       function renderMDNSHosts(data) {
         // Create table header
         var tableHeader = $("<thead>").append(
@@ -138,17 +150,19 @@
         var tableBody = $("<tbody>");
         for (var i = 0; i < data.length; i++) {
           var host = data[i];
-          var ipAddresses = host.IPv4.join("<br> ");
-          var macAddresses = host.MacAddr.join("<br> ");
-          if (macAddresses.trim() == "") {
-            macAddresses = '<i class="ui red remove icon"></i> Not Supported';
+          var hostLink = $(`<a target="_blank">`)
+            .attr("href", `//${host.HostName}:${host.Port}`)
+            .text(host.HostName);
+          var macAddressCell = createMultilineCell(host.MacAddr);
+          if (host.MacAddr.length == 0) {
+            macAddressCell.html(
+              '<i class="ui red remove icon"></i> Not Supported',
+            );
           }
           var row = $("<tr>").append(
-            $("<td>").html(
-              `<a target="_blank" href="//${host.HostName}:${host.Port}">${host.HostName}</a>`,
-            ),
-            $("<td>").html(ipAddresses),
-            $("<td>").html(macAddresses),
+            $("<td>").append(hostLink),
+            createMultilineCell(host.IPv4 || []),
+            macAddressCell,
             $("<td>").text(host.Model),
             $("<td>").text(host.Vendor),
           );
